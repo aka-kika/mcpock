@@ -21,7 +21,7 @@ struct PanelOverview: Equatable, Sendable {
     var needYou: Int
     /// Something is broken: the number takes the broken tone, else the amber one.
     var hasBroken: Bool
-    /// "1 broken · 2 sign-in": at most two kinds, then "N more".
+    /// "1 broken · 2 sign-in": at most two kinds, then "1 broken · 3 need you".
     var needLine: String
     /// A check runs and rows still wait for their first answer.
     var checkingLine: String?
@@ -95,11 +95,19 @@ struct PanelOverview: Equatable, Sendable {
             return kinds.map { "\($0.count) \($0.word)" }.joined(separator: " \u{00B7} ")
         }
         let rest = kinds.dropFirst().reduce(0) { $0 + $1.count }
-        return "\(kinds[0].count) \(kinds[0].word) \u{00B7} \(rest) more"
+        return "\(kinds[0].count) \(kinds[0].word) \u{00B7} \(restText(rest))"
+    }
+
+    /// The need-you line's last part, for every kind past the first when
+    /// there are more than two: "3 need you", "1 needs you" (Kika's words,
+    /// 12 Dec; "3 more" read as three more broken ones). The one place to
+    /// change this wording.
+    static func restText(_ count: Int) -> String {
+        count == 1 ? "1 needs you" : "\(count) need you"
     }
 
     var inUseLine: String {
-        agents == 1 ? "in 1 agent" : "across \(agents) agents"
+        agents == 1 ? "in 1 agent" : "in \(agents) agents"
     }
 
     var toolsOffLine: String {
@@ -128,11 +136,11 @@ struct PanelOverview: Equatable, Sendable {
     /// Tools that are on: the middle number.
     var toolsOn: Int { max(toolsTotal - toolsOff, 0) }
 
-    /// Under the middle number: "of 541" when some are off, "all on" when
+    /// Under the middle number: "of 541 total" when some are off, "all on" when
     /// none are, "none yet" before any server listed its tools.
     var toolsOnLine: String {
         guard toolsTotal > 0 else { return "none yet" }
-        return toolsOff > 0 ? "of \(toolsTotal)" : "all on"
+        return toolsOff > 0 ? "of \(toolsTotal) total" : "all on"
     }
 
     /// The middle number for VoiceOver: "359 of 541 on".

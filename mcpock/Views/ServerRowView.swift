@@ -168,14 +168,18 @@ struct ServerColumns: Equatable {
     var tools: CGFloat = 0
 
     /// Between the two columns.
-    static let gap: CGFloat = 16
+    static let gap: CGFloat = 8
+    /// The tools column is never narrower than half a cell of the three
+    /// numbers on top (`OverviewView`): with the gap, both columns then
+    /// stand under the third cell (Kika's pick, 12 Dec).
+    static let toolsMinimum: CGFloat = 58
 
     static func measure(_ counts: [RowCounts]) -> ServerColumns {
         let calls = counts.compactMap { row in row.callsNumber.map { "\($0) \(row.callsUnit)" } }
         let tools = counts.compactMap { row in row.toolsNumber.map { "\($0) \(row.toolsUnit)" } }
         return ServerColumns(
             calls: calls.isEmpty ? nil : Tokens.valueWidth(calls),
-            tools: Tokens.valueWidth(tools + [ServerRowValues.noToolsText])
+            tools: max(Tokens.valueWidth(tools + [ServerRowValues.noToolsText]), toolsMinimum)
         )
     }
 }

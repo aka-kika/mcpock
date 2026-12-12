@@ -1,9 +1,14 @@
 import SwiftUI
 
-/// The top of the panel, on both tabs (the polish round, 1.19, Kika's pick):
-/// three numbers with no boxes around them, Servers, Tools on and Calls. Each
-/// has the same rhythm: a small label, the number, one grey line. Space keeps
-/// them apart, not outlines.
+/// The top of the panel, on both tabs (the polish round, 1.19, Kika's pick
+/// from three mockups, 12 Dec): three numbers, Servers, Tools on and Calls,
+/// in three equal cells over the whole width. Everything in a cell is
+/// centred, a thin line stands between two cells, and the space left of the
+/// first cell is the space right of the last. Each cell has the same rhythm:
+/// a small label, the number, one grey line of about the same length.
+///
+/// The list's two value columns stand under the third cell
+/// (`ServerColumns`), so the block and the list share their lines.
 ///
 /// What needs her is not a number here any more. With nothing to do there is
 /// nothing to read; with something, one line under the numbers says how many
@@ -18,6 +23,8 @@ struct OverviewView: View {
 
     /// Label, number, grey line.
     static let numbersHeight: CGFloat = 52
+    /// The thin line between two cells.
+    static let ruleHeight: CGFloat = 36
     /// The "2 need you" line, with the gap over it.
     static let needsHeight: CGFloat = Tokens.spaceLabel + Tokens.heightRow
 
@@ -27,12 +34,17 @@ struct OverviewView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 0) {
+            // Three cells of one third each (116 pt in the 380 pt panel); the
+            // rules lie on the cells' edges and take no room of their own,
+            // so the edges stay on the grid.
+            HStack(alignment: .center, spacing: 0) {
                 number("Servers", value: "\(overview.inUse)", line: overview.inUseLine)
                 number("Tools on", value: "\(overview.toolsOn)", line: overview.toolsOnLine,
                        spoken: overview.toolsOnSpoken)
+                    .overlay(alignment: .leading) { rule }
                 number("Calls", value: overview.callsText, line: overview.callsLine,
                        quiet: overview.calls == nil)
+                    .overlay(alignment: .leading) { rule }
             }
             .frame(height: Self.numbersHeight)
             .padding(.horizontal, Tokens.edge)
@@ -47,9 +59,16 @@ struct OverviewView: View {
         .padding(.vertical, Tokens.spaceDivider)
     }
 
+    private var rule: some View {
+        Rectangle()
+            .fill(theme.divider)
+            .frame(width: Tokens.hairline, height: Self.ruleHeight)
+            .accessibilityHidden(true)
+    }
+
     private func number(_ label: String, value: String, line: String, quiet: Bool = false,
                         spoken: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .center, spacing: 0) {
             Text(label)
                 .font(Tokens.noteFont)
                 .foregroundStyle(theme.textTertiary)
@@ -68,7 +87,7 @@ struct OverviewView: View {
                 .minimumScaleFactor(0.8)
                 .frame(height: 14, alignment: .bottom)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([label, spoken ?? value, line].filter { !$0.isEmpty }.joined(separator: ", "))
     }

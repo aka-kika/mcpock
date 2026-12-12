@@ -174,7 +174,7 @@ final class PremiumLookTests: XCTestCase {
         ]
         let overview = PanelOverview.build(groups: groups, agentCount: 9) { $0.name == "apple-docs" ? 2 : 0 }
         XCTAssertEqual(overview.inUse, 5, "a server off in every agent is not in use")
-        XCTAssertEqual(overview.inUseLine, "across 9 agents")
+        XCTAssertEqual(overview.inUseLine, "in 9 agents")
         XCTAssertEqual(overview.toolsOff, 2)
         XCTAssertEqual(overview.toolsOffLine, "in 1 server")
         XCTAssertEqual(overview.needYou, 3)
@@ -199,7 +199,7 @@ final class PremiumLookTests: XCTestCase {
             groups: groups, agentCount: 2, hiddenTools: { $0.name == "apple-docs" ? 2 : 0 },
             window: .thirtyDays, calls: { ["github": 9_000, "apple-docs": 972][$0.name] })
         XCTAssertEqual(overview.toolsOn, 31)
-        XCTAssertEqual(overview.toolsOnLine, "of 33")
+        XCTAssertEqual(overview.toolsOnLine, "of 33 total")
         XCTAssertEqual(overview.toolsOnSpoken, "31 of 33 on")
         XCTAssertEqual(overview.calls, 9_972, "the sum of the rows' own numbers")
         XCTAssertEqual(overview.callsText, "9,972")
@@ -271,9 +271,11 @@ final class PremiumLookTests: XCTestCase {
         let rows = [RowCounts(tools: 3, calls: 12), RowCounts(tools: 54, hidden: 45, calls: 9_972), RowCounts(tools: 7, calls: nil)]
         let columns = ServerColumns.measure(rows)
         XCTAssertEqual(columns.calls, Tokens.valueWidth(["9,972 calls"]))
-        XCTAssertEqual(columns.tools, Tokens.valueWidth(["9/54 tools"]))
-        XCTAssertEqual(ServerColumns.measure([RowCounts(tools: 1)]).tools, Tokens.valueWidth(["No tools"]),
-                       "\"No tools\" fits the column of the shortest list")
+        XCTAssertEqual(columns.tools, max(Tokens.valueWidth(["9/54 tools"]), ServerColumns.toolsMinimum))
+        XCTAssertEqual(ServerColumns.measure([RowCounts(tools: 1)]).tools, ServerColumns.toolsMinimum,
+                       "never narrower than half a cell of the numbers on top")
+        XCTAssertGreaterThanOrEqual(ServerColumns.toolsMinimum, Tokens.valueWidth(["No tools"]),
+                                    "\"No tools\" fits the column of the shortest list")
         XCTAssertNil(ServerColumns.measure([RowCounts(tools: 3), RowCounts(tools: 7)]).calls,
                      "no row has a count (Usage off): no calls column at all")
     }
@@ -285,9 +287,13 @@ final class PremiumLookTests: XCTestCase {
             group("c", .degraded, reason: "No answer in 10 s"),
             group("d", differs: true),
         ]
-        XCTAssertEqual(PanelOverview.needLine(needs), "1 broken \u{00B7} 3 more")
+        XCTAssertEqual(PanelOverview.needLine(needs), "1 broken \u{00B7} 3 need you")
         XCTAssertEqual(PanelOverview.needLine(Array(needs.prefix(2))), "1 broken \u{00B7} 1 sign-in")
         XCTAssertEqual(PanelOverview.needLine([needs[2]]), "1 slow")
+        // Past two kinds the rest is counted in her words (12 Dec): "3 more"
+        // read as three more broken ones.
+        XCTAssertEqual(PanelOverview.needLine(Array(needs.dropLast(2)) + [needs[3]]), "1 broken \u{00B7} 2 need you")
+        XCTAssertEqual(PanelOverview.restText(1), "1 needs you")
     }
 
     func testOverviewSaysHowFarTheCheckIs() {
