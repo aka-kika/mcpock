@@ -16,7 +16,7 @@
 
 A native macOS menu bar app that checks every MCP server your AI agents use and tells you which ones are broken, slow, waiting for a sign-in, or set up differently from one agent to the next. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 18 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers. You can turn a server or a single tool off per agent from one place; mcpock changes a config only when you flip a switch, and shows you the change first.
 
-![mcpock's panel in dark mode (made-up demo servers). Left, the Agents tab: three outlined tiles on top (14 servers in use, 3 of 30 tools turned off, 4 need you), then one line per agent with how many of its servers are on, and the Cursor agent open with its three servers. Middle, the card of the broken postgres server with its error, Ask an agent and Copy errors. Right, the Servers tab: the four servers that need you first, each with its icon and a small state mark, then all servers with their tool counts ("6/8 tools").](docs/images/mcpock-hero-dark.png)
+![mcpock's panel in dark mode (made-up demo servers). Left, the Agents tab: three plain numbers on top (14 servers, 27 of 30 tools on, 337 calls in 30 days), the line "4 servers need you" under them, then the Cursor agent open with its three servers, and one line for each other agent with how many of its servers are on. Middle, the card of the broken postgres server: its calls ("3 calls in 30 days · 3 since Oct 18"), its error, Ask an agent and Copy errors. Right, the Servers tab: the four servers that need you first, each with its icon and a small state mark, then all servers, each with its calls and its tools in two columns ("60 calls", "6/8 tools").](docs/images/mcpock-hero-dark.png)
 
 - macOS 26 or later, Apple Silicon. Lives in the menu bar only: no Dock icon, no window.
 - Swift and SwiftUI, one dependency (Sparkle, for signed updates).
@@ -30,7 +30,7 @@ When you use more than one agent, the same MCP server ends up in several config 
 
 It starts each local server (or calls a remote one), does the MCP handshake, asks for its tool list, then stops it. It does this every 15 minutes by default (1 minute to 4 hours, or only when you click Refresh), and checks a server again within seconds when you save its config.
 
-Three tiles sit on top of both tabs: **Servers in use**, **Tools turned off** (how many of all, "149/388") and **Need you** (a quiet 0 with "all fine" when nothing does). On the **Servers** tab every server has its own icon: a mono mark for well-known servers, mcpock's plain server mark for the rest. A server that is fine shows the icon alone. Any other state is a small mark on the icon's corner, a shape and not only a colour:
+Three numbers sit on top of both tabs: **Servers**, **Tools on** (how many of all, "27 of 30") and **Calls** (with Usage counts on, the calls in the time you picked: 7 days, 30 days or all time). When something needs you, one line under them says so ("4 servers need you"); click it to list only those. On the **Servers** tab every server has its own icon: a mono mark for well-known servers, mcpock's plain server mark for the rest. A server that is fine shows the icon alone. Any other state is a small mark on the icon's corner, a shape and not only a colour:
 
 | Mark on the icon | Means |
 |------------------|-------|
@@ -42,11 +42,11 @@ Three tiles sit on top of both tabs: **Servers in use**, **Tools turned off** (h
 
 **Your own server icons:** to give any server your own picture, put a file named like the server (`my-server.svg`, `.pdf` or `.png`) in `~/Library/Application Support/mcpock/ServerIcons/`. mcpock draws it in one colour, in place of its own pick. The files stay on your Mac.
 
-Each row ends in one value: "7 tools", or "5/7 tools" when some are turned off, or "No tools" for a broken server that never listed any. The list starts with *Needs you*, then your pinned servers, then *All servers*; the ones you turned off everywhere fold away at the end. Click a row for its card: the full error with **Copy errors** and **Ask an agent**, which agents use the server and where their configs live, its tools, and **Check again**, **Pin** and **Hide**. The menu bar icon stays plain while all is fine; no numbers, no blinking, no notifications. Control-Option-M opens the panel from any app, and the arrow keys, Return, Cmd-F and Cmd-R work as you would expect.
+Each row ends in its tools: "7 tools", or "5/7 tools" when some are turned off, or "No tools" for a broken server that never listed any. With Usage counts on, its calls stand beside them ("60 calls"; a dash when there is no count), and the arrows at the top of the list sort it by calls, least used first, to show what you could remove or replace. The list starts with *Needs you*, then your pinned servers, then *All servers*; the ones you turned off everywhere fold away at the end. Click a row for its card: the full error with **Copy errors** and **Ask an agent**, which agents use the server and where their configs live, its tools, its calls in your time span and since the first one on record ("60 calls in 30 days · 91 since Oct 18"), and **Check again**, **Pin** and **Hide**. The menu bar icon stays plain while all is fine; no numbers, no blinking, no notifications. Control-Option-M opens the panel from any app, and the arrow keys, Return, Cmd-F and Cmd-R work as you would expect.
 
 ## One line per agent
 
-![mcpock in light mode (made-up demo servers), three views side by side. The Agents tab: the three tiles, then seven agents, each with its logo, a ring or diamond when one of its servers needs you, and a count such as "2/3 servers". The Servers tab with the four servers that need you and their reasons. The Agents tab scrolled down: the Claude account section with three connectors (one not answering, one off in a project, one fine with "41 calls") and the Managed online section with Grok web, ChatGPT and Cursor cloud.](docs/images/mcpock-tabs-light.png)
+![mcpock in light mode (made-up demo servers), three views side by side, each with three plain numbers on top (14 servers, 27 of 30 tools on, 337 calls in 30 days) and the line "4 servers need you" under them. The Agents tab: seven agents, each with its logo, a ring or diamond when one of its servers needs you, and a count such as "2/3 servers". The Servers tab: the four servers that need you with their reasons, then all servers, each with its calls and its tools in two columns ("60 calls", "6/8 tools"; a dash where there is no tool list). The Agents tab scrolled down: the Claude account section with three connectors (one not answering, one off in a project, one fine with "41 calls") and the Managed online section with Grok web, ChatGPT and Cursor cloud.](docs/images/mcpock-tabs-light.png)
 
 The panel opens on the **Agents** tab: one line per agent, the ones that need you first, each saying how many of its servers are on ("21/29 servers"). Open one to see its servers and its config file. Turn on **Usage counts** in Settings > General to see how many times each agent called its servers in the last 30 days, on the open agent's first line, and each tool's calls on a server's card (read from Claude Code, Grok, Cursor and Hermes history on your Mac; off until you turn it on).
 
@@ -145,7 +145,8 @@ Needs macOS 26 or later on Apple Silicon. Launch it and look for its icon in the
 - [docs/DEVELOPING.md](docs/DEVELOPING.md): build, test, how it works, adding an agent, release.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the module map, one refresh step by step, the rules that must not regress.
 - [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md): Sparkle, the agent logos and the server icons, with their licenses.
-- [docs/images/1.18/](docs/images/1.18/): every screen in light and dark, as single pictures.
+- [docs/images/1.19/](docs/images/1.19/): the panel and the card as they look since 1.19, in light and dark, as single pictures.
+- [docs/images/1.18/](docs/images/1.18/): Settings and the filter sheets (unchanged), and the panel and card as they were in 1.18.
 - [docs/release-notes/](docs/release-notes/): what changed in each version.
 
 ## Release
