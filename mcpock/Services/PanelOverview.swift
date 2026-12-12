@@ -154,10 +154,11 @@ struct PanelOverview: Equatable, Sendable {
         }
     }
 
-    /// "2 need you", "1 needs you": the line that is there only with
-    /// something to do.
+    /// "2 servers need you", "1 server needs you": the line that is there
+    /// only with something to do. It names servers: on the Agents tab the
+    /// same count stands over agent rows.
     var needYouTitle: String? {
         guard needYou > 0 else { return nil }
-        return needYou == 1 ? "1 needs you" : "\(needYou) need you"
+        return needYou == 1 ? "1 server needs you" : "\(needYou) servers need you"
     }
 }

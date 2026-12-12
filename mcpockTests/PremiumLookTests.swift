@@ -235,11 +235,11 @@ final class PremiumLookTests: XCTestCase {
         let fine = PanelOverview.build(groups: [group("github", tools: 3)], agentCount: 1) { _ in 0 }
         XCTAssertNil(fine.needYouTitle)
         let one = PanelOverview.build(groups: [group("a", .broken)], agentCount: 1) { _ in 0 }
-        XCTAssertEqual(one.needYouTitle, "1 needs you")
+        XCTAssertEqual(one.needYouTitle, "1 server needs you")
         XCTAssertEqual(one.needLine, "1 broken")
         let two = PanelOverview.build(groups: [group("a", .broken), group("b", .degraded, reason: "No answer in 10 s")],
                                       agentCount: 1) { _ in 0 }
-        XCTAssertEqual(two.needYouTitle, "2 need you")
+        XCTAssertEqual(two.needYouTitle, "2 servers need you")
     }
 
     // MARK: - The Servers list's columns (1.19)
@@ -267,13 +267,14 @@ final class PremiumLookTests: XCTestCase {
     }
 
     @MainActor
-    func testTheColumnsAreAsWideAsTheirWidestNumber() {
+    func testTheColumnsAreAsWideAsTheirWidestValue() {
         let rows = [RowCounts(tools: 3, calls: 12), RowCounts(tools: 54, hidden: 45, calls: 9_972), RowCounts(tools: 7, calls: nil)]
         let columns = ServerColumns.measure(rows)
-        XCTAssertEqual(columns.callsNumber, Tokens.valueWidth(["9,972"]))
-        XCTAssertEqual(columns.toolsNumber, Tokens.valueWidth(["9/54"]))
-        XCTAssertGreaterThan(columns.toolsWidth, columns.toolsNumber)
-        XCTAssertNil(ServerColumns.measure([RowCounts(tools: 3), RowCounts(tools: 7)]).callsNumber,
+        XCTAssertEqual(columns.calls, Tokens.valueWidth(["9,972 calls"]))
+        XCTAssertEqual(columns.tools, Tokens.valueWidth(["9/54 tools"]))
+        XCTAssertEqual(ServerColumns.measure([RowCounts(tools: 1)]).tools, Tokens.valueWidth(["No tools"]),
+                       "\"No tools\" fits the column of the shortest list")
+        XCTAssertNil(ServerColumns.measure([RowCounts(tools: 3), RowCounts(tools: 7)]).calls,
                      "no row has a count (Usage off): no calls column at all")
     }
 

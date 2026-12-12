@@ -158,37 +158,32 @@ struct ServerRowView: View {
 }
 
 /// The Servers list's two value columns (1.19), measured once for the whole
-/// list: each number is set flush right in its column and each word starts
-/// on one line under the other, so 45 rows read as a table without a grid.
+/// list: every value ("312 calls", "5/7 tools") ends on the same line as the
+/// ones above and below it, so 45 rows read as a table without a grid.
 struct ServerColumns: Equatable {
-    /// The calls column's number width; nil leaves the column out (Usage
-    /// off, or nothing counted yet).
-    var callsNumber: CGFloat? = nil
-    /// The tools column's number width ("28/30").
-    var toolsNumber: CGFloat = 0
+    /// The calls column's width; nil leaves the column out (Usage off, or
+    /// nothing counted yet).
+    var calls: CGFloat? = nil
+    /// The tools column's width ("28/30 tools", and never less than "No tools").
+    var tools: CGFloat = 0
 
-    static let callsUnit = Tokens.valueWidth(["calls"])
-    static let toolsUnit = Tokens.valueWidth(["tools"])
-    /// Between a number and its word.
-    static let unitGap: CGFloat = 3
     /// Between the two columns.
-    static let gap: CGFloat = 12
-
-    /// The whole tools column, for "No tools".
-    var toolsWidth: CGFloat { toolsNumber + Self.unitGap + Self.toolsUnit }
+    static let gap: CGFloat = 16
 
     static func measure(_ counts: [RowCounts]) -> ServerColumns {
-        let calls = counts.compactMap(\.callsNumber)
+        let calls = counts.compactMap { row in row.callsNumber.map { "\($0) \(row.callsUnit)" } }
+        let tools = counts.compactMap { row in row.toolsNumber.map { "\($0) \(row.toolsUnit)" } }
         return ServerColumns(
-            callsNumber: calls.isEmpty ? nil : Tokens.valueWidth(calls + [RowCounts.noCount]),
-            toolsNumber: Tokens.valueWidth(counts.compactMap(\.toolsNumber))
+            calls: calls.isEmpty ? nil : Tokens.valueWidth(calls),
+            tools: Tokens.valueWidth(tools + [ServerRowValues.noToolsText])
         )
     }
 }
 
-/// A server row's right side: "312 calls" and "5/7 tools", each number and
-/// each word in its own fixed column. A server whose agents keep no record
-/// shows a dash where the calls would be, never a 0.
+/// A server row's right side: "312 calls" and "5/7 tools", each flush right
+/// in its own column, the number a step darker than its word. A cell with
+/// nothing to say holds a dash, never a 0 and never a gap: no call record,
+/// or no tool list yet (slow, signed out, paused).
 struct ServerRowValues: View {
     let counts: RowCounts
     let columns: ServerColumns
@@ -198,31 +193,29 @@ struct ServerRowValues: View {
     /// A second tooltip line ("Used by Claude Code, Cursor").
     var extraHelp: String? = nil
 
+    static let noToolsText = "No tools"
+
     private var help: String {
-        var lines = [noTools ? "No tools: it never answered" : counts.toolsHelp]
-        if columns.callsNumber != nil || counts.calls != nil { lines.append(counts.callsHelp) }
+        var lines = [noTools ? "No tools: it never answered" : (counts.toolsNumber == nil ? "No tool list yet" : counts.toolsHelp)]
+        if columns.calls != nil || counts.calls != nil { lines.append(counts.callsHelp) }
         lines.append(extraHelp ?? "")
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     var body: some View {
         HStack(spacing: ServerColumns.gap) {
-            if let width = columns.callsNumber {
-                cell(number: counts.callsNumber ?? RowCounts.noCount, unit: counts.callsNumber == nil ? "" : counts.callsUnit,
-                     numberWidth: width, unitWidth: ServerColumns.callsUnit,
-                     numberColor: counts.callsNumber == nil ? theme.textDim : theme.textSecondary)
+            if let width = columns.calls {
+                cell(number: counts.callsNumber, unit: counts.callsUnit, width: width)
             }
             if noTools {
-                Text("No tools")
+                Text(Self.noToolsText)
                     .font(Tokens.valueFont)
                     .foregroundStyle(theme.badText)
                     .lineLimit(1)
                     .fixedSize()
-                    .frame(width: columns.toolsWidth, alignment: .trailing)
+                    .frame(width: columns.tools, alignment: .trailing)
             } else {
-                cell(number: counts.toolsNumber ?? "", unit: counts.toolsNumber == nil ? "" : counts.toolsUnit,
-                     numberWidth: columns.toolsNumber, unitWidth: ServerColumns.toolsUnit,
-                     numberColor: theme.textSecondary)
+                cell(number: counts.toolsNumber, unit: counts.toolsUnit, width: columns.tools)
             }
         }
         .help(help)
@@ -230,21 +223,20 @@ struct ServerRowValues: View {
         .accessibilityLabel(help)
     }
 
-    private func cell(number: String, unit: String, numberWidth: CGFloat, unitWidth: CGFloat,
-                      numberColor: Color) -> some View {
-        HStack(spacing: ServerColumns.unitGap) {
-            Text(number)
-                .foregroundStyle(numberColor)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(width: numberWidth, alignment: .trailing)
-            Text(unit)
-                .foregroundStyle(theme.textTertiary)
-                .lineLimit(1)
-                .fixedSize()
-                .frame(width: unitWidth, alignment: .leading)
+    /// One value, or the dash when there is none.
+    private func cell(number: String?, unit: String, width: CGFloat) -> some View {
+        Group {
+            if let number {
+                Text(number).foregroundStyle(theme.textSecondary)
+                    + Text(" \(unit)").foregroundStyle(theme.textTertiary)
+            } else {
+                Text(RowCounts.noCount).foregroundStyle(theme.textDim)
+            }
         }
         .font(Tokens.valueFont)
+        .lineLimit(1)
+        .fixedSize()
+        .frame(width: width, alignment: .trailing)
     }
 }
 

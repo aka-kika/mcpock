@@ -345,10 +345,20 @@ enum DemoData {
     static var usageReaders: [UsageReader] {
         let now = Date()
         func events(_ agent: String, _ server: String, recent: Int, mid: Int, old: Int) -> [UsageEvent] {
+            // The tools that get calls: about two thirds of the ones that are
+            // on (1.19: the card's totals and its tool list must agree).
+            let id = "\(agent):\(server)"
+            let on = (probeResultsByID[id]?.tools ?? []).map(\.name).filter { !(hiddenTools[id] ?? []).contains($0) }
+            let used = Array(on.prefix(max(on.isEmpty ? 0 : 1, on.count * 2 / 3)))
             func day(_ count: Int, agoDays: Int) -> [UsageEvent] {
                 guard count > 0 else { return [] }
                 let date = Calendar.current.date(byAdding: .day, value: -agoDays, to: now) ?? now
-                return (0..<count).map { _ in UsageEvent(agent: agent, server: server, date: date) }
+                return (0..<count).map { i in
+                    // Mostly the first tool, the rest in turn: a card then
+                    // shows a few busy tools and a short "not used" fold.
+                    let tool = used.isEmpty ? nil : used[i % 3 == 0 ? 0 : i % used.count]
+                    return UsageEvent(agent: agent, server: server, date: date, tool: tool)
+                }
             }
             // Within the last 7 days, within 30 but not 7, and older than 30
             // (counted only in "All time") — one bucket for each window.
