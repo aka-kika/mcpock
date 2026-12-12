@@ -194,7 +194,7 @@ struct ThemeColors: Equatable {
         let textSecondary = light ? Color.black.opacity(0.62) : Color(nsColor: .secondaryLabelColor)
         let textTertiary = light ? Color.black.opacity(0.56) : Color.white.opacity(0.56)
         let textDim = light ? Color.black.opacity(0.42) : Color.white.opacity(0.42)
-        // Words that warn are grey in Light (Kika's pick, Mocker 10 Nov): the
+        // Words that warn are grey in Light (Kika's pick, 10 Nov): the
         // dot, the badge's tint and the bar carry the colour. Dark keeps the
         // pastels, which read 4.7:1 and more there.
         let warnText = light ? textSecondary : statusDegraded

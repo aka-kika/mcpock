@@ -8,7 +8,7 @@ final class WhatsNewTests: XCTestCase {
         mcpock 1.10.7, 2026-10-17. For macOS 26 or newer on Apple Silicon.
 
         New in 1.10.7
-        - **Needs Wake open:** a calm grey dash.
+        - **Needs Waypoint open:** a calm grey dash.
 
         Fixes in 1.10.7
         - **Safer scan.**
@@ -17,7 +17,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(lines.count, 4)
         XCTAssertEqual(lines.first, .heading("New in 1.10.7"))
         if case .bullet(let text) = lines[1] {
-            XCTAssertEqual(String(text.characters), "Needs Wake open: a calm grey dash.")
+            XCTAssertEqual(String(text.characters), "Needs Waypoint open: a calm grey dash.")
         } else {
             XCTFail("expected a bullet")
         }

@@ -81,7 +81,7 @@ card is open).
 | `Services/AkaSource.swift` | aka keeps servers in a database, not a file: `GET http://127.0.0.1:6464/api/mcp/servers`, then launches each the way aka does (`bun x`, `python`, `bun run`). Asked only when `AkaListener` finds aka itself on the port (the user's process, inside an app validly signed as `ai.pipali`, or an aka source folder) |
 | `Services/ConfigShape.swift` (`GrokBotConfig`) | 1.12: Grok Bot's `~/.grokbot/settings.json` `mcpBoxServers` names become `builtin` rows with no command (they run in xAI's cloud); `AgentRegistry.cloudHosts` gives the row's "Runs in xAI's cloud" wording |
 | `AgentRegistry.installedEmptyAgents` / `HealthMonitor.serverlessAgents` | 1.12.1: Grok Bot is listed once installed (its app or `~/.grokbot`), with no servers: `AgentSections.build(emptyAgents:)` and `SettingsAgentsPane.entries(emptyAgents:)` add it with `AgentRegistry.listedWhenEmpty`'s line. 1.13: `settingsOnlyWhenEmpty` keeps Grok Bot's empty row off the panel (`serverlessAgentsOnPanel`), in Settings only |
-| `AkaSource.answer` / `AkaSource.needsAccess` | 1.12.2: a 401 or 403 from aka's sidecar lists aka without servers as "Needs access" (calm), through the same serverless-agent path; token handling waits for aka's read-only token (`docs/inbox/2026-10-24-aka-needs-access.md`) |
+| `AkaSource.answer` / `AkaSource.needsAccess` | 1.12.2: a 401 or 403 from aka's sidecar lists aka without servers as "Needs access" (calm), through the same serverless-agent path; token handling waits for aka's read-only token |
 
 ### The server switch (1.14)
 
@@ -114,7 +114,7 @@ The one place mcpock changes another app's file, and only on her click.
 | `Services/PathResolver.swift` | `~` expansion, env merge, the server's own PATH first, then common bin folders (just before `/usr/bin`), `ELECTRON_RUN_AS_NODE=1` for app-bundle commands |
 | `Services/ShellEnvironment.swift` | The login shell's environment (`$SHELL -l -i -c env -0`, 5 s), read once per launch before the first check: the base for starting servers and filling `${VAR}` (1.11) |
 | `Services/ListeningPorts.swift` | Who listens on a local port: a quick connect first, then `lsof` with a 3 s kill; used by aka's check and `HostApps` (1.11) |
-| `Services/HostApps.swift` | The Mac app a server belongs to (the server's own program inside an `.app`, never Xcode's developer tools or an argument's file; a launcher naming one; a local port an app was seen on, via `lsof` off the main thread, re-checked once per session and forgotten when a plain server answers there). A failing server whose app is closed is `.needsApp` ("Needs Wake open"), not broken. `launchedApp` (1.17): a command that is the app's own main program (`CFBundleExecutable`) is never started while the app is closed, since starting it opens the app; the probe is skipped (`ProbeResult.appWasClosed`) |
+| `Services/HostApps.swift` | The Mac app a server belongs to (the server's own program inside an `.app`, never Xcode's developer tools or an argument's file; a launcher naming one; a local port an app was seen on, via `lsof` off the main thread, re-checked once per session and forgotten when a plain server answers there). A failing server whose app is closed is `.needsApp` ("Needs Waypoint open"), not broken. `launchedApp` (1.17): a command that is the app's own main program (`CFBundleExecutable`) is never started while the app is closed, since starting it opens the app; the probe is skipped (`ProbeResult.appWasClosed`) |
 | `Services/SessionDrops.swift` | 1.12: servers an open Claude Code session lost. Reads `~/.claude/sessions/*.json` (a session is open while its pid runs and is not newer than the session) and those sessions' connect/failure lines in `~/Library/Caches/claude-cli-nodejs/<folder>/mcp-logs-<server>/*.jsonl` (tail only). `HealthMonitor.refreshSessionDrops` after each full cycle and on panel open; `ServerGroup.droppedInSession` (healthy rows Claude Code declares) gives the quiet ring, Needs you, the row line and the card note |
 
 ### What the UI says (pure, unit-tested)
@@ -135,7 +135,7 @@ The one place mcpock changes another app's file, and only on her click.
 | `Services/ServerReport.swift` | 1.5.3: the details ⌘C copies for a fine row and the Ask an Agent prompt, built on `StatusSnapshot.server` so they carry the status file's masking |
 | `Services/StatusSnapshot.swift`, `SecretMask.swift` | Builds the status file; masks tokens, URL secrets and every env/header value |
 | `Services/ConnectSnippets.swift` | What Settings > Connect copies: per-agent snippets and the Copy for Claude prompt |
-| `Services/AgentConnect/AgentHost.swift` | Settings > Connect's agent rows (1.10.7, the list from Kartina): whether each agent's file already has an `mcpock` entry, read with the scan's own readers, and the line to paste. Read-only |
+| `Services/AgentConnect/AgentHost.swift` | Settings > Connect's agent rows (1.10.7): whether each agent's file already has an `mcpock` entry, read with the scan's own readers, and the line to paste. Read-only |
 
 ### Views
 
@@ -205,7 +205,7 @@ For agents with no setting for hiding single tools (Cursor, Claude Desktop, VS C
 | File | Role |
 |------|------|
 | `Services/Usage/UsageReader.swift` | The contract: `UsageEvent` (agent, server, date and, since 1.15, the tool name; nothing else), `UsageCursor` (where each source stopped, and the newest call counted from it: a source that starts over counts only newer calls), `UsageReader` |
-| `Services/Usage/UsageStore.swift` | Runs the readers off the main thread, daily buckets per (agent, normalized server), windows 7 / 30 days / all time, persists counts and cursors to `usage.json`; refresh at most every 10 min after a full cycle |
+| `Services/Usage/UsageStore.swift` | Runs the readers off the main thread, daily buckets per (agent, normalized server) and per tool, windows 7 / 30 days / all time, persists counts and cursors to `usage.json`; refresh at most every 10 min after a full cycle |
 | `Services/Usage/UsageReaders.swift` | `UsageReaders.all`: the readers in use |
 | `Services/Usage/ClaudeCodeUsageReader.swift` | `~/.claude/projects/**/*.jsonl`, `mcp__<server>__<tool>`, byte offsets per file |
 | `Services/Usage/GrokUsageReader.swift` | `~/.grok/sessions/*/*/events.jsonl`, `mcp_tool_call_started` (server and tool already split) |
@@ -374,7 +374,7 @@ falls back to streamable HTTP, because many configs label streamable servers
    server. `testReadMessageTimesOutWithoutHanging`.
 3. **stdio is newline-delimited JSON**, not `Content-Length` frames. Test mocks
    must speak NDJSON too.
-4. **stderr is drained before waiters wake**, or failures regress to "No response".
+4. **stderr is drained before waiters are woken**, or failures regress to "No response".
 5. **Streamable HTTP needs `Mcp-Session-Id` replayed** on every follow-up.
 6. **Every probe trigger goes through `refreshNow()`**; never loop on
    `await task.value` for a task another continuation clears (the v1.4.1

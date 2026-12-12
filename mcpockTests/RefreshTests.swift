@@ -169,7 +169,7 @@ final class RefreshTests: XCTestCase {
         XCTAssertTrue(state.checkingNames.isEmpty)
         state.rowActions(for: "quits").checkAgain()
         XCTAssertEqual(state.checkingNames, ["quits"], "filled synchronously, before the probe runs")
-        XCTAssertFalse(state.isChecking("wake"), "only that row")
+        XCTAssertFalse(state.isChecking("waypoint"), "only that row")
         state.checkAgain("quits")
         XCTAssertEqual(state.checkingNames, ["quits"], "a second tap rides the running check")
 
@@ -252,7 +252,7 @@ final class RefreshTests: XCTestCase {
         XCTAssertEqual(probed.items.last, "new-launcher")
     }
 
-    /// Argon 2026-10-16 #7: a timer round that found one row's Check again
+    /// Review 2026-10-16 #7: a timer round that found one row's Check again
     /// in flight used to wait for it and then skip the whole round.
     @MainActor
     func testTimerRoundDoesNotRideARowCheck() async throws {
@@ -288,7 +288,7 @@ final class RefreshTests: XCTestCase {
         XCTAssertTrue(probed.items.contains("other"), "the timer round still checks every other server")
     }
 
-    /// Argon 2026-10-16 #8: a config fixed while a cycle was in flight got
+    /// Review 2026-10-16 #8: a config fixed while a cycle was in flight got
     /// the old cycle's broken result (and its backoff).
     @MainActor
     func testOldCycleNeverOverwritesAFixedConfig() async throws {
@@ -360,7 +360,7 @@ final class RefreshTests: XCTestCase {
     }
 }
 
-/// Argon 2026-10-17 #6: reading the configs is part of the tracked cycle, so
+/// Review 2026-10-17 #6: reading the configs is part of the tracked cycle, so
 /// a second check that starts while the first one reads them waits, instead
 /// of reading them again and replacing the servers while the first probes.
 final class SingleFlightReloadTests: XCTestCase {

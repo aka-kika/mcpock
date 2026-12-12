@@ -85,7 +85,7 @@ final class SecretMaskTests: XCTestCase {
         }
     }
 
-    /// Argon 2026-10-16 #10: a key in the URL's user name was kept whenever a
+    /// Review 2026-10-16 #10: a key in the URL's user name was kept whenever a
     /// password was there too.
     func testURLUserIsMaskedEvenWithAPassword() {
         let masked = SecretMask.url("https://sk_live_abcdef1234567890:x-oauth-basic@api.example.com/mcp")
@@ -128,6 +128,197 @@ final class SecretMaskTests: XCTestCase {
         XCTAssertFalse(SecretMask.scrub("Protocol error: bad session for abc123xyz", known: known).contains("abc123xyz"))
         let reply = ProbeError.httpError(500, "Authorization: Bearer sk-abcdefghijklmnop1234").errorDescription ?? ""
         XCTAssertFalse(reply.contains("sk-abcdefghijklmnop1234"))
+    }
+
+    /// Review 12 Dec (A10): a server is started with the whole login-shell
+    /// environment. A short secret it found there and printed bare reached
+    /// the card, the status file and MCP answers: only the config's own
+    /// values were masked by value, and a bare word is masked by pattern only
+    /// from 16 letters and digits up.
+    func testASecretInheritedFromTheLoginShellIsMaskedInEveryErrorText() {
+        let config = ServerConfig(id: "x", name: "x", source: ServerSource(label: "Code"), projectPath: nil,
+                                  transport: .stdio, command: "npx", args: ["-y", "some-mcp"], env: [:], url: nil, headers: [:])
+        let shell = [
+            "DB_PASSWORD": "tr0ub4dor&3",                       // short, with punctuation: no pattern catches it
+            "NOTES_API_KEY": "k9x2mq7",
+            "DATABASE_URL": "postgres://postgres:hunter2pw@localhost:5432/app",
+            "SSH_AUTH_SOCK": "/private/tmp/com.apple.launchd.x/Listeners",
+            "PATH": "/usr/bin:/bin",
+            "EDITOR": "nano -w",
+            "AUTH_DEBUG": "true",
+        ]
+        let stderr = "login failed with tr0ub4dor&3 (key k9x2mq7), db said hunter2pw is wrong for postgres; "
+            + "socket /private/tmp/com.apple.launchd.x/Listeners, PATH /usr/bin:/bin"
+        // Before the fix: nothing of the shell was known, and the text went out as it was.
+        let own = SecretMask.knownSecrets(env: config.env, headers: config.headers)
+        XCTAssertTrue(SecretMask.scrub(stderr, known: own).contains("tr0ub4dor&3"), "the patterns alone do not catch it")
+
+        let known = SecretMask.knownSecrets(of: config, base: shell)
+        let shown = SecretMask.scrub(stderr, known: known)
+        for secret in ["tr0ub4dor&3", "k9x2mq7", "hunter2pw"] {
+            XCTAssertFalse(shown.contains(secret), "\(secret) must never be shown")
+        }
+        XCTAssertTrue(shown.contains("for postgres"), "a URL's user name is no secret: the server's own name stays readable")
+        XCTAssertTrue(shown.contains("/private/tmp/com.apple.launchd.x/Listeners"), "a path is left alone")
+        XCTAssertTrue(shown.contains("PATH /usr/bin:/bin"))
+        XCTAssertEqual(Set(SecretMask.inheritedSecrets(shell)), ["tr0ub4dor&3", "k9x2mq7", "hunter2pw"])
+        XCTAssertEqual(SecretMask.inheritedSecrets([:]), [])
+        // The failure a probe hands on goes through the same list.
+        let result = ProbeResult(state: .broken, failureReason: stderr, tools: nil)
+        XCTAssertFalse(result.scrubbingFailure(known: known).failureReason?.contains("tr0ub4dor&3") ?? true)
+    }
+
+    // MARK: Second look, 12 Dec
+
+    private var plainStdio: ServerConfig {
+        ServerConfig(id: "x", name: "x", source: ServerSource(label: "Code"), projectPath: nil,
+                     transport: .stdio, command: "npx", args: ["-y", "some-mcp"], env: [:], url: nil, headers: [:])
+    }
+
+    /// Muse 1: every secret part of a URL a shell variable holds is known,
+    /// not only the password. What reads as a plain word stays readable.
+    func testEverySecretPartOfAShellURLIsKnown() {
+        let shell = [
+            "HOOK_URL": "https://hooks.example.com/x?key=k9x2mq7zz&sslmode=require",
+            "REPO_URL": "https://ghx1234token@git.example.com/team/repo.git",
+            "DATABASE_URL": "postgres://postgres:hunter2pw@localhost:5432/app?schema=public",
+        ]
+        let known = Set(SecretMask.inheritedSecrets(shell))
+        XCTAssertEqual(known, ["k9x2mq7zz", "ghx1234token", "hunter2pw"])
+        let text = "hook said k9x2mq7zz is wrong; clone as ghx1234token failed; postgres on localhost requires sslmode"
+        let shown = SecretMask.scrub(text, known: SecretMask.knownSecrets(of: plainStdio, base: shell))
+        XCTAssertFalse(shown.contains("k9x2mq7zz"))
+        XCTAssertFalse(shown.contains("ghx1234token"))
+        XCTAssertTrue(shown.contains("postgres on localhost requires sslmode"), shown)
+    }
+
+    /// The limit, pinned and said in the docs: a token in a variable whose
+    /// name does not look secret cannot be known by value.
+    func testATokenUnderANameThatDoesNotLookSecretIsNotKnown() {
+        XCTAssertEqual(SecretMask.inheritedSecrets(["CUSTOM_CRED": "tr0ub4dor&3", "MY_SETTING": "k9x2mq7zz"]), [])
+    }
+
+    /// Muse 3: a server that prints its settings as JSON, HTML or a URL
+    /// writes the same secret in another spelling.
+    func testAKnownSecretIsMaskedInItsEscapedFormsToo() {
+        let secret = "tr0ub4dor&3"
+        for spelled in [#"tr0ub4dor\u00263"#, "tr0ub4dor%263", "tr0ub4dor&amp;3"] {
+            let shown = SecretMask.scrub("dial failed, tried \(spelled) twice", known: [secret])
+            XCTAssertFalse(shown.contains(spelled), "\(spelled) is the same secret")
+            XCTAssertEqual(shown, "dial failed, tried \(SecretMask.dots) twice")
+        }
+        let odd = #"p"w\d/9x<y>"#
+        for spelled in [#"p\"w\\d\/9x<y>"#, #"p\"w\\d/9x<y>"#, #"p\"w\\d/9x\u003cy\u003e"#, "p%22w%5Cd%2F9x%3Cy%3E", #"p&quot;w\d/9x&lt;y&gt;"#] {
+            let shown = SecretMask.scrub("got \(spelled) back", known: [odd])
+            XCTAssertEqual(shown, "got \(SecretMask.dots) back", spelled)
+        }
+        XCTAssertEqual(SecretMask.scrub("plain k9x2mq7zz here", known: ["k9x2mq7zz"]), "plain \(SecretMask.dots) here")
+    }
+
+    /// DeepSeek 1: a known value must never stop the other masks. One shell
+    /// variable (`PGPASSWORD=postgres`, `PASSWORD=password`) would otherwise
+    /// weaken the mask on every server.
+    func testAKnownValueNeverBreaksTheURLAndPairMasks() {
+        let url = SecretMask.scrub("connect failed: postgres://app:pa55w0rd@db/x refused", known: ["postgres"])
+        XCTAssertFalse(url.contains("pa55w0rd"), url)
+        XCTAssertFalse(url.contains("app:"), "the user name goes with it: \(url)")
+        let pair = SecretMask.scrub(#"settings: {"password": "s3cr3t", "mode": "x"}"#, known: ["password"])
+        XCTAssertFalse(pair.contains("s3cr3t"), pair)
+        let longer = SecretMask.scrub("password_hash: h4shv4lue", known: ["password"])
+        XCTAssertFalse(longer.contains("h4shv4lue"), longer)
+        let scheme = SecretMask.scrub("header was token abc123xyz789", known: ["token"])
+        XCTAssertFalse(scheme.contains("abc123xyz789"), scheme)
+        // And the whole known value still goes first where it is a value: no tail left behind.
+        XCTAssertEqual(SecretMask.scrub("PASSWORD=tr0ub4dor&3 is bad", known: ["tr0ub4dor&3"]), "PASSWORD=\(SecretMask.dots) is bad")
+        // The same through the shell: the password inside the URL is hidden either way.
+        let shell = ["PGPASSWORD": "postgres", "PASSWORD": "password"]
+        let known = SecretMask.knownSecrets(of: plainStdio, base: shell)
+        let viaShell = SecretMask.scrub("ECONNREFUSED postgres:5432; password authentication failed; postgres://app:pa55w0rd@db/x", known: known)
+        XCTAssertFalse(viaShell.contains("pa55w0rd"), viaShell)
+    }
+
+    /// Muse 4 and DeepSeek 2: a plain word under a secret-looking name would
+    /// blank that word in every error on every server.
+    func testAPlainWordFromTheShellStaysReadable() {
+        // The premise: these names do look secret to the name check.
+        for name in ["SESSION_DOMAIN", "AUTH_DOMAIN", "GIT_AUTHOR_NAME", "AUTH_MODE", "KEYBOARD_LAYOUT", "POSTGRES_PASSWORD"] {
+            XCTAssertTrue(SecretMask.isSecretName(name), name)
+        }
+        let settings = [
+            "POSTGRES_PASSWORD": "postgres", "PASSWORD": "password", "PGPASSWORD": "postgres",
+            "SESSION_DOMAIN": "localhost", "AUTH_DOMAIN": "example.com", "AUTH_HOST": "tenant42.eu.example.com",
+            "GIT_AUTHOR_NAME": "Kika Example", "AUTH_MODE": "oauth2", "KEYBOARD_LAYOUT": "dvorak",
+            "SESSION_DRIVER": "database", "TOKEN_LIMIT": "200000", "ACCESS_LOG": "combined",
+        ]
+        XCTAssertEqual(SecretMask.inheritedSecrets(settings), [])
+        let error = "ECONNREFUSED postgres:5432; password authentication failed for user app on localhost; wrong host example.com (oauth2)"
+        XCTAssertEqual(SecretMask.scrub(error, known: SecretMask.knownSecrets(of: plainStdio, base: settings)), error)
+    }
+
+    /// The other way: what has the shape of a secret is still known.
+    func testARealSecretFromTheShellIsStillKnown() {
+        let secrets = [
+            "DB_PASSWORD": "tr0ub4dor&3", "PGPASSWORD": "hunter2pw", "API_TOKEN": "Abcdefgh", "ADMIN_PASSWORD": "correct-horse",
+            "SESSION_SECRET": "correcthorsebattery", "NPM_AUTH": "dXNlcjpwYXNz", "SESSION_ID": "a8f3k2m9q1",
+            "SECRET_KEY_BASE": "9f8e7d6c5b4a39f8e7d6", "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
+        ]
+        XCTAssertEqual(Set(SecretMask.inheritedSecrets(secrets)), Set(secrets.values))
+    }
+
+    /// DeepSeek 5: a numeric password is a password. Only under a name that
+    /// ends in PASSWORD, PWD, SECRET or KEY; a limit or a port stays a number.
+    func testANumericPasswordFromTheShellIsKnown() {
+        let shell = ["MYSQL_ROOT_PASSWORD": "482915", "MYSQL_PWD": "7730112", "PIN_SECRET": "904417", "LOCK_KEY": "118822",
+                     "TOKEN_LIMIT": "200000", "AUTH_PORT": "443000", "SESSION_TIMEOUT": "360000", "DB_PASSWORD": "12345"]
+        XCTAssertEqual(Set(SecretMask.inheritedSecrets(shell)), ["482915", "7730112", "904417", "118822"])
+        XCTAssertEqual(SecretMask.scrub("access denied (using password 482915), limit 200000",
+                                        known: SecretMask.knownSecrets(of: plainStdio, base: shell)),
+                       "access denied (using password \(SecretMask.dots)), limit 200000")
+    }
+
+    /// Last round, 12 Dec: a name that ends in PASS, PASSWD or PASSPHRASE is
+    /// a secret name like the others (`ADMIN_PASS`, `GPG_PASSPHRASE`).
+    func testANameEndingInPassIsASecretName() {
+        for name in ["ADMIN_PASS", "DB_PASS", "pass", "SMTP_PASSWD", "GPG_PASSPHRASE", "KEY_PASSPHRASE", "dbPass", "--db-pass", "smtp.pass"] {
+            XCTAssertTrue(SecretMask.isSecretName(name), name)
+        }
+        let shell = ["ADMIN_PASS": "correct-horse", "SMTP_PASSWD": "hunter2pw", "GPG_PASSPHRASE": "tr0ub4dor&3",
+                     "DB_PASS": "482915", "REDIS_PASS": "sunshine"]
+        XCTAssertEqual(Set(SecretMask.inheritedSecrets(shell)), ["correct-horse", "hunter2pw", "tr0ub4dor&3", "482915"],
+                       "the same rule as the other endings: one plain word stays, a 6-digit number counts")
+        // A config's own value, a flag and an env-style argument.
+        XCTAssertEqual(SecretMask.knownSecrets(env: ["ADMIN_PASS": "correct-horse"], headers: [:]), ["correct-horse"])
+        XCTAssertEqual(SecretMask.commandLine(command: "srv", args: ["--db-pass", "correct-horse", "DB_PASS=hunter2pw", "--passphrase=opensesame"]),
+                       "srv --db-pass \(SecretMask.dots) DB_PASS=\(SecretMask.dots) --passphrase=\(SecretMask.dots)")
+        XCTAssertEqual(SecretMask.scrub("gpg: bad passphrase: opensesame1"), "gpg: bad passphrase: \(SecretMask.dots)")
+    }
+
+    /// The other way: PASS inside or at the start of another word is no
+    /// secret name, and its value is never turned into dots.
+    func testCompassBypassAndPassThroughAreOrdinaryNames() {
+        for name in ["COMPASS", "BYPASS", "PASS_THROUGH", "PASSTHROUGH_MODE", "NO_BYPASS", "PASSENGER_ROOT", "PASSES", "--bypass", "bypass"] {
+            XCTAssertFalse(SecretMask.isSecretName(name), name)
+        }
+        let shell = ["COMPASS": "northwest7", "BYPASS": "internal-hosts", "PASS_THROUGH": "enabled1x", "NO_BYPASS": "example.com",
+                     "PASSENGER_ROOT": "passenger-6.0.18"]
+        XCTAssertEqual(SecretMask.inheritedSecrets(shell), [])
+        XCTAssertEqual(SecretMask.knownSecrets(env: shell, headers: [:]), [], "a config's own values under these names stay readable too")
+        XCTAssertEqual(SecretMask.commandLine(command: "srv", args: ["--bypass", "internal-hosts", "COMPASS=northwest7"]),
+                       "srv --bypass internal-hosts COMPASS=northwest7")
+        let error = "bypass: internal-hosts; compass=northwest7; 3 tests pass: all good"
+        XCTAssertEqual(SecretMask.scrub(error), error)
+    }
+
+    /// Muse 2: a tool's name and description go through the same list.
+    func testAToolsTextLosesKnownValues() {
+        let tools = [MCPToolInfo(name: "query", description: "Runs SQL as app.\nConnects with tr0ub4dor&3 to the db"),
+                     MCPToolInfo(name: "dump_tr0ub4dor&3", description: ""),
+                     MCPToolInfo(name: "get_repository_content_by_reference_v2", description: "Reads a file")]
+        let result = ProbeResult(state: .healthy, failureReason: nil, tools: tools).scrubbingFailure(known: ["tr0ub4dor&3"])
+        XCTAssertEqual(result.tools?.map(\.displayName), ["query", "dump_\(SecretMask.dots)", "get_repository_content_by_reference_v2"],
+                       "a long plain name is left alone: only known values go")
+        XCTAssertEqual(result.tools?.map(\.name), tools.map(\.name), "the real name still works the tool switch and the counts")
+        XCTAssertEqual(result.tools?.first?.description, "Runs SQL as app.\nConnects with \(SecretMask.dots) to the db")
     }
 
     /// Review 2026-10-30 (4901): a key of 16 to 31 plain characters.

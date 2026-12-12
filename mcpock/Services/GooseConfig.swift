@@ -5,10 +5,10 @@ import Foundation
 /// Goose stores servers under a top-level `extensions:` map. Each extension has a
 /// `type` — only `stdio`, `sse` and `streamable_http` are real MCP subprocesses;
 /// `platform` and `builtin` are Goose-internal and are skipped, as are
-/// `enabled: false` entries. The server's identity is its **YAML key** (`wake:`),
+/// `enabled: false` entries. The server's identity is its **YAML key** (`waypoint:`),
 /// the same name every other agent uses for it, so the rows group. Goose's
-/// `name:` is a display title ("Wake (agent session history)", "Chrome
-/// DevTools") and is ignored: using it split Wake into its own row (round 5).
+/// `name:` is a display title ("Waypoint (agent session history)", "Chrome
+/// DevTools") and is ignored: using it split Waypoint into its own row (round 5).
 /// Reading the YAML itself is `YAMLBlock`'s job; this file only maps Goose's field
 /// names onto the standard `command`/`args`/`env`/`url`/`headers` entry.
 enum GooseConfig {

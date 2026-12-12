@@ -45,15 +45,15 @@ final class StatusSnapshotTests: XCTestCase {
                 lastChecked: now
             ),
             ServerSnapshot(
-                config: config("wake", agent: "Cursor", path: "/Users/k/.cursor/mcp.json", command: "/usr/local/bin/wake-mcp"),
-                state: .healthy, tools: [MCPToolInfo(name: "wake_search", description: "")], lastChecked: now
+                config: config("waypoint", agent: "Cursor", path: "/Users/k/.cursor/mcp.json", command: "/usr/local/bin/waypoint-mcp"),
+                state: .healthy, tools: [MCPToolInfo(name: "waypoint_search", description: "")], lastChecked: now
             ),
             ServerSnapshot(
-                config: config("wake", agent: "Grok", path: "/Users/k/.grok/config.toml", command: "/opt/wake-mcp"),
+                config: config("waypoint", agent: "Grok", path: "/Users/k/.grok/config.toml", command: "/opt/waypoint-mcp"),
                 state: .healthy, lastChecked: now
             ),
             ServerSnapshot(
-                config: config("wake", agent: "Goose", path: "/Users/k/.config/goose/config.yaml", command: "/usr/local/bin/wake-mcp"),
+                config: config("waypoint", agent: "Goose", path: "/Users/k/.config/goose/config.yaml", command: "/usr/local/bin/waypoint-mcp"),
                 state: .healthy, lastChecked: now
             ),
             ServerSnapshot(
@@ -69,7 +69,7 @@ final class StatusSnapshotTests: XCTestCase {
         StatusSnapshot.build(
             servers: fixture(),
             isHidden: { hidden.contains($0) },
-            isPinned: { $0 == "wake" },
+            isPinned: { $0 == "waypoint" },
             checking: false,
             firstCheckDone: true,
             interval: .fifteenMinutes,
@@ -96,17 +96,17 @@ final class StatusSnapshotTests: XCTestCase {
         XCTAssertNil(rows[1].lastUsed)
         XCTAssertEqual(rows[2].lastUsed, "2026-12-06")
 
-        let usage: (ServerGroup) -> [String: ToolUsage]? = { _ in [UsageStore.toolKey("wake_search"): ToolUsage(calls: 7, lastDay: today)] }
+        let usage: (ServerGroup) -> [String: ToolUsage]? = { _ in [UsageStore.toolKey("waypoint_search"): ToolUsage(calls: 7, lastDay: today)] }
         let on = StatusSnapshot.build(servers: fixture(), isHidden: { _ in false }, isPinned: { _ in false },
                                       checking: false, firstCheckDone: true, interval: .fifteenMinutes, now: now,
                                       toolUsage: usage, usageWindow: .thirtyDays)
         XCTAssertEqual(on.usageWindow, "30 days")
-        XCTAssertEqual(on.servers.first { $0.name == "wake" }?.toolCalls?.map(\.calls), [7])
+        XCTAssertEqual(on.servers.first { $0.name == "waypoint" }?.toolCalls?.map(\.calls), [7])
         let off = StatusSnapshot.build(servers: fixture(), isHidden: { _ in false }, isPinned: { _ in false },
                                        checking: false, firstCheckDone: true, interval: .fifteenMinutes, now: now,
                                        toolUsage: usage, usageWindow: .off)
         XCTAssertNil(off.usageWindow)
-        XCTAssertNil(off.servers.first { $0.name == "wake" }?.toolCalls, "Usage off: no counts")
+        XCTAssertNil(off.servers.first { $0.name == "waypoint" }?.toolCalls, "Usage off: no counts")
     }
 
     func testNoSecretEverReachesTheFile() throws {
@@ -137,17 +137,17 @@ final class StatusSnapshotTests: XCTestCase {
         XCTAssertEqual(figma.agents, ["Claude Code"])
         XCTAssertEqual(figma.sources.first?.headerNames, ["Authorization"])
 
-        let wake = try XCTUnwrap(status.servers.first { $0.name == "wake" })
-        XCTAssertEqual(wake.status, "set up differently")
-        XCTAssertTrue(wake.pinned)
-        XCTAssertEqual(wake.sources.filter(\.differs).map(\.agent), ["Grok"])
-        XCTAssertEqual(wake.differs, "Grok points at a different command than Cursor and Goose.")
-        XCTAssertEqual(wake.tools, ["wake_search"])
+        let waypoint = try XCTUnwrap(status.servers.first { $0.name == "waypoint" })
+        XCTAssertEqual(waypoint.status, "set up differently")
+        XCTAssertTrue(waypoint.pinned)
+        XCTAssertEqual(waypoint.sources.filter(\.differs).map(\.agent), ["Grok"])
+        XCTAssertEqual(waypoint.differs, "Grok points at a different command than Cursor and Goose.")
+        XCTAssertEqual(waypoint.tools, ["waypoint_search"])
 
         XCTAssertEqual(status.servers.first { $0.name == "quiet" }?.status, "paused")
         XCTAssertEqual(status.servers.first { $0.name == "quiet" }?.hidden, true)
         XCTAssertEqual(status.servers.first { $0.name == "old" }?.hidden, false,
-                       "a hidden server that breaks comes back (Argon 2026-10-16 #5)")
+                       "a hidden server that breaks comes back (review 2026-10-16 #5)")
     }
 
     func testCountsAndHeader() {
@@ -159,7 +159,7 @@ final class StatusSnapshotTests: XCTestCase {
         XCTAssertEqual(status.counts.broken, 2, "the broken hidden one is back, so it counts")
         XCTAssertEqual(status.counts.needsSignIn, 1)
         XCTAssertEqual(status.counts.differs, 1)
-        XCTAssertEqual(status.counts.paused, 0, "the hidden paused one is left out (Argon 2026-10-16 #6)")
+        XCTAssertEqual(status.counts.paused, 0, "the hidden paused one is left out (review 2026-10-16 #6)")
         XCTAssertEqual(status.counts.hidden, 1)
         XCTAssertEqual(status.summary, "4 servers \u{00B7} 2 broken \u{00B7} 1 needs sign-in \u{00B7} 1 set up differently",
                        "the summary is the panel's, over the rows she sees")
@@ -245,7 +245,7 @@ final class StatusSnapshotTests: XCTestCase {
         let status = build()
         let agents = try XCTUnwrap(status.perAgent)
         let cursor = try XCTUnwrap(agents.first { $0.name == "Cursor" })
-        // Cursor declares firecrawl (broken), wake (fine), old (broken, hidden
+        // Cursor declares firecrawl (broken), waypoint (fine), old (broken, hidden
         // but back while broken) and quiet (paused and hidden: left out, as
         // the Agents tab leaves it out).
         XCTAssertEqual(cursor.serverCount, 3)
@@ -258,7 +258,7 @@ final class StatusSnapshotTests: XCTestCase {
 
         let grok = try XCTUnwrap(agents.first { $0.name == "Grok" })
         XCTAssertEqual(grok.serverCount, 1)
-        XCTAssertEqual(grok.problemCount, 1, "the odd one out on wake")
+        XCTAssertEqual(grok.problemCount, 1, "the odd one out on waypoint")
     }
 
     /// Review 2026-10-30 (db82): the files agree with the panel about a server
@@ -266,7 +266,7 @@ final class StatusSnapshotTests: XCTestCase {
     func testLostInSessionReachesTheFiles() throws {
         let snapshot = ServerSnapshot(config: config("xapi", agent: AgentRegistry.claudeCodeLabel, path: "/Users/k/.claude.json"),
                                       state: .healthy, lastChecked: Date(timeIntervalSince1970: 1_800_000_000))
-        let drop = SessionDrop(folder: "/u/Recall", at: Date(timeIntervalSince1970: 1_800_000_000))
+        let drop = SessionDrop(folder: "/u/Recipes", at: Date(timeIntervalSince1970: 1_800_000_000))
         let status = StatusSnapshot.build(
             servers: [snapshot], isHidden: { _ in false }, isPinned: { _ in false },
             sessionDrops: ["xapi": [drop]], checking: false, firstCheckDone: true, interval: .fifteenMinutes,

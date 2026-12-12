@@ -104,7 +104,7 @@ final class PanelStateTests: XCTestCase {
         state.panelClosed()
     }
 
-    /// Argon 2026-10-16 #11: the automatic jump to Needs you is not her
+    /// Review 2026-10-16 #11: the automatic jump to Needs you is not her
     /// choice, so once nothing is broken the next open shows her own filter.
     func testAutoJumpDoesNotStickAfterRecovery() async {
         let monitor = HealthMonitor(defaults: defaults)
@@ -163,7 +163,7 @@ final class PanelStateTests: XCTestCase {
         let state = makeState()
         state.panelOpened()
         state.openSearch()
-        state.query = "wake"
+        state.query = "waypoint"
         state.panelClosed()
         XCTAssertFalse(state.isSearchOpen)
         XCTAssertEqual(state.query, "")
@@ -177,8 +177,8 @@ final class PanelStateTests: XCTestCase {
         state.rowClicked("reed-md")
         XCTAssertFalse(state.isCardOpen, "clicking the selected row again closes its card")
         XCTAssertEqual(state.selectedName, "reed-md", "…and keeps it selected")
-        state.rowClicked("wake")
-        XCTAssertEqual(state.selectedName, "wake")
+        state.rowClicked("waypoint")
+        XCTAssertEqual(state.selectedName, "waypoint")
         XCTAssertTrue(state.isCardOpen)
     }
 
@@ -236,12 +236,12 @@ final class PanelStateTests: XCTestCase {
     /// r3 40f5: Undo after hiding a pinned server pins it again.
     func testUndoHideKeepsThePin() {
         let state = makeState()
-        state.monitor.setPinned(true, name: "wake")
-        state.hide("wake")
-        XCTAssertFalse(state.monitor.isPinned("wake"), "hiding unpins")
+        state.monitor.setPinned(true, name: "waypoint")
+        state.hide("waypoint")
+        XCTAssertFalse(state.monitor.isPinned("waypoint"), "hiding unpins")
         state.undoHide()
-        XCTAssertTrue(state.monitor.isPinned("wake"))
-        XCTAssertFalse(state.monitor.isHidden("wake"))
+        XCTAssertTrue(state.monitor.isPinned("waypoint"))
+        XCTAssertFalse(state.monitor.isHidden("waypoint"))
     }
 
     /// Round 5: the Agents tab opens the card itself, so switching tabs drops
@@ -253,9 +253,9 @@ final class PanelStateTests: XCTestCase {
         state.tab = .servers
         XCTAssertNil(state.selectedName)
         XCTAssertFalse(state.isCardOpen)
-        state.selectedName = "wake"
+        state.selectedName = "waypoint"
         state.tab = .servers
-        XCTAssertEqual(state.selectedName, "wake", "picking the tab that is already showing changes nothing")
+        XCTAssertEqual(state.selectedName, "waypoint", "picking the tab that is already showing changes nothing")
     }
 
     /// 1.5.4 ("by default it should open on the Agents tab, more

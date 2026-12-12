@@ -197,7 +197,7 @@ final class HealthMonitor {
     @ObservationIgnored var listeningApp: @Sendable (Int) -> HostApp? = { HostApps.listeningApp(port: $0) }
     /// The app behind each probe target, as its last probe found it. The
     /// lookup reads files and runs lsof, so it happens in the probe, never on
-    /// the main thread (Argon 2026-10-17 #7: the panel froze during a check).
+    /// the main thread (review 2026-10-17 #7: the panel froze during a check).
     @ObservationIgnored private var hostAppBySpec: [ProbeSpec: HostApp] = [:]
 
     /// The closed app a healthy-or-failing server waits for, or nil when it
@@ -561,7 +561,7 @@ final class HealthMonitor {
         statusDidChange()
     }
 
-    /// The icon follows what the panel lists (Argon 2026-10-16 #5): a hidden
+    /// The icon follows what the panel lists (review 2026-10-16 #5): a hidden
     /// server counts only while it is broken, and then the panel lists it too.
     var aggregate: AggregateState {
         let shown = visibleGroups
@@ -597,7 +597,7 @@ final class HealthMonitor {
     private var probeTask: Task<Void, Never>?
     /// True while `probeTask` is a full cycle, false for one row's Check again.
     /// An unforced cycle rides only a *full* cycle in flight: riding a single
-    /// row's check made the timer skip every other server (Argon 2026-10-16 #7).
+    /// row's check made the timer skip every other server (review 2026-10-16 #7).
     private var probeTaskIsFullCycle = false
 
     /// Discovery (registry + scan + aka). Replaceable so tests can run a full
@@ -975,7 +975,7 @@ final class HealthMonitor {
         if probeTask == task { probeTask = nil }
     }
 
-    /// Read the configs, then probe, as ONE tracked cycle (Argon 2026-10-17 #6).
+    /// Read the configs, then probe, as ONE tracked cycle (review 2026-10-17 #6).
     /// The read used to run before `probeTask` was set, so a second caller in
     /// that window saw no cycle in flight, read the configs again and replaced
     /// `servers` while the first cycle probed, and both probed at once. Call it
@@ -1023,7 +1023,7 @@ final class HealthMonitor {
         defer { refreshHolds -= 1 }
         // Read the configs only once no cycle is in flight: an old cycle that
         // finished after the reload wrote its result over a server just fixed
-        // (Argon 2026-10-16 #8).
+        // (review 2026-10-16 #8).
         await awaitInFlightCycle()
         await reloadThenProbe(force: true, fullScan: true)
     }
@@ -1134,7 +1134,12 @@ final class HealthMonitor {
             // Update cached tools when this probe fetched them; otherwise keep the
             // last known set (a timer round re-fetches only on a transition to
             // healthy; Refresh and Check again always do).
-            if let tools = result.tools { servers[index].tools = tools }
+            // A tool's text is the server's own words: the same known values
+            // go out of it as out of a failure (second look 12 Dec, Muse 2).
+            if let tools = result.tools {
+                let known = SecretMask.knownSecrets(of: servers[index].config)
+                servers[index].tools = tools.map { $0.masking(known: known) }
+            }
             servers[index].failureReason = nil
             servers[index].slowStartSeconds = result.slowStartSeconds
         } else {
@@ -1270,7 +1275,7 @@ final class HealthMonitor {
 
     /// A hidden server leaves the panel, except while it is broken: Settings
     /// promises mcpock "tells you if they break", and the red icon needs a row
-    /// that explains it (Argon 2026-10-16 #5). Shared with the status file.
+    /// that explains it (review 2026-10-16 #5). Shared with the status file.
     nonisolated static func staysHidden(_ group: ServerGroup, isHidden: Bool) -> Bool {
         isHidden && group.state != .broken
     }
@@ -1325,7 +1330,7 @@ final class HealthMonitor {
     func timerTick() async {
         // A full cycle that was in flight already covered this round; reading
         // the configs while it ran let its old result overwrite a fixed server
-        // (Argon 2026-10-16 #8).
+        // (review 2026-10-16 #8).
         if await awaitInFlightCycle() { return }
         await reloadThenProbe(force: false, fullScan: false)
     }
@@ -1389,7 +1394,7 @@ final class HealthMonitor {
                 if let task = next() { group.addTask(operation: task) }
                 for id in ids {
                     // A result for a config that changed meanwhile describes the
-                    // old setup: never apply it (Argon 2026-10-16 #8).
+                    // old setup: never apply it (review 2026-10-16 #8).
                     guard let index = servers.firstIndex(where: { $0.id == id }),
                           Self.probeSpec(servers[index].config) == specs[id] else { continue }
                     apply(result, at: index, lookup: lookup)
@@ -1415,7 +1420,12 @@ final class HealthMonitor {
             url: config.url,
             headers: config.headers,
             builtin: config.builtin,
-            headersHelper: config.headersHelper
+            headersHelper: config.headersHelper,
+            // A filtered entry and a plain one of the same server shared one
+            // check: whichever came first answered for both, so a missing
+            // helper was hidden behind a healthy plain entry, or a plain
+            // entry was shown broken for it (review 12 Dec, A11).
+            filterHelper: config.filterHelper
         )
     }
 
@@ -1479,7 +1489,7 @@ final class HealthMonitor {
         // Auth / "needs attention": stable amber, never red. The counter still
         // climbs, so the probe backs off like any repeated failure: it used to
         // be held at 0 and the server (and its headersHelper) was hit every
-        // minute forever (Argon 2026-10-17 #7).
+        // minute forever (review 2026-10-17 #7).
         if needsAttention {
             return (.degraded, priorFailures + 1)
         }

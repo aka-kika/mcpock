@@ -55,9 +55,9 @@ final class SettingsPanesTests: XCTestCase {
 
     func testShownFromPinnedClearsOnlyThePin() {
         let monitor = HealthMonitor(defaults: defaults)
-        monitor.setVisibility(.pinned, name: "wake")
-        monitor.setVisibility(.shown, name: "wake")
-        XCTAssertEqual(monitor.visibility(of: "wake"), .shown)
+        monitor.setVisibility(.pinned, name: "waypoint")
+        monitor.setVisibility(.shown, name: "waypoint")
+        XCTAssertEqual(monitor.visibility(of: "waypoint"), .shown)
         XCTAssertEqual(AppPreferences.loadPinnedServers(from: defaults), [])
     }
 
@@ -97,7 +97,7 @@ final class SettingsPanesTests: XCTestCase {
     func testAgentsAreDeduplicatedAndSortedWithTheirPaths() {
         let groups = [
             group("reed-md", sources: [("Cursor", "/u/.cursor/mcp.json"), ("Code", "/u/.claude.json")]),
-            group("wake", sources: [("Cursor", "/u/.cursor/mcp.json"), ("Hermes", "/u/.hermes/config.yaml")]),
+            group("waypoint", sources: [("Cursor", "/u/.cursor/mcp.json"), ("Hermes", "/u/.hermes/config.yaml")]),
             group("feed", sources: [("Hermes · scribe", "/u/.hermes/scribe/config.yaml")]),
         ]
         let entries = SettingsAgentsPane.entries(from: groups)
@@ -129,7 +129,7 @@ final class SettingsPanesTests: XCTestCase {
     /// Round 6: aka sits at the bottom here too.
     func testAkaIsListedLast() {
         let groups = [
-            group("recall", sources: [("aka", "/u/pipali"), ("Cursor", "/u/.cursor/mcp.json"), ("Zed", "/u/zed.json")]),
+            group("recipes", sources: [("aka", "/u/pipali"), ("Cursor", "/u/.cursor/mcp.json"), ("Zed", "/u/zed.json")]),
         ]
         XCTAssertEqual(SettingsAgentsPane.entries(from: groups).map(\.agent), ["Cursor", "Zed", "aka"])
     }

@@ -79,11 +79,11 @@ final class ServerReportTests: XCTestCase {
 
     func testDetailsOfADifferingRowNameTheOddOneOut() {
         let servers = [
-            ServerSnapshot(config: config("wake", agent: "Code", path: "/c", command: "/a/wake"), state: .healthy),
-            ServerSnapshot(config: config("wake", agent: "Cursor", path: "/u", command: "/a/wake"), state: .healthy),
-            ServerSnapshot(config: config("wake", agent: "Grok", path: "/g", command: "/old/wake"), state: .healthy),
+            ServerSnapshot(config: config("waypoint", agent: "Code", path: "/c", command: "/a/waypoint"), state: .healthy),
+            ServerSnapshot(config: config("waypoint", agent: "Cursor", path: "/u", command: "/a/waypoint"), state: .healthy),
+            ServerSnapshot(config: config("waypoint", agent: "Grok", path: "/g", command: "/old/waypoint"), state: .healthy),
         ]
-        let text = ServerReport.detailsText(entry(servers, name: "wake"), now: now)
+        let text = ServerReport.detailsText(entry(servers, name: "waypoint"), now: now)
         XCTAssertTrue(text.contains("Status: set up differently"))
         XCTAssertTrue(text.contains("Set up differently: Grok points at a different command than Claude Code and Cursor."))
         XCTAssertTrue(text.contains("- Grok (stdio, fine, set up differently)"))
@@ -126,12 +126,12 @@ final class ServerReportTests: XCTestCase {
 
     func testAskAgentOnlyWhereThereIsSomethingToAsk() {
         let groups = HealthMonitor.groupByName(broken + [
-            ServerSnapshot(config: config("wake", agent: "Code", path: "/c"), state: .healthy),
+            ServerSnapshot(config: config("waypoint", agent: "Code", path: "/c"), state: .healthy),
             ServerSnapshot(config: config("paused", agent: "Code", path: "/c"), state: .paused),
             ServerSnapshot(config: config("new", agent: "Code", path: "/c"), state: .unknown),
         ])
         let asks = Dictionary(uniqueKeysWithValues: groups.map { ($0.name, ServerReport.canAskAgent($0)) })
-        XCTAssertEqual(asks, ["firecrawl": true, "wake": false, "paused": false, "new": false])
+        XCTAssertEqual(asks, ["firecrawl": true, "waypoint": false, "paused": false, "new": false])
     }
 
     /// r3 42bd: a fence inside the output cannot close the block early.
@@ -156,7 +156,7 @@ final class ServerReportTests: XCTestCase {
 
     /// ⌘C on a fine row copies the same masked details as the menu.
     func testCommandCOnAFineRowCopiesTheDetails() {
-        let servers = [ServerSnapshot(config: config("wake", agent: "Code", path: "/c",
+        let servers = [ServerSnapshot(config: config("waypoint", agent: "Code", path: "/c",
                                                      args: ["--token", secrets[2]]), state: .healthy)]
         let group = HealthMonitor.groupByName(servers)[0]
         let text = PanelState.copyText(for: group, servers: servers, now: now)

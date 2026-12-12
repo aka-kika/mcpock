@@ -152,8 +152,8 @@ trademarks of their owners. See `docs/THIRD-PARTY.md`.
   double-click-to-open are gone.
 - "Set up differently in Code" now reads "... in Claude Code".
 
-- Goose servers now go by their config name (`wake`), not Goose's display title
-  ("Wake (agent session history)"), so they group with the same server in the
+- Goose servers now go by their config name, not Goose's display title,
+  so they group with the same server in the
   other agents instead of showing as a second row.
 - Neve is no longer a known agent (the tool is gone).
 - A `.mcp.json` file found on disk is now shown as Claude Code (for example

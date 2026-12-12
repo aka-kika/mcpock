@@ -42,10 +42,18 @@ enum StatusSnapshot {
             if usageWindow != .off, let usage = toolUsage?(group) {
                 entry.toolCalls = Self.toolCalls(tools: group.tools.map(\.name), usage: usage, now: now)
             }
+            // A tool whose name holds a known secret is written under its
+            // masked name everywhere (second look 12 Dec, Muse 2).
+            let shown = Dictionary(group.tools.compactMap { tool in tool.maskedName.map { (tool.name, $0) } },
+                                   uniquingKeysWith: { first, _ in first })
+            if !shown.isEmpty {
+                entry.hiddenTools = entry.hiddenTools?.mapValues { $0.map { shown[$0] ?? $0 } }
+                entry.toolCalls = entry.toolCalls?.map { var row = $0; row.name = shown[row.name] ?? row.name; return row }
+            }
             return entry
         }
         // Counts and per-agent rows cover what the panel lists, so they agree
-        // with the problems list and the widgets (Argon 2026-10-16 #6).
+        // with the problems list and the widgets (review 2026-10-16 #6).
         let shown = entries.filter { !$0.hidden }
         let counts = MCPockStatus.Counts(
             total: shown.count,   // the shown rows, like every other count (r3 09ec)
@@ -214,7 +222,7 @@ enum StatusSnapshot {
             pinned: pinned,
             transports: CardText.transports(of: group).components(separatedBy: " / ").filter { !$0.isEmpty },
             toolCount: group.tools.count,
-            tools: group.tools.map(\.name),
+            tools: group.tools.map(\.displayName),
             lastChecked: group.lastChecked,
             agents: group.agents.map { AgentBadge.displayLabel($0) },
             configPaths: paths,

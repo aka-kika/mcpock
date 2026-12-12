@@ -54,8 +54,8 @@ final class DifferentOnPurposeTests: XCTestCase {
 
     private func other() -> ServerSnapshot {
         let config = ServerConfig(
-            id: "Code:wake", name: "wake", source: .code, projectPath: nil, transport: .stdio,
-            command: "wake-mcp", args: [], env: [:], url: nil, headers: [:]
+            id: "Code:waypoint", name: "waypoint", source: .code, projectPath: nil, transport: .stdio,
+            command: "waypoint-mcp", args: [], env: [:], url: nil, headers: [:]
         )
         return ServerSnapshot(config: config, state: .healthy, lastChecked: Self.now)
     }
@@ -209,7 +209,7 @@ final class DifferentOnPurposeTests: XCTestCase {
         XCTAssertTrue(marks.allSatisfy { $0.hasSuffix(":Code") || $0.hasSuffix(":Cursor") || $0.hasSuffix(":Grok") })
     }
 
-    /// Argon 2026-10-17 #14: marking again replaced nothing, so an agent's
+    /// Review 2026-10-17 #14: marking again replaced nothing, so an agent's
     /// old setup stayed marked; going back to it must bring the note back.
     func testMarkingAgainReplacesThatAgentsOldSetup() {
         let servers = feedSetups()
@@ -223,7 +223,7 @@ final class DifferentOnPurposeTests: XCTestCase {
         XCTAssertEqual(back.differs.map(\.label), ["Grok"], "back on the old setup: not what she marked last")
     }
 
-    /// Argon 2026-10-17 #14: the majority moved to a new setup while one
+    /// Review 2026-10-17 #14: the majority moved to a new setup while one
     /// agent kept its marked one; it differs from something she never saw.
     func testANewMajorityBringsTheNoteBack() {
         let marked = [
@@ -289,8 +289,8 @@ final class DifferentOnPurposeTests: XCTestCase {
 
     func testMarkingARowThatAgreesDoesNothingVisible() async {
         let monitor = await monitor(with: [other()])
-        monitor.setDifferentOnPurpose(true, name: "wake")
-        XCTAssertFalse(monitor.isDifferentOnPurpose("wake"))
+        monitor.setDifferentOnPurpose(true, name: "waypoint")
+        XCTAssertFalse(monitor.isDifferentOnPurpose("waypoint"))
         XCTAssertNil(MenuText.intendedItem(for: monitor.groups[0]))
         XCTAssertEqual(CardText.problems(for: monitor.groups[0]), [])
     }

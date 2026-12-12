@@ -36,12 +36,12 @@ final class AgentSectionsTests: XCTestCase {
 
     func testEverySourceLabelIsAnAgentWithItsServers() {
         let sections = AgentSections.build(groups: [
-            group("wake", [src("Code"), src("Cursor")]),
+            group("waypoint", [src("Code"), src("Cursor")]),
             group("feed", [src("Code")]),
         ])
         XCTAssertEqual(Set(sections.map(\.agent)), ["Code", "Cursor"])
         let code = sections.first { $0.agent == "Code" }!
-        XCTAssertEqual(code.servers.map(\.name), ["feed", "wake"], "fine servers by name")
+        XCTAssertEqual(code.servers.map(\.name), ["feed", "waypoint"], "fine servers by name")
         XCTAssertEqual(code.displayName, "Claude Code")
         XCTAssertEqual(code.paths, ["/Users/k/.code.json"])
     }
@@ -73,7 +73,7 @@ final class AgentSectionsTests: XCTestCase {
             group("tinycast", [src("Code", .broken, reason: "Non-zero exit (127)"), src("Cursor", .broken, reason: "Non-zero exit (127)")]),
             group("n8n", [src("Code", .degraded, reason: "Timed out after 10s"), src("Grok", .degraded, reason: "Timed out after 10s")]),
             group("firecrawl", [src("Code", target: "a"), src("Cursor", target: "a"), src("Grok", target: "b")], differs: ["Grok"]),
-            group("wake", [src("Goose"), src("OpenCode")]),
+            group("waypoint", [src("Goose"), src("OpenCode")]),
         ])
         // Code 2 (tinycast, n8n); Grok 2 (n8n, and firecrawl where it is the odd
         // one out); Cursor 1 (tinycast; it is in firecrawl's majority).
@@ -99,7 +99,7 @@ final class AgentSectionsTests: XCTestCase {
             src("Hermes", target: "node /a/index.js"),
             src("Goose", target: "uvx old"), src("Cursor", target: "node /b.js"), src("Grok", target: "bun /c.ts"),
         ], differs: ["Goose", "Cursor", "Grok"])
-        let sections = AgentSections.build(groups: [vault, group("wake", [src("Code"), src("Goose")])])
+        let sections = AgentSections.build(groups: [vault, group("waypoint", [src("Code"), src("Goose")])])
         let byAgent = Dictionary(uniqueKeysWithValues: sections.map { ($0.agent, $0) })
 
         let code = byAgent["Code"]!
@@ -148,7 +148,7 @@ final class AgentSectionsTests: XCTestCase {
     /// An agent's own failure still counts, whether or not the row also differs.
     func testOwnFailureCountsEvenInTheMajority() {
         let sections = AgentSections.build(groups: [
-            group("wake", [src("Code", .broken, reason: "Non-zero exit (1)", target: "a"), src("Cursor", target: "a"),
+            group("waypoint", [src("Code", .broken, reason: "Non-zero exit (1)", target: "a"), src("Cursor", target: "a"),
                            src("Grok", target: "b")], differs: ["Grok"]),
         ])
         let byAgent = Dictionary(uniqueKeysWithValues: sections.map { ($0.agent, $0) })
@@ -183,7 +183,7 @@ final class AgentSectionsTests: XCTestCase {
     /// Right after launch nothing is checked yet; that is not a problem.
     func testUncheckedServersAreNotProblems() {
         let sections = AgentSections.build(groups: [
-            group("wake", [src("Code", .unknown)]),
+            group("waypoint", [src("Code", .unknown)]),
             group("feed", [src("Code", .unknown)]),
         ])
         XCTAssertTrue(sections[0].problems.isEmpty)
@@ -203,13 +203,13 @@ final class AgentSectionsTests: XCTestCase {
 
     func testSearchMatchesAgentOrItsServers() {
         let groups = [
-            group("wake", [src("Code"), src("Cursor")], tools: ["wake_search"]),
+            group("waypoint", [src("Code"), src("Cursor")], tools: ["waypoint_search"]),
             group("feed", [src("Goose")]),
         ]
         XCTAssertEqual(AgentSections.build(groups: groups, query: "goo").map(\.agent), ["Goose"])
         XCTAssertEqual(AgentSections.build(groups: groups, query: "claude").map(\.agent), ["Code"],
                        "the display name counts")
-        XCTAssertEqual(Set(AgentSections.build(groups: groups, query: "wake_s").map(\.agent)), ["Code", "Cursor"],
+        XCTAssertEqual(Set(AgentSections.build(groups: groups, query: "waypoint_s").map(\.agent)), ["Code", "Cursor"],
                        "tool names find the agents that declare them")
         XCTAssertTrue(AgentSections.build(groups: groups, query: "zzz").isEmpty)
     }
@@ -266,7 +266,7 @@ final class AgentSectionsTests: XCTestCase {
         [
             group("tinycast", [src("Code", .broken, reason: "Non-zero exit (127)")]),
             group("n8n", [src("Code", .degraded, reason: "Timed out after 10s")]),
-            group("wake", [src("Code"), src("Grok")]),
+            group("waypoint", [src("Code"), src("Grok")]),
             group("feed", [src("Code", .unknown), src("Grok")]),
             group("matrix", [src("Grok", .paused)]),
         ]
@@ -278,9 +278,9 @@ final class AgentSectionsTests: XCTestCase {
         let sections = AgentSections.build(groups: mixed, filter: .all)
         XCTAssertEqual(sections.map(\.agent), ["Code", "Grok"], "an agent with nothing wrong stays in the list")
         let code = sections[0]
-        XCTAssertEqual(code.listed.map(\.name), ["tinycast", "n8n", "feed", "wake"])
+        XCTAssertEqual(code.listed.map(\.name), ["tinycast", "n8n", "feed", "waypoint"])
         XCTAssertEqual(code.listed.map(\.note), ["Quit on start (exit 127)", "Slow: no answer in 10 s", nil, nil])
-        XCTAssertEqual(sections[1].listed.map(\.name), ["feed", "matrix", "wake"])
+        XCTAssertEqual(sections[1].listed.map(\.name), ["feed", "matrix", "waypoint"])
         XCTAssertEqual(code.listed, code.servers)
     }
 
@@ -311,7 +311,7 @@ final class AgentSectionsTests: XCTestCase {
     }
 
     func testProblemsWithNothingWrongListsEveryoneDimmed() {
-        let calm = [group("wake", [src("Code"), src("Grok")])]
+        let calm = [group("waypoint", [src("Code"), src("Grok")])]
         let sections = AgentSections.build(groups: calm, filter: .problems)
         XCTAssertEqual(sections.count, 2, "nobody is dropped, just dimmed")
         XCTAssertTrue(sections.allSatisfy { AgentSections.isDimmed($0, filter: .problems) })
@@ -333,7 +333,7 @@ final class AgentSectionsTests: XCTestCase {
         let open = PanelState.agentStops(in: sections, open: "Grok")
         let grok = try? XCTUnwrap(open.firstIndex(of: .agent("Grok")))
         XCTAssertEqual(Array(open[(grok ?? 0) + 1 ... (grok ?? 0) + 3]),
-                       [.server("feed"), .server("matrix"), .server("wake")], "Grok's servers follow its row")
+                       [.server("feed"), .server("matrix"), .server("waypoint")], "Grok's servers follow its row")
         XCTAssertEqual(open.count, agents.count + 3)
         XCTAssertEqual(PanelState.nextSelection(in: agents, from: nil, by: 1), agents.first)
     }
@@ -349,7 +349,7 @@ final class AgentSectionsTests: XCTestCase {
         // Round 9: Grok has nothing wrong but stays in the list dimmed, so it
         // can still be opened.
         XCTAssertEqual(PanelState.openAgent(in: pressedList, expanded: "Grok"), "Grok")
-        XCTAssertEqual(PanelState.agentServerNames(in: sections, open: "Grok"), ["feed", "matrix", "wake"])
+        XCTAssertEqual(PanelState.agentServerNames(in: sections, open: "Grok"), ["feed", "matrix", "waypoint"])
         XCTAssertEqual(PanelState.agentServerNames(in: sections, open: nil), [])
         let pressed = AgentSections.build(groups: mixed, filter: .problems)
         XCTAssertEqual(PanelState.agentServerNames(in: pressed, open: "Code"), ["tinycast", "n8n"])

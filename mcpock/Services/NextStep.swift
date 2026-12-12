@@ -7,11 +7,11 @@ import Foundation
 enum NextStep {
     /// The line for a whole row, or nil when there is nothing to add: a row
     /// that is fine, paused or still unchecked, and the rows whose reason
-    /// already says it ("run /mcp there", "Allow this file", "Needs Wake open").
+    /// already says it ("run /mcp there", "Allow this file", "Needs Waypoint open").
     static func line(for group: ServerGroup) -> String? {
         switch group.state {
         case .broken, .degraded:
-            guard let issue = group.issues.first else { return nil }
+            guard let issue = group.leadingIssue else { return nil }
             return line(forReason: issue.reason, remote: group.sources.contains { $0.transport != .stdio })
         case .healthy:
             guard !group.droppedInSession, group.differsNeedsAttention else { return nil }

@@ -5,8 +5,8 @@ import XCTest
 /// waits; it is not broken.
 final class HostAppsTests: XCTestCase {
     func testBundlePathFromAPathInsideAnApp() {
-        XCTAssertEqual(HostApps.bundlePath(inPath: "/Applications/Wake.app/Contents/MacOS/wake-mcp"), "/Applications/Wake.app")
-        XCTAssertEqual(HostApps.bundlePath(inPath: "/Applications/Kartina.app"), "/Applications/Kartina.app")
+        XCTAssertEqual(HostApps.bundlePath(inPath: "/Applications/Waypoint.app/Contents/MacOS/waypoint-mcp"), "/Applications/Waypoint.app")
+        XCTAssertEqual(HostApps.bundlePath(inPath: "/Applications/Palette.app"), "/Applications/Palette.app")
         XCTAssertNil(HostApps.bundlePath(inPath: "/usr/local/bin/eventkit-mcp"))
         XCTAssertNil(HostApps.bundlePath(inPath: "npx"))
     }
@@ -14,7 +14,7 @@ final class HostAppsTests: XCTestCase {
     func testLocalPorts() {
         XCTAssertEqual(HostApps.localPort(inURL: "http://127.0.0.1:8742/mcp"), 8742)
         XCTAssertEqual(HostApps.localPort(inURL: "http://localhost:3000/sse"), 3000)
-        XCTAssertNil(HostApps.localPort(inURL: "http://the-zen:4340/mcp"), "another machine is not an app here")
+        XCTAssertNil(HostApps.localPort(inURL: "http://studio-server:4340/mcp"), "another machine is not an app here")
         XCTAssertNil(HostApps.localPort(inURL: "https://mcp.context7.com/mcp"))
     }
 
@@ -28,10 +28,10 @@ final class HostAppsTests: XCTestCase {
         let hints = HostApps.scriptHints(script)
         XCTAssertEqual(hints.ports, [8742])
         XCTAssertEqual(hints.bundles, [])
-        XCTAssertEqual(HostApps.scriptHints("exec \"/Applications/Vera.app/Contents/MacOS/vera-mcp\" --stdio").bundles,
-                       ["/Applications/Vera.app"])
-        XCTAssertEqual(HostApps.scriptHints("FOO=1 /Applications/Wake.app/Contents/MacOS/wake-mcp \"$@\"").bundles,
-                       ["/Applications/Wake.app"])
+        XCTAssertEqual(HostApps.scriptHints("exec \"/Applications/Verso.app/Contents/MacOS/verso-mcp\" --stdio").bundles,
+                       ["/Applications/Verso.app"])
+        XCTAssertEqual(HostApps.scriptHints("FOO=1 /Applications/Waypoint.app/Contents/MacOS/waypoint-mcp \"$@\"").bundles,
+                       ["/Applications/Waypoint.app"])
     }
 
     /// Review 2026-10-20 (5345): a `.app` the script only mentions is not the
@@ -65,13 +65,13 @@ final class HostAppsTests: XCTestCase {
         XCTAssertNil(HostApps.app(for: plain, learnedPorts: [:]), "when unsure, a normal check")
     }
 
-    /// Argon 2026-10-17 #9: Xcode's tools and files an argument names inside
+    /// Review 2026-10-17 #9: Xcode's tools and files an argument names inside
     /// an app do not need that app open.
     @MainActor
     func testDeveloperToolsAndArgumentsDoNotNameAnApp() {
         XCTAssertNil(HostApps.bundlePath(ofExecutable: "/Applications/Xcode.app/Contents/Developer/usr/bin/python3"))
-        XCTAssertEqual(HostApps.bundlePath(ofExecutable: "/Applications/Wake.app/Contents/MacOS/wake-mcp"),
-                       "/Applications/Wake.app")
+        XCTAssertEqual(HostApps.bundlePath(ofExecutable: "/Applications/Waypoint.app/Contents/MacOS/waypoint-mcp"),
+                       "/Applications/Waypoint.app")
         let argument = ServerConfig(id: "T:arg", name: "arg", source: ServerSource(label: "T"), projectPath: nil,
                                     transport: .stdio, command: "/bin/sh",
                                     args: ["/System/Applications/Calculator.app/Contents/Resources/run.sh"],
@@ -125,12 +125,12 @@ final class NeedsAppMonitorTests: XCTestCase {
         super.tearDown()
     }
 
-    private let wake = HostApp(name: "Wake", bundlePath: "/Applications/Wake.app", bundleID: "com.example.wake")
+    private let waypoint = HostApp(name: "Waypoint", bundlePath: "/Applications/Waypoint.app", bundleID: "com.example.waypoint")
 
-    private func monitor(wakeRunning: AppRunning, answer: HealthState) async -> HealthMonitor {
+    private func monitor(waypointRunning: AppRunning, answer: HealthState) async -> HealthMonitor {
         let configs = [
-            ServerConfig(id: "T:wake", name: "wake", source: ServerSource(label: "T"), projectPath: nil,
-                         transport: .stdio, command: "/Applications/Wake.app/Contents/MacOS/wake-mcp", args: [],
+            ServerConfig(id: "T:waypoint", name: "waypoint", source: ServerSource(label: "T"), projectPath: nil,
+                         transport: .stdio, command: "/Applications/Waypoint.app/Contents/MacOS/waypoint-mcp", args: [],
                          env: [:], url: nil, headers: [:]),
             ServerConfig(id: "T:other", name: "other", source: ServerSource(label: "T"), projectPath: nil,
                          transport: .stdio, command: "x", args: [], env: [:], url: nil, headers: [:]),
@@ -138,58 +138,58 @@ final class NeedsAppMonitorTests: XCTestCase {
         let monitor = HealthMonitor(defaults: defaults)
         monitor.discover = { configs }
         monitor.probe = { config, _ in
-            config.name == "wake" && answer != .healthy
+            config.name == "waypoint" && answer != .healthy
                 ? ProbeResult(state: .broken, failureReason: "Non-zero exit (1)", tools: nil)
-                : ProbeResult(state: .healthy, failureReason: nil, tools: [MCPToolInfo(name: "wake_search", description: "")])
+                : ProbeResult(state: .healthy, failureReason: nil, tools: [MCPToolInfo(name: "waypoint_search", description: "")])
         }
-        let wake = self.wake
-        monitor.hostAppOf = { config, _ in config.name == "wake" ? wake : nil }
-        monitor.appIsRunning = { _ in wakeRunning.value }
+        let waypoint = self.waypoint
+        monitor.hostAppOf = { config, _ in config.name == "waypoint" ? waypoint : nil }
+        monitor.appIsRunning = { _ in waypointRunning.value }
         await monitor.reloadConfigs()
         await monitor.refreshNow(force: true)
         return monitor
     }
 
     func testFailingWhileItsAppIsClosedIsCalmNotBroken() async throws {
-        let monitor = await monitor(wakeRunning: AppRunning(false), answer: .broken)
-        let group = try XCTUnwrap(monitor.groups.first { $0.name == "wake" })
+        let monitor = await monitor(waypointRunning: AppRunning(false), answer: .broken)
+        let group = try XCTUnwrap(monitor.groups.first { $0.name == "waypoint" })
         XCTAssertEqual(group.state, .needsApp)
-        XCTAssertEqual(group.needsAppName, "Wake")
-        XCTAssertEqual(ShortReason.line(for: group), "Needs Wake open")
-        XCTAssertEqual(HealthMark.word(for: group), "Needs Wake open")
+        XCTAssertEqual(group.needsAppName, "Waypoint")
+        XCTAssertEqual(ShortReason.line(for: group), "Needs Waypoint open")
+        XCTAssertEqual(HealthMark.word(for: group), "Needs Waypoint open")
         XCTAssertFalse(PanelSections.needsYou(group), "calm: not in Needs you")
         XCTAssertEqual(monitor.aggregate, .allHealthy, "never turns the icon red")
 
         let status = monitor.statusSnapshot()
-        let entry = try XCTUnwrap(status.servers.first { $0.name == "wake" })
-        XCTAssertEqual(entry.status, "needs Wake open")
+        let entry = try XCTUnwrap(status.servers.first { $0.name == "waypoint" })
+        XCTAssertEqual(entry.status, "needs Waypoint open")
         XCTAssertFalse(entry.needsAttention)
-        XCTAssertEqual(entry.needsApp, "Wake")
+        XCTAssertEqual(entry.needsApp, "Waypoint")
         XCTAssertEqual(status.counts.broken, 0)
         XCTAssertEqual(status.counts.needsAppOpen, 1)
         XCTAssertTrue(StatusReport.problems(in: status).isEmpty)
         let problems = StatusReport.problemLines(status, now: Date()).joined(separator: "\n")
-        XCTAssertTrue(problems.contains("wake needs Wake open"), problems)
+        XCTAssertTrue(problems.contains("waypoint needs Waypoint open"), problems)
         XCTAssertTrue(problems.contains("Ask the user to open the app"), problems)
         let detail = StatusReport.serverLines(entry, number: nil, full: true, now: Date()).joined(separator: "\n")
-        XCTAssertTrue(detail.contains("Ask the user to open Wake"), detail)
+        XCTAssertTrue(detail.contains("Ask the user to open Waypoint"), detail)
         XCTAssertEqual(MCPockWidgetSnapshot.build(from: status).problemCount, 0, "widgets don't count it")
     }
 
     func testFailingWhileItsAppRunsIsStillBroken() async throws {
-        let monitor = await monitor(wakeRunning: AppRunning(true), answer: .broken)
+        let monitor = await monitor(waypointRunning: AppRunning(true), answer: .broken)
         await monitor.refreshNow(force: true)
-        XCTAssertEqual(monitor.groups.first { $0.name == "wake" }?.state, .broken)
+        XCTAssertEqual(monitor.groups.first { $0.name == "waypoint" }?.state, .broken)
     }
 
     func testItTurnsFineOnceTheAppRuns() async throws {
         let running = AppRunning(false)
-        let monitor = await monitor(wakeRunning: running, answer: .broken)
-        XCTAssertEqual(monitor.groups.first { $0.name == "wake" }?.state, .needsApp)
+        let monitor = await monitor(waypointRunning: running, answer: .broken)
+        XCTAssertEqual(monitor.groups.first { $0.name == "waypoint" }?.state, .needsApp)
         running.value = true
         monitor.probe = { _, _ in ProbeResult(state: .healthy, failureReason: nil, tools: []) }
         await monitor.refreshNow()
-        XCTAssertEqual(monitor.groups.first { $0.name == "wake" }?.state, .healthy, "no backoff while it waited")
+        XCTAssertEqual(monitor.groups.first { $0.name == "waypoint" }?.state, .healthy, "no backoff while it waited")
     }
 
     func testLearnsWhichAppServesALocalPort() async {
@@ -208,14 +208,14 @@ final class NeedsAppMonitorTests: XCTestCase {
         await monitor.reloadConfigs()
         await monitor.refreshNow(force: true)
         XCTAssertEqual(monitor.learnedHostPorts[8742], "/Applications/Reed.app")
-        // lsof never runs on the main thread (Argon 2026-10-17 #7).
+        // lsof never runs on the main thread (review 2026-10-17 #7).
         XCTAssertEqual(onMain.names, ["background"])
         await monitor.refreshNow(force: true)
         XCTAssertEqual(onMain.names.count, 1, "once per port")
         XCTAssertEqual(HealthMonitor(defaults: defaults).learnedHostPorts[8742], "/Applications/Reed.app", "kept")
     }
 
-    /// Argon 2026-10-17 #9: a port learned in an earlier session that a plain
+    /// Review 2026-10-17 #9: a port learned in an earlier session that a plain
     /// server now answers on is forgotten, so its failures read broken.
     func testForgetsAPortNoAppServesAnyMore() async {
         AppPreferences.saveHostAppPorts([4000: "/Applications/Old.app"], to: defaults)

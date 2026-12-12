@@ -37,7 +37,7 @@ final class AgentConnectTests: XCTestCase {
 
         try write("[models]\ndefault = \"x\"\n\n[mcp_servers.mcpock]\ncommand = \"x\"\n", ".grok/config.toml")
         XCTAssertEqual(try host("grok").status(home: home), .connected)
-        try write("model: x\nmcp_servers:\n  wake:\n    command: /w\n", ".hermes/config.yaml")
+        try write("model: x\nmcp_servers:\n  waypoint:\n    command: /w\n", ".hermes/config.yaml")
         XCTAssertEqual(try host("hermes").status(home: home), .notConnected)
         try write("extensions:\n  mcpock:\n    enabled: true\n    type: stdio\n    cmd: x\n", ".config/goose/config.yaml")
         XCTAssertEqual(try host("goose").status(home: home), .connected)
@@ -55,7 +55,7 @@ final class AgentConnectTests: XCTestCase {
         XCTAssertEqual(try host("hermes").status(home: home), .turnedOff)
     }
 
-    /// Argon 2026-10-17 #15: a switched-off entry read "Connected", and
+    /// Review 2026-10-17 #15: a switched-off entry read "Connected", and
     /// OpenCode's opencode.jsonc was never read.
     func testSwitchedOffEntryAndJSONCFile() throws {
         try write(#"{"mcpServers": {"mcpock": {"command": "x", "disabled": true}}}"#, ".cursor/mcp.json")

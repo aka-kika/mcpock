@@ -102,7 +102,7 @@ final class HeadersHelperTests: XCTestCase {
         XCTAssertEqual(try result.get(), ["X-Name": "postiz", "X-Url": "https://p.example.com/mcp"])
     }
 
-    /// Argon 2026-10-17 #13: the helper gets the server's own env and runs
+    /// Review 2026-10-17 #13: the helper gets the server's own env and runs
     /// in its project folder; mcpock's two variables win over the config's.
     func testHelperGetsServerEnvAndProjectFolder() async throws {
         let folder = dir.appendingPathComponent("project")

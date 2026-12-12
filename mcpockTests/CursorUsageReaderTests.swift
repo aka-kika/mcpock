@@ -220,7 +220,7 @@ final class CursorUsageReaderTests: XCTestCase {
         XCTAssertEqual(result.cursor.values[CursorUsageReader.cursorKey], 2)
     }
 
-    /// Argon 2026-10-17 #10: Cursor rewrites a finished bubble (same key,
+    /// Review 2026-10-17 #10: Cursor rewrites a finished bubble (same key,
     /// new rowid); the call was counted a second time.
     func testFinishedBubbleRewrittenLaterIsNotCountedAgain() {
         let path = root.appendingPathComponent("state.vscdb").path
@@ -340,7 +340,7 @@ final class CursorUsageReaderTests: XCTestCase {
         XCTAssertEqual(reader.agent, "Cursor")
     }
 
-    /// Argon 2026-10-17 #14: `memory`'s `search` is not the server `memory-search`.
+    /// Review 2026-10-17 #14: `memory`'s `search` is not the server `memory-search`.
     func testSplitLeavesTheToolAtLeastOneSegment() {
         let split = CursorUsageReader.split("mcp-memory-search", knownServers: ["memory", "memorysearch"])
         XCTAssertEqual(split?.server, "memory")

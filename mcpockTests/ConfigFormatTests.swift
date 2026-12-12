@@ -15,14 +15,14 @@ final class ConfigFormatTests: XCTestCase {
     [plugins]
     enabled = ["user/abc/feature-dev"]
 
-    [mcp_servers.skill-librarian]
+    [mcp_servers.recipe-keeper]
     command = "/opt/py/bin/python"
-    args = ["/opt/the_librarian/server.py"]
+    args = ["/opt/the_keeper/server.py"]
     enabled = true
 
-    [mcp_servers.skill-librarian.env]
+    [mcp_servers.recipe-keeper.env]
     OLLAMA_HOST = "http://localhost:11434"
-    LIBRARIAN_EMBED_MODEL = "nomic-embed-text"
+    KEEPER_EMBED_MODEL = "nomic-embed-text"
 
     [mcp_servers.desktop-commander]
     command = "npx"
@@ -51,19 +51,19 @@ final class ConfigFormatTests: XCTestCase {
 
     func testGrokParsesStdioServerWithArgsAndEnv() {
         let servers = MCPServersTOML.servers(fromTOML: grokSample)
-        let sl = servers["skill-librarian"]
+        let sl = servers["recipe-keeper"]
         XCTAssertNotNil(sl)
         XCTAssertEqual(sl?["command"] as? String, "/opt/py/bin/python")
-        XCTAssertEqual(sl?["args"] as? [String], ["/opt/the_librarian/server.py"])
+        XCTAssertEqual(sl?["args"] as? [String], ["/opt/the_keeper/server.py"])
         let env = sl?["env"] as? [String: String]
         XCTAssertEqual(env?["OLLAMA_HOST"], "http://localhost:11434")
-        XCTAssertEqual(env?["LIBRARIAN_EMBED_MODEL"], "nomic-embed-text")
+        XCTAssertEqual(env?["KEEPER_EMBED_MODEL"], "nomic-embed-text")
     }
 
-    /// Argon 2026-10-16 #2: the same file saved with Windows line endings.
+    /// Review 2026-10-16 #2: the same file saved with Windows line endings.
     func testGrokParsesCRLFConfig() {
         let servers = MCPServersTOML.servers(fromTOML: grokSample.replacingOccurrences(of: "\n", with: "\r\n"))
-        XCTAssertEqual(servers["skill-librarian"]?["command"] as? String, "/opt/py/bin/python")
+        XCTAssertEqual(servers["recipe-keeper"]?["command"] as? String, "/opt/py/bin/python")
         XCTAssertEqual(servers["desktop-commander"]?["args"] as? [String],
                        ["-y", "@wonderwhy-er/desktop-commander@latest"])
         XCTAssertEqual(Set(servers.keys), Set(MCPServersTOML.servers(fromTOML: grokSample).keys))
@@ -155,8 +155,8 @@ final class ConfigFormatTests: XCTestCase {
         XCTAssertNil(servers["cli"])
         XCTAssertNil(servers["plugins"])
         XCTAssertNil(servers["models"])
-        // Real MCP servers: skill-librarian, desktop-commander, pieces, hig (legacy dropped).
-        XCTAssertEqual(Set(servers.keys), ["skill-librarian", "desktop-commander", "pieces", "hig"])
+        // Real MCP servers: recipe-keeper, desktop-commander, pieces, hig (legacy dropped).
+        XCTAssertEqual(Set(servers.keys), ["recipe-keeper", "desktop-commander", "pieces", "hig"])
     }
 
     func testTOMLInlineCommentsDoNotDisableOrCorrupt() {
@@ -212,10 +212,10 @@ final class ConfigFormatTests: XCTestCase {
             from: MCPServersTOML.shapeEntries(grokSample)!, source: .grok, idPrefix: "grok")
         let byName = Dictionary(uniqueKeysWithValues: servers.map { ($0.name, $0) })
         XCTAssertEqual(byName["pieces"]?.transport, .http)
-        XCTAssertEqual(byName["skill-librarian"]?.transport, .stdio)
-        XCTAssertEqual(byName["skill-librarian"]?.source, .grok)
-        XCTAssertEqual(byName["skill-librarian"]?.commandLine,
-                       "/opt/py/bin/python /opt/the_librarian/server.py")
+        XCTAssertEqual(byName["recipe-keeper"]?.transport, .stdio)
+        XCTAssertEqual(byName["recipe-keeper"]?.source, .grok)
+        XCTAssertEqual(byName["recipe-keeper"]?.commandLine,
+                       "/opt/py/bin/python /opt/the_keeper/server.py")
     }
 
     // MARK: - Goose / YAML
@@ -406,18 +406,18 @@ final class ConfigFormatTests: XCTestCase {
         XCTAssertEqual(byName["dev_to"]?.transport, .http)
     }
 
-    /// Round 5: Goose's `name:` is a display title. Wake declared as `wake:` with
-    /// `name: Wake (agent session history)` must be the server `wake`, and group
-    /// with the `wake` every other agent declares.
+    /// Round 5: Goose's `name:` is a display title. Waypoint declared as `waypoint:` with
+    /// `name: Waypoint (agent session history)` must be the server `waypoint`, and group
+    /// with the `waypoint` every other agent declares.
     func testGooseKeyNotDisplayNameIsTheServerName() {
         let yaml = """
         extensions:
-          wake:
+          waypoint:
             enabled: true
             type: stdio
-            name: Wake (agent session history)
+            name: Waypoint (agent session history)
             description: 'Read-only search: every coding-agent session on this Mac.'
-            cmd: /Applications/Wake.app/Contents/MacOS/wake-mcp
+            cmd: /Applications/Waypoint.app/Contents/MacOS/waypoint-mcp
             args: []
             envs: {}
           extensionmanager:
@@ -428,18 +428,18 @@ final class ConfigFormatTests: XCTestCase {
             args: []
         """
         let servers = GooseConfig.servers(fromYAML: yaml)
-        XCTAssertEqual(Set(servers.keys), ["wake", "extensionmanager"])
-        XCTAssertNil(servers["Wake (agent session history)"])
-        XCTAssertEqual(servers["wake"]?["command"] as? String, "/Applications/Wake.app/Contents/MacOS/wake-mcp")
+        XCTAssertEqual(Set(servers.keys), ["waypoint", "extensionmanager"])
+        XCTAssertNil(servers["Waypoint (agent session history)"])
+        XCTAssertEqual(servers["waypoint"]?["command"] as? String, "/Applications/Waypoint.app/Contents/MacOS/waypoint-mcp")
 
         let goose = ConfigDiscovery.configs(from: GooseConfig.shapeEntries(yaml)!, source: .goose, idPrefix: "goose")
         let cursor = ConfigDiscovery.configs(
-            from: [DiscoveredEntry(name: "wake", entry: ["command": "/Applications/Wake.app/Contents/MacOS/wake-mcp"])],
+            from: [DiscoveredEntry(name: "waypoint", entry: ["command": "/Applications/Waypoint.app/Contents/MacOS/waypoint-mcp"])],
             source: .cursor, idPrefix: "cursor")
         let groups = HealthMonitor.groupByName((goose + cursor).map { ServerSnapshot(config: $0) })
-        let wake = groups.first { HealthMonitor.normalizedName($0.name) == "wake" }
-        XCTAssertEqual(wake?.sourceLabels.count, 2, "Goose's wake groups with Cursor's")
-        XCTAssertEqual(groups.count, 2, "wake + extensionmanager, no separate display-name row")
+        let waypoint = groups.first { HealthMonitor.normalizedName($0.name) == "waypoint" }
+        XCTAssertEqual(waypoint?.sourceLabels.count, 2, "Goose's waypoint groups with Cursor's")
+        XCTAssertEqual(groups.count, 2, "waypoint + extensionmanager, no separate display-name row")
     }
 
     /// Hermes keys its `mcp_servers:` entries the same way: the key is the name,
@@ -447,11 +447,11 @@ final class ConfigFormatTests: XCTestCase {
     func testHermesKeyIsTheServerName() {
         let yaml = """
         mcp_servers:
-          wake:
-            name: Wake (agent session history)
-            command: /Applications/Wake.app/Contents/MacOS/wake-mcp
+          waypoint:
+            name: Waypoint (agent session history)
+            command: /Applications/Waypoint.app/Contents/MacOS/waypoint-mcp
         """
-        XCTAssertEqual(Set(MCPServersYAML.servers(fromYAML: yaml).keys), ["wake"])
+        XCTAssertEqual(Set(MCPServersYAML.servers(fromYAML: yaml).keys), ["waypoint"])
     }
 
     /// r3 cdf6: PyYAML's false words in any case switch a Hermes server off.
@@ -488,9 +488,9 @@ final class ConfigFormatTests: XCTestCase {
           Authorization: Bearer abc:def
         type: http
         url: http://127.0.0.1:8742/mcp
-      shared-agent-memory:
+      shared-team-notes:
         args: []
-        command: /Users/k/run-memory-mcp.sh
+        command: /Users/k/run-notes-mcp.sh
         connect_timeout: 60
         timeout: 120
       working-agents:
@@ -529,8 +529,8 @@ final class ConfigFormatTests: XCTestCase {
 
     func testHermesIgnoresUnknownFieldsAndOtherBlocks() {
         let servers = MCPServersYAML.servers(fromYAML: hermesSample)
-        XCTAssertNotNil(servers["shared-agent-memory"])
-        XCTAssertNil(servers["shared-agent-memory"]?["timeout"])
+        XCTAssertNotNil(servers["shared-team-notes"])
+        XCTAssertNil(servers["shared-team-notes"]?["timeout"])
         XCTAssertNil(servers["cli"])
         XCTAssertNil(servers["default"])
     }

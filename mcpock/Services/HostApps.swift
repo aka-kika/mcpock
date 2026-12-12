@@ -23,13 +23,13 @@ enum HostApps {
 
     /// The app a server's own program sits in, or nil. Developer tools that
     /// only ship inside an app (Xcode's `python3`, `git`) run without it, so
-    /// they never make a server wait for that app (Argon 2026-10-17 #9).
+    /// they never make a server wait for that app (review 2026-10-17 #9).
     nonisolated static func bundlePath(ofExecutable path: String) -> String? {
         guard !path.contains(".app/Contents/Developer/") else { return nil }
         return bundlePath(inPath: path)
     }
 
-    /// "/Applications/Wake.app" for any path inside it, or nil.
+    /// "/Applications/Waypoint.app" for any path inside it, or nil.
     nonisolated static func bundlePath(inPath path: String) -> String? {
         guard path.hasPrefix("/"), let range = path.range(of: ".app/") ?? (path.hasSuffix(".app") ? path.range(of: ".app", options: .backwards) : nil)
         else { return nil }
@@ -81,7 +81,7 @@ enum HostApps {
 
     // MARK: - This Mac
 
-    /// What a probe learns about a config's app, off the main thread (Argon
+    /// What a probe learns about a config's app, off the main thread (review
     /// 2026-10-17 #7: lsof and file reads on the main thread froze the panel).
     /// A healthy server's local ports are looked up first (once per port per
     /// session), so a port learned now already names the app.
@@ -94,7 +94,7 @@ enum HostApps {
         if healthy {
             // Learned ports are checked again once per session too: a port an
             // app once served may now belong to a plain server, which must
-            // read broken when it fails, not "Needs <App> open" (Argon
+            // read broken when it fails, not "Needs <App> open" (review
             // 2026-10-17 #9).
             for port in localPorts(of: config) where !skip.contains(port) {
                 lookup.lookedUp.insert(port)
@@ -162,7 +162,7 @@ enum HostApps {
     /// script runs it. Starting it opens the app, so mcpock never checks it
     /// while the app is closed (11 Nov: Native Screen, run as "Native Screen
     /// --mcp", came back at every check after Kika quit it). A helper the app
-    /// ships beside it (`Contents/MacOS/wake-mcp`, Docker's CLI) runs without
+    /// ships beside it (`Contents/MacOS/waypoint-mcp`, Docker's CLI) runs without
     /// opening the app, so it is checked as before.
     nonisolated static func launchedApp(for config: ServerConfig) -> HostApp? {
         guard config.transport == .stdio else { return nil }

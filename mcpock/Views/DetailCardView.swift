@@ -186,7 +186,7 @@ struct DetailCardView: View {
             inWindow: store.count(server: group.name, agents: agents, window: usageWindow),
             window: usageWindow,
             overall: store.count(server: group.name, agents: agents, window: .allTime),
-            firstDay: store.firstDay(agents: agents)
+            firstDay: store.firstDay(server: group.name)
         )
     }
 
@@ -403,7 +403,7 @@ struct DetailCardView: View {
     }
 
     /// "All 5" and a switch, lined up with the agents' switches below
-    /// (Kika's pick, Mocker 10 Nov). Opens the same sheet as before.
+    /// (Kika's pick, 10 Nov). Opens the same sheet as before.
     private func everywhereControl(_ everywhere: CardText.EverywhereSwitch) -> some View {
         HStack(spacing: 8) {
             Text(everywhere.label)
@@ -951,7 +951,7 @@ private struct UsedByRow: View {
                 if let line = CardText.switchLine(isOff: source.isOff, note: note) {
                     Text(line)
                         .font(.system(size: 11))
-                        // Calm gray, even right after a flip (Kika's pick, Mocker 10 Nov):
+                        // Calm gray, even right after a flip (Kika's pick, 10 Nov):
                         // the amber read 2.5:1 on light glass and turned the card yellow.
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
@@ -1026,7 +1026,7 @@ struct ToolSwitchRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: Tokens.iconGap) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.tool.name)
+                Text(row.tool.displayName)
                     .font(.system(size: Tokens.typeNote, design: .monospaced))
                     .foregroundStyle(row.hiddenEverywhere ? theme.textTertiary : theme.textPrimary)
                     .lineLimit(1)
@@ -1062,13 +1062,13 @@ struct ToolSwitchRow: View {
             }
             if let flip {
                 MiniSwitch(isOn: !row.hiddenEverywhere, theme: theme, action: flip)
-                    .help(row.hiddenEverywhere ? "Show \(row.tool.name) to your agents again" : "Hide \(row.tool.name) from your agents")
-                    .accessibilityLabel("\(row.tool.name) switch")
+                    .help(row.hiddenEverywhere ? "Show \(row.tool.displayName) to your agents again" : "Hide \(row.tool.displayName) from your agents")
+                    .accessibilityLabel("\(row.tool.displayName) switch")
             }
         }
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .help(row.tool.description.isEmpty ? row.tool.name : SecretMask.scrub(row.tool.description))
+        .help(row.tool.description.isEmpty ? row.tool.displayName : SecretMask.scrub(row.tool.description))
     }
 }
 

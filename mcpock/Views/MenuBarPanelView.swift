@@ -353,6 +353,11 @@ struct MenuBarPanelView: View {
                        detail: "Configure servers in Claude Code, Claude Desktop, Cursor or another agent.")
         } else if monitor.visibleGroups.isEmpty {
             emptyState("All servers hidden", detail: "Bring them back in Settings > Servers.")
+        } else if panel.filter == .problems, panel.connectors.contains(where: \.needsYou) {
+            // The need-you line counted a connector (review 12 Dec, A3): say
+            // where it is, never "Nothing needs you".
+            emptyState("No server needs you", detail: "A claude.ai connector does. It is on the Agents tab.",
+                       action: ("Show the Agents tab", { panel.tab = .agents }))
         } else if panel.filter == .problems {
             emptyState("Nothing needs you", detail: "Every server answered normally.",
                        action: ("Show all servers", { panel.pickFilter(.all) }))
@@ -449,7 +454,10 @@ struct MenuBarPanelView: View {
                         .contentShape(Rectangle())
                         .contextMenu {
                             Button(MenuText.copyAllProblemsTitle, action: copyAllProblems)
-                                .disabled(StatusReport.problems(in: monitor.statusSnapshot()).isEmpty)
+                                // Asked on every redraw: answered from the rows, never by
+                                // building the status snapshot, which reads config files
+                                // (review 12 Dec, A5).
+                                .disabled(!monitor.visibleGroups.contains(where: PanelSections.needsYou))
                         }
                 }
             }

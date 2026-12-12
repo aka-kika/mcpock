@@ -140,7 +140,7 @@ final class AppBundleProbeTests: XCTestCase {
     }
 }
 
-/// Argon 2026-10-17 #5: a server's own PATH wins over the common bins.
+/// Review 2026-10-17 #5: a server's own PATH wins over the common bins.
 final class PathResolverEnvironmentTests: XCTestCase {
     func testTheServersPathComesFirst() {
         let env = PathResolver.processEnvironment(

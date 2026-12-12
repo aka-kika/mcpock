@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 /// Settings > About (round 7): icon, name, version, one line of what mcpock
-/// does, "Made by Kika" and three icon-only links. Modelled on Vera's About,
+/// does, "Made by Kika" and three icon-only links. Modelled on the About of Kika's other apps,
 /// tinted like the rest of mcpock (label greys, never accent).
 struct SettingsAboutPane: View {
     let theme: ThemeColors

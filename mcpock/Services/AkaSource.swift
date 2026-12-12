@@ -69,7 +69,7 @@ enum AkaSource {
 
     /// 1.12.2: aka's coming update asks for a token on this endpoint and
     /// answers 401 (or 403) without one. mcpock has no token yet (it comes with
-    /// aka's read-only token, `docs/inbox/2026-10-24-aka-needs-access.md`), so
+    /// aka's read-only token), so
     /// such an answer lists aka as "Needs access" instead of quietly showing no
     /// aka servers. nil means that answer; no reply or any other status is no
     /// servers, as before.

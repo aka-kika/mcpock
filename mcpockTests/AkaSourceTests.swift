@@ -12,8 +12,8 @@ final class AkaSourceTests: XCTestCase {
     private var fixture: Data {
         let json = """
         {"servers": [
-          {"id": 22, "name": "recall", "transportType": "stdio", "enabled": true, "authType": "none",
-           "path": "/Users/k/.local/bin/uv run /Users/k/Recall/src/recall_mcp.py",
+          {"id": 22, "name": "recipes", "transportType": "stdio", "enabled": true, "authType": "none",
+           "path": "/Users/k/.local/bin/uv run /Users/k/Recipes/src/recipes_mcp.py",
            "apiKey": null, "env": {}, "oauthClientSecret": null, "connectionStatus": "connected", "lastError": null},
           {"id": 21, "name": "safari-mcp-stp", "transportType": "stdio", "enabled": true, "authType": "none",
            "path": "\\"/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver\\" --mcp", "env": {}},
@@ -53,7 +53,7 @@ final class AkaSourceTests: XCTestCase {
     func testEveryEnabledServerIsAnAkaSource() {
         let byName = configs()
         XCTAssertEqual(Set(byName.keys), [
-            "recall", "safari-mcp-stp", "playwright", "chrome-browser", "github", "reed-md",
+            "recipes", "safari-mcp-stp", "playwright", "chrome-browser", "github", "reed-md",
             "cloudflare-docs", "remote-oauth", "helper-py", "helper-js", "npx-line",
         ], "disabled higgsfield is left out")
         for config in byName.values {
@@ -65,8 +65,8 @@ final class AkaSourceTests: XCTestCase {
     /// Round 6: aka's `parseStdioCommand`, read from its code.
     func testStdioCommandLinesMatchAkasLauncher() {
         let byName = configs()
-        XCTAssertEqual(byName["recall"]?.command, "/Users/k/.local/bin/uv", "a path runs as is")
-        XCTAssertEqual(byName["recall"]?.args, ["run", "/Users/k/Recall/src/recall_mcp.py"])
+        XCTAssertEqual(byName["recipes"]?.command, "/Users/k/.local/bin/uv", "a path runs as is")
+        XCTAssertEqual(byName["recipes"]?.args, ["run", "/Users/k/Recipes/src/recipes_mcp.py"])
         XCTAssertEqual(byName["safari-mcp-stp"]?.command,
                        "/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver",
                        "a quoted path with spaces stays one word")
@@ -83,7 +83,7 @@ final class AkaSourceTests: XCTestCase {
         XCTAssertEqual(byName["helper-py"]?.args, ["/Users/k/tools/helper.py", "--flag"])
         XCTAssertEqual(byName["helper-js"]?.command, bun)
         XCTAssertEqual(byName["helper-js"]?.args, ["run", "/Users/k/tools/helper.mjs"])
-        XCTAssertEqual(byName["recall"]?.transport, .stdio)
+        XCTAssertEqual(byName["recipes"]?.transport, .stdio)
     }
 
     /// aka finds bun on the login shell's PATH; mcpock's PATH is short, so it

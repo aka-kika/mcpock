@@ -67,7 +67,7 @@ enum ConfigDiscovery {
         }
 
         // A project's `.mcp.json` servers run only when Claude Code was told to
-        // run them there (review 2026-10-20 db0c; off ones: Argon 2026-10-17 #8).
+        // run them there (review 2026-10-20 db0c; off ones: review 2026-10-17 #8).
         let claudeJSON = registry.first { $0.label == AgentRegistry.claudeCodeLabel }?.path
         let approvals = claudeJSON.flatMap { path in
             ParsedFileCache.value(path: path, kind: "approvals") {

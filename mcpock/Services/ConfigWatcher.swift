@@ -63,6 +63,12 @@ final class ConfigWatcher: @unchecked Sendable {
     private var sources: [String: DispatchSourceFileSystemObject] = [:]
     private var pending: DispatchWorkItem?
     private var lastFired: Date?
+    /// A change was seen and its callback has not run yet. A callback held
+    /// back by `minimumGap` waits in `pending`, and the next folder event
+    /// cancels `pending`: without this the new `settled()` found the
+    /// signatures already up to date and the change was never reported
+    /// (review 12 Dec, A8).
+    private var fireOwed = false
     private var stopped = false
 
     /// `settle`: how long a file must stay quiet before it counts, so a read
@@ -137,7 +143,8 @@ final class ConfigWatcher: @unchecked Sendable {
         let moved = Self.changed(from: signatures, to: now)
         signatures = now
         arm()
-        guard !moved.isEmpty else { return }
+        if !moved.isEmpty { fireOwed = true }
+        guard fireOwed else { return }
         let wait = lastFired.map { minimumGap - Date().timeIntervalSince($0) } ?? 0
         if wait > 0 {
             let work = DispatchWorkItem { [weak self] in self?.fire() }
@@ -151,6 +158,7 @@ final class ConfigWatcher: @unchecked Sendable {
     private func fire() {
         pending = nil
         guard !stopped else { return }
+        fireOwed = false
         lastFired = Date()
         onChange()
     }

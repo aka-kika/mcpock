@@ -26,18 +26,20 @@ enum CardText {
         return parts.joined(separator: " \u{00B7} ")
     }
 
-    /// The card's second line (1.19): a server's calls across all its agents,
-    /// in the Usage window and on record. "312 calls in 30 days · 1,204 since
-    /// Jun 18". The record starts where the agents' own history starts, not
-    /// on the server's first day, so the second number names that day and
-    /// never says "all time". One number when both would be the same: the
-    /// window is All time, or the record is younger than the window.
-    /// Nil with no count (Usage off, or agents that keep no record).
+    /// The card's second line (1.19): a server's calls across every agent's
+    /// records, in the Usage window and on record. "312 calls in 30 days ·
+    /// 1,204 since Jun 18". The agents keep their history for a while only,
+    /// so the second number names the day of this server's first call on
+    /// record and never says "all time". One number when both would be the
+    /// same: the window is All time, or the first call is inside the window.
+    /// "No calls on record" only for a real 0. Nil with no count (Usage off,
+    /// or agents that keep no record).
     static func callsLine(inWindow: Int?, window: UsageWindow, overall: Int?, firstDay: Int?,
                           now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard window != .off, let overall else { return nil }
+        guard overall > 0 else { return "No calls on record" }
         guard let firstDay, let since = sinceText(firstDay, now: now, calendar: calendar) else {
-            return "No calls on record"
+            return "\(RowCounts.grouped(overall)) call\(overall == 1 ? "" : "s") on record"
         }
         let total = "\(RowCounts.grouped(overall)) call\(overall == 1 ? "" : "s") since \(since)"
         guard let days = window.days, let inWindow else { return total }
@@ -59,7 +61,7 @@ enum CardText {
         return formatter.string(from: date)
     }
 
-    /// "Claude Code lost it in the open session in Recall 4 min ago. mcpock's
+    /// "Claude Code lost it in the open session in Recipes 4 min ago. mcpock's
     /// own check reaches it, so run /mcp in that session to reconnect." (1.12)
     static func sessionDropNote(_ drops: [SessionDrop], now: Date) -> String? {
         guard let newest = drops.first else { return nil }
@@ -291,7 +293,7 @@ enum CardText {
         let turnOn: Bool
         /// The agents it covers: every one that has a switch.
         let count: Int
-        /// Beside the switch: "All 5" (Kika's pick, Mocker 10 Nov).
+        /// Beside the switch: "All 5" (Kika's pick, 10 Nov).
         var label: String { "All \(count)" }
         /// What a click does: "Turn off in all 5" / "Turn on in all 5".
         var actionTitle: String { "Turn \(turnOn ? "on" : "off") in all \(count)" }

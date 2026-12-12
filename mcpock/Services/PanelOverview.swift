@@ -30,6 +30,9 @@ struct PanelOverview: Equatable, Sendable {
     var calls: Int? = nil
     /// The Usage window those calls are in.
     var window: UsageWindow = .off
+    /// No server needs her, and `needYou` counts the account's connectors
+    /// instead: the line names connectors, never servers (review 12 Dec, A3).
+    var needsAreConnectors = false
 
     static func build(
         groups: [ServerGroup],
@@ -50,9 +53,11 @@ struct PanelOverview: Equatable, Sendable {
             checkingLine = done < groups.count ? "Checking \(done) of \(groups.count)" : "Checking\u{2026}"
         }
 
-        // The sum of what the rows show; nil when no row has a count (never
-        // a 0 made of nothing).
-        let counted = window == .off ? [] : groups.compactMap(calls)
+        // The sum of what the rows of the servers in use show, the same set
+        // the two numbers beside it count (review 12 Dec, A2: a server turned
+        // off everywhere added its old calls here only). Nil when no row has
+        // a count (never a 0 made of nothing).
+        let counted = window == .off ? [] : on.compactMap(calls)
 
         return PanelOverview(
             inUse: on.count,
@@ -67,11 +72,22 @@ struct PanelOverview: Equatable, Sendable {
             // "All fine".
             needYou: needs.isEmpty ? connectors.filter(\.needsYou).count : needs.count,
             hasBroken: needs.isEmpty ? connectors.contains { $0.state == .failing } : needs.contains { $0.state == .broken },
-            needLine: needs.isEmpty ? needLine([], connectors: connectors.filter(\.needsYou).count) : needLine(needs),
+            needLine: needs.isEmpty ? connectorLine(connectors) : needLine(needs),
             checkingLine: checkingLine,
             calls: counted.isEmpty ? nil : counted.reduce(0, +),
-            window: window
+            window: window,
+            needsAreConnectors: needs.isEmpty && connectors.contains(where: \.needsYou)
         )
+    }
+
+    /// The grey end of "2 connectors need you": what is wrong with them, in
+    /// the Claude account section's own words ("1 not answering · 1 sign-in").
+    /// The title already says they are connectors (review 12 Dec, A3).
+    static func connectorLine(_ connectors: [ClaudeConnector]) -> String {
+        let failing = connectors.filter { $0.state == .failing }.count
+        let signIn = connectors.filter { $0.state == .needsSignIn }.count
+        return [failing > 0 ? "\(failing) not answering" : nil, signIn > 0 ? "\(signIn) sign-in" : nil]
+            .compactMap { $0 }.joined(separator: " \u{00B7} ")
     }
 
     /// One word per row, in the footer tooltip's order.
@@ -167,6 +183,9 @@ struct PanelOverview: Equatable, Sendable {
     /// same count stands over agent rows.
     var needYouTitle: String? {
         guard needYou > 0 else { return nil }
+        if needsAreConnectors {
+            return needYou == 1 ? "1 connector needs you" : "\(needYou) connectors need you"
+        }
         return needYou == 1 ? "1 server needs you" : "\(needYou) servers need you"
     }
 }

@@ -13,7 +13,7 @@ enum HeadersHelper {
     /// Run `helper` through `/bin/sh -c`, as Claude Code does, with the server's
     /// name and URL in the same two environment variables, the server's own
     /// `env`, and its project folder as the working directory (a helper that
-    /// reads a relative path or a variable from the config; Argon 2026-10-17
+    /// reads a relative path or a variable from the config; review 2026-10-17
     /// #13). Always reaps the process tree (a helper that shells out to
     /// `security`, `op`, `curl`...).
     static func run(

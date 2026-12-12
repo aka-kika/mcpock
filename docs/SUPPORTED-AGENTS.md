@@ -34,7 +34,7 @@ change asks again.
 | aka | Asked from aka's local helper (`127.0.0.1:6464`) while aka runs | API |
 | Tinycast | `~/Library/Preferences/com.tinycast.app.plist` (`mcpServers`) | Settings |
 
-Notes: servers turned off with `enabled: false` are skipped. `${VAR}`,
+Notes: servers turned off with `enabled: false` are listed under *Turned off* and not checked. `${VAR}`,
 `${env:VAR}` and `${workspaceFolder}` are filled in before a check, from
 mcpock's own environment and the project folder. A server whose command, args,
 URL or headers use one mcpock can't fill (like `${input:...}`) reads **Not

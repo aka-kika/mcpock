@@ -83,7 +83,9 @@ enum PanelSections {
         switch group.state {
         case .broken: return 0
         // A ${VAR} mcpock can't fill is nothing for her to fix here (r3 b964).
-        case .degraded: return group.notCheckedHere ? nil : 1
+        // Unless another of its agents needs a sign-in: that one is hers, and
+        // the widgets and the status tool count it (review 12 Dec, A6).
+        case .degraded: return (group.notCheckedHere && !group.needsSignIn) ? nil : 1
         case .healthy: return group.attentionWhileHealthy ? 2 : nil
         // Waiting for a closed app is calm: not a problem to fix (2026-10-16).
         case .unknown, .selfManaged, .paused, .needsApp, .off: return nil

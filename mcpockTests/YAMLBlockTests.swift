@@ -34,9 +34,9 @@ final class YAMLBlockTests: XCTestCase {
           FIRECRAWL_API_URL: https://firecrawl.example.com
       notes-vault:
         args:
-          - /Users/k/_INFRA/mcp/servers/notes-vault-mcp/server.py
+          - /Users/k/_TOOLS/mcp/servers/notes-vault-mcp/server.py
         command:\u{20}
-          /Users/k/_INFRA/mcp/servers/notes-vault-mcp/.venv/bin/python
+          /Users/k/_TOOLS/mcp/servers/notes-vault-mcp/.venv/bin/python
         env:
           VAULT_READ_ONLY: 'false'
           VAULT_VAULT_PATH: /Users/k/Vault
@@ -50,15 +50,15 @@ final class YAMLBlockTests: XCTestCase {
           - --mcp
         command: /Applications/Safari Technology\u{20}
           Preview.app/Contents/MacOS/safaridriver
-      shared-agent-memory:
+      shared-team-notes:
         args: []
         command:\u{20}
-          /Users/k/_INFRA/agent-memory/Shared-Agent-Memory-V1/scripts/run-memory-mcp.sh
+          /Users/k/_TOOLS/team-notes/Shared-Team-Notes-V1/scripts/run-notes-mcp.sh
         connect_timeout: 60
         timeout: 120
-      wake:
+      waypoint:
         args: []
-        command: /Applications/Wake.app/Contents/MacOS/wake-mcp
+        command: /Applications/Waypoint.app/Contents/MacOS/waypoint-mcp
     platform_toolsets:
       cli:
         - browser
@@ -74,16 +74,16 @@ final class YAMLBlockTests: XCTestCase {
     func testHermesCommandStartingOnTheNextLineIsRead() {
         let servers = MCPServersYAML.servers(fromYAML: hermesReal)
         XCTAssertEqual(servers["notes-vault"]?["command"] as? String,
-                       "/Users/k/_INFRA/mcp/servers/notes-vault-mcp/.venv/bin/python")
+                       "/Users/k/_TOOLS/mcp/servers/notes-vault-mcp/.venv/bin/python")
         XCTAssertEqual((servers["notes-vault"]?["env"] as? [String: String])?["VAULT_READ_ONLY"], "false")
-        XCTAssertEqual(servers["shared-agent-memory"]?["command"] as? String,
-                       "/Users/k/_INFRA/agent-memory/Shared-Agent-Memory-V1/scripts/run-memory-mcp.sh")
+        XCTAssertEqual(servers["shared-team-notes"]?["command"] as? String,
+                       "/Users/k/_TOOLS/team-notes/Shared-Team-Notes-V1/scripts/run-notes-mcp.sh")
     }
 
     func testHermesRealShapeFindsEveryServer() {
         let servers = MCPServersYAML.servers(fromYAML: hermesReal)
         XCTAssertEqual(Set(servers.keys), ["mcpock", "desktop-commander", "firecrawl", "notes-vault",
-                                           "reed-md", "safari-mcp-stp", "shared-agent-memory", "wake"])
+                                           "reed-md", "safari-mcp-stp", "shared-team-notes", "waypoint"])
         XCTAssertEqual((servers["reed-md"]?["headers"] as? [String: String])?["Authorization"], "Bearer test-token")
 
         let configs = ConfigDiscovery.configs(
@@ -98,14 +98,14 @@ final class YAMLBlockTests: XCTestCase {
     /// `cmd:` and description.
     private let gooseReal = """
     extensions:
-      personal-ops-manual:
+      team-handbook:
         enabled: true
         type: stdio
-        name: personal-ops-manual
-        description: 'Personal Ops Manual, read-only: list_categories, get_document over the ops pages.'
+        name: team-handbook
+        description: 'Team Handbook, read-only: list_categories, get_document over the handbook pages.'
         cmd: /Users/k/.agent/node/bin/node
         args:
-        - /Users/k/_INFRA/apps/ops-manual/mcp/server.mjs
+        - /Users/k/apps/team-handbook/mcp/server.mjs
         envs: {}
         env_keys: []
         timeout: 300
@@ -149,10 +149,10 @@ final class YAMLBlockTests: XCTestCase {
 
     func testGooseRealShape() {
         let servers = GooseConfig.servers(fromYAML: gooseReal)
-        XCTAssertEqual(Set(servers.filter { $0.value[ServerSwitch.offKey] == nil }.keys), ["personal-ops-manual", "safari-mcp-stp", "reed-md"])
+        XCTAssertEqual(Set(servers.filter { $0.value[ServerSwitch.offKey] == nil }.keys), ["team-handbook", "safari-mcp-stp", "reed-md"])
         XCTAssertEqual(servers["playwright"]?[ServerSwitch.offKey] as? Bool, true)
-        XCTAssertEqual(servers["personal-ops-manual"]?["args"] as? [String],
-                       ["/Users/k/_INFRA/apps/ops-manual/mcp/server.mjs"])
+        XCTAssertEqual(servers["team-handbook"]?["args"] as? [String],
+                       ["/Users/k/apps/team-handbook/mcp/server.mjs"])
         XCTAssertEqual(servers["safari-mcp-stp"]?["command"] as? String,
                        "/Applications/Safari Technology Preview.app/Contents/MacOS/safaridriver")
         XCTAssertEqual(servers["safari-mcp-stp"]?["args"] as? [String], ["--mcp"])
@@ -161,8 +161,8 @@ final class YAMLBlockTests: XCTestCase {
 
     func testGooseQuotedDescriptionsFold() {
         let ext = YAMLBlock.entries(in: gooseReal, under: "extensions")
-        XCTAssertEqual(ext["personal-ops-manual"]?["description"]?.scalar,
-                       "Personal Ops Manual, read-only: list_categories, get_document over the ops pages.")
+        XCTAssertEqual(ext["team-handbook"]?["description"]?.scalar,
+                       "Team Handbook, read-only: list_categories, get_document over the handbook pages.")
         XCTAssertEqual(ext["safari-mcp-stp"]?["description"]?.scalar,
                        "Drive Safari Technology Preview through safaridriver. 17 tools: navigate_to_url, get_page_content, page_info")
     }

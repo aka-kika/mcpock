@@ -98,7 +98,7 @@ struct MCPockStatus: Codable, Equatable, Sendable {
         /// An info note on a fine row, e.g. "Slow to start (over 20 s)". Never a
         /// problem and never counted. Optional: absent in older files.
         var note: String? = nil
-        /// The closed Mac app it waits for ("Wake"), while it needs it open.
+        /// The closed Mac app it waits for ("Waypoint"), while it needs it open.
         var needsApp: String? = nil
         /// The agents that have it switched off ("Cursor"), 1.14. A source's
         /// own `state` reads "off" too. Optional: absent in older files and

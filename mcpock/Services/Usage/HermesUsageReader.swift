@@ -171,7 +171,7 @@ struct HermesUsageReader: UsageReader {
         let remainder = Array(parts.dropFirst())
         guard !remainder.isEmpty else { return nil }
 
-        // At least one word stays for the tool (Argon 2026-10-17 #14).
+        // At least one word stays for the tool (review 2026-10-17 #14).
         for count in stride(from: remainder.count - 1, through: 1, by: -1) {
             let candidate = remainder[0..<count]
             let normalized = candidate.joined().lowercased().filter { $0.isLetter || $0.isNumber }

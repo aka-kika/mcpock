@@ -9,7 +9,7 @@ import Foundation
 /// Checked against real transcripts on this Mac (`grep -m3 '"name":"mcp__'`):
 /// a line looks like
 /// `{"timestamp":"2026-07-04T02:03:46.616Z","message":{"role":"assistant",
-/// "content":[{"type":"tool_use","name":"mcp__skill-librarian__librarian_find",…}]},…}`.
+/// "content":[{"type":"tool_use","name":"mcp__recipe-keeper__keeper_find",…}]},…}`.
 /// Plugin servers show up as `mcp__plugin_<plugin>_<server>__<tool>`, e.g.
 /// `mcp__plugin_chrome-devtools-mcp_chrome-devtools__click` — confirmed with
 /// the same grep.

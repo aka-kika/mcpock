@@ -216,7 +216,7 @@ final class ReviewOct30MonitorTests: XCTestCase {
     func testCheckAgainRefreshesSessionDrops() async {
         let monitor = monitor([config()])
         await monitor.refreshAll()
-        let drop = SessionDrop(folder: "/u/Recall", at: Date())
+        let drop = SessionDrop(folder: "/u/Recipes", at: Date())
         monitor.readSessionDrops = { ["xapi": [drop]] }
         await monitor.refresh(groupName: "xapi")
         XCTAssertTrue(monitor.groups.first?.droppedInSession == true)
@@ -333,7 +333,7 @@ final class ReviewOct30WordingTests: XCTestCase {
     func testAgentWithAPausedServerIsNotAllFine() {
         let fine = AgentServer(name: "a", state: .healthy, note: nil, rank: nil)
         let paused = AgentServer(name: "b", state: .paused, note: nil, rank: nil)
-        let waiting = AgentServer(name: "c", state: .needsApp, note: "Needs Wake open", rank: nil)
+        let waiting = AgentServer(name: "c", state: .needsApp, note: "Needs Waypoint open", rank: nil)
         XCTAssertEqual(AgentSections.problemText(AgentSection(agent: "Cursor", paths: [], servers: [fine, paused])), "1 paused")
         XCTAssertEqual(AgentSections.problemText(AgentSection(agent: "Cursor", paths: [], servers: [fine, waiting])), "1 waiting")
         XCTAssertEqual(AgentSections.problemText(AgentSection(agent: "Cursor", paths: [], servers: [fine])), "")

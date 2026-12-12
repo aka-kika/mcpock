@@ -8,7 +8,7 @@ final class ProcessRunner: @unchecked Sendable {
         /// The first `stderrHeadCap` bytes the server printed (where a Node
         /// stack trace puts its cause), then a rolling tail of the newest
         /// bytes. A server that floods stderr can't grow memory past about
-        /// 1 MB (Argon 2026-10-16 #4).
+        /// 1 MB (review 2026-10-16 #4).
         var stderrData = Data()
         var stderrTailData = Data()
         var stderrDropped = false
@@ -159,7 +159,7 @@ final class ProcessRunner: @unchecked Sendable {
         process.standardOutput = stdoutPipe
         process.standardError = stderrPipe
         // A project folder deleted since the config was read must not fail
-        // the start with "doesn't exist" (Argon 2026-10-17 #3): discovery
+        // the start with "doesn't exist" (review 2026-10-17 #3): discovery
         // drops such entries, this covers the gap until the next read.
         if let workingDirectory, ConfigDiscovery.isExistingFolder(workingDirectory) {
             process.currentDirectoryURL = URL(fileURLWithPath: PathResolver.expandTilde(workingDirectory))
@@ -193,7 +193,7 @@ final class ProcessRunner: @unchecked Sendable {
         // Taken before the spawn, so it is never later than the root's own
         // start: a launcher that forks its server and exits within a
         // millisecond has no start time left to read, and without this floor
-        // its children were never found and kept running (Argon 2026-10-17 #5).
+        // its children were never found and kept running (review 2026-10-17 #5).
         var spawnTime = timeval()
         gettimeofday(&spawnTime, nil)
         do {
@@ -327,7 +327,7 @@ final class ProcessRunner: @unchecked Sendable {
         // ignored SIGTERM): SIGTERM, a short wait, then SIGKILL. The process
         // group catches children a launcher left behind when it exited before
         // teardown: reparented to launchd, the parent-pid lookup can't find them, but they
-        // keep the group (Argon 2026-10-16 #3). Killing them also ends the
+        // keep the group (review 2026-10-16 #3). Killing them also ends the
         // stdout/stderr reader threads, which only stop at EOF.
         var survivors = Self.merged(tree, groupMembers(of: rootPIDBeforeClose))
             .filter { $0.isStillTheSameProcess }
@@ -356,7 +356,7 @@ final class ProcessRunner: @unchecked Sendable {
     /// A short wait that still waits when the task is cancelled. Teardown runs
     /// under cancellation (Stop, a cancelled task group), where `Task.sleep`
     /// throws at once: its wait loops then spun at 100% CPU for up to 1.6 s
-    /// per process (Argon 2026-10-17 #4).
+    /// per process (review 2026-10-17 #4).
     static func pause(_ duration: Duration) async {
         let (seconds, attoseconds) = duration.components
         let nanoseconds = Int(seconds) * 1_000_000_000 + Int(attoseconds / 1_000_000_000)

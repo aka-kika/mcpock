@@ -55,7 +55,7 @@ final class ProbeBackoffTests: XCTestCase {
         XCTAssertEqual(r.failures, 3, "repeated definitive failures keep counting up")
     }
 
-    /// Argon 2026-10-17 #7: a server that needs sign-in stays amber but backs
+    /// Review 2026-10-17 #7: a server that needs sign-in stays amber but backs
     /// off; its counter was held at 0, so it was checked every minute forever.
     func testNeedsSignInStaysAmberButBacksOff() {
         var failures = 0

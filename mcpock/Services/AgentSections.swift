@@ -293,13 +293,19 @@ enum AgentSections {
     /// Claude Desktop, ...), never a fake 0. A profile's own calls are filed
     /// under its full label ("Hermes · scribe"); a project-scoped Claude Code
     /// row counts under the agent, as on its server rows.
+    ///
+    /// Only the servers that are on there, the "21" of "21/29": the Calls
+    /// number on top counts the same way (`PanelOverview`), and the two said
+    /// different things for one agent (second look 12 Dec, Muse 5). A server
+    /// that is off keeps its own number on its own row.
     @MainActor
     static func calls(for section: AgentSection, store: UsageStore, window: UsageWindow, now: Date = Date()) -> Int? {
-        guard !section.servers.isEmpty else { return nil }
+        let on = section.servers.filter { $0.state != .off }
+        guard !on.isEmpty else { return nil }
         let agent = AgentBadge.agentName(fromLabel: section.agent)
         let recordedAs = section.agent.contains(" \u{00B7} ") ? section.agent : nil
         var total = 0
-        for server in section.servers {
+        for server in on {
             guard let calls = store.count(agent: agent, server: server.name, window: window,
                                           recordedAs: recordedAs, now: now) else { return nil }
             total += calls

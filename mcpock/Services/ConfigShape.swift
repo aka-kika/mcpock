@@ -100,7 +100,7 @@ enum JSONConfigShape {
             for (projectPath, value) in projects {
                 guard let project = value as? [String: Any],
                       let mcp = project["mcpServers"] as? [String: Any] else { continue }
-                // Turned off in that project with /mcp (Argon 2026-10-17 #8). The
+                // Turned off in that project with /mcp (review 2026-10-17 #8). The
                 // same list also names global servers, which stay: they run in
                 // every other project.
                 let off = Set(project["disabledMcpServers"] as? [String] ?? [])
@@ -151,7 +151,7 @@ enum JSONConfigShape {
 
 /// JSON with comments (`.jsonc`: VS Code, OpenCode, Zed): `//` and `/* */`
 /// comments and trailing commas are removed outside strings, so plain
-/// `JSONSerialization` can read it (Argon 2026-10-16 #15). Tried only after a
+/// `JSONSerialization` can read it (review 2026-10-16 #15). Tried only after a
 /// strict parse fails.
 enum JSONC {
     static func plainJSON(_ text: String) -> String {

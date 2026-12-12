@@ -64,6 +64,11 @@ Make sure mcpock is running (start it from Applications if its icon isn't in
 the menu bar). It starts checking at launch and writes the status file once the
 first check is done, then ask again.
 
+**Can a server have my own icon?**
+Yes. Put a file named like the server (`my-server.svg`, `.pdf` or `.png`) in
+`~/Library/Application Support/mcpock/ServerIcons/`. mcpock draws it in one
+colour, in place of its own pick. The files stay on your Mac.
+
 **Hidden servers?**
 Still checked, just not listed. A hidden server that breaks comes back to the
 panel until it works again. Change it in Settings > Servers.
@@ -79,7 +84,7 @@ panel until it works again. Change it in Settings > Servers.
    for Claude Desktop, Cursor, VS Code or Windsurf waits in
    `~/Library/Application Support/mcpock/parked/`, not in the agent's file.
 3. In each agent's MCP config, remove the `mcpock` entry you added in
-   **Connect your agents** (in the README) (mcpock did not add it for you).
+   **Connect an agent** (in the README) (mcpock did not add it for you).
 4. In mcpock, open Settings > General and turn **Open at Login** off.
 5. Quit mcpock from its menu bar icon.
 6. Delete `mcpock.app` from Applications.

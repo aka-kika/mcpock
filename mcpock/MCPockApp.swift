@@ -128,6 +128,10 @@ struct MCPockApp: App {
         // Her own server icons, from her own folder: never in a demo picture, never in a test.
         if !isDemo && !isHostingTests { ServerIcons.userDirectory = ServerIcons.defaultUserDirectory }
         panel.usageStore = usageStore
+        // The last run's counts are on the rows from the first frame; the
+        // first read of the agents' history still waits for discovery, below
+        // (review 12 Dec, A4). A hosted test run reads no file of hers.
+        if !isHostingTests { usageStore.loadSaved() }
         // Agents read each tool's calls through the status file (1.16).
         monitor.toolUsage = { [weak usageStore] server, window in
             usageStore?.toolUsage(server: server, window: window)
@@ -161,7 +165,7 @@ struct MCPockApp: App {
         GlobalHotKey.shared.start(defaults: AppPreferences.store) { PanelToggle.toggle() }
         // The right-click menu (Settings, Quit) from launch: the MenuBarExtra
         // mounts its panel view only on the first left-click, so installing it
-        // there left right-click dead until then (Argon 2026-10-16 #12).
+        // there left right-click dead until then (review 2026-10-16 #12).
         StatusItemRightClick.install()
         // First launch on this Mac: open the panel once with a line on where
         // mcpock lives (r3 ad7a). Read before the first status write.

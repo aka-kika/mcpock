@@ -99,7 +99,7 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(ThemeColors.resolve(.dark).fieldFill, Color(hex: 0x323238))
     }
 
-    /// 1.16.1 (Kika's pick, Mocker 10 Nov): in Light, words that warn are the
+    /// 1.16.1 (Kika's pick, 10 Nov): in Light, words that warn are the
     /// darker grey; the dots and bars keep their colours. Dark keeps pastels.
     func testStatusWordsAreGreyInLightAndPastelInDark() {
         let light = ThemeColors.resolve(.light, forGlass: true)

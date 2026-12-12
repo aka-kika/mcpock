@@ -116,8 +116,8 @@ final class ServerSwitchTests: XCTestCase {
     [mcp_servers.openrouter.env]
     OPENROUTER_API_KEY = "sk-or-123"
 
-    [mcp_servers."the board"]
-    url = "http://the-zen:4340/mcp"
+    [mcp_servers."the ledger"]
+    url = "http://studio-server:4340/mcp"
     enabled = true  # keep
 
     """
@@ -138,9 +138,9 @@ final class ServerSwitchTests: XCTestCase {
     }
 
     func testTOMLExistingLineKeepsItsComment() throws {
-        let off = try edit(codexTOML, .toml, "the board", on: false)
+        let off = try edit(codexTOML, .toml, "the ledger", on: false)
         XCTAssertTrue(off.contains("enabled = false  # keep"), off)
-        XCTAssertEqual(try edit(off, .toml, "the board", on: true), codexTOML)
+        XCTAssertEqual(try edit(off, .toml, "the ledger", on: true), codexTOML)
     }
 
     func testTOMLWindowsLineEndingsStay() throws {
@@ -186,8 +186,8 @@ final class ServerSwitchTests: XCTestCase {
       apple-notes:
         command: /usr/local/bin/notes
         args: []
-      the-board:
-        url: http://the-zen:4340/mcp
+      the-ledger:
+        url: http://studio-server:4340/mcp
         headers:
           X-TB-Agent: hermes
           enabled: decoy
@@ -201,14 +201,14 @@ final class ServerSwitchTests: XCTestCase {
     """
 
     func testHermesOffAddsALineAtTheEntrysOwnIndent() throws {
-        let off = try edit(hermesYAML, .yaml(section: "mcp_servers"), "the-board", on: false)
+        let off = try edit(hermesYAML, .yaml(section: "mcp_servers"), "the-ledger", on: false)
         XCTAssertEqual(off, hermesYAML.replacingOccurrences(
-            of: "  the-board:\n", with: "  the-board:\n    enabled: false\n"))
-        XCTAssertEqual(MCPServersYAML.servers(fromYAML: off)["the-board"]?[ServerSwitch.offKey] as? Bool, true)
+            of: "  the-ledger:\n", with: "  the-ledger:\n    enabled: false\n"))
+        XCTAssertEqual(MCPServersYAML.servers(fromYAML: off)["the-ledger"]?[ServerSwitch.offKey] as? Bool, true)
         XCTAssertNil(MCPServersYAML.servers(fromYAML: off)["firecrawl"]?[ServerSwitch.offKey])
-        let on = try edit(off, .yaml(section: "mcp_servers"), "the-board", on: true)
-        XCTAssertTrue(on.contains("  the-board:\n    enabled: true\n"))
-        XCTAssertNil(MCPServersYAML.servers(fromYAML: on)["the-board"]?[ServerSwitch.offKey])
+        let on = try edit(off, .yaml(section: "mcp_servers"), "the-ledger", on: true)
+        XCTAssertTrue(on.contains("  the-ledger:\n    enabled: true\n"))
+        XCTAssertNil(MCPServersYAML.servers(fromYAML: on)["the-ledger"]?[ServerSwitch.offKey])
     }
 
     func testYAMLOnWithNoLineChangesNothing() throws {
@@ -227,7 +227,7 @@ final class ServerSwitchTests: XCTestCase {
     {
       "$schema": "https://opencode.ai/config.json",
       "mcp": {
-        "personal-ops-manual": {
+        "team-handbook": {
           "enabled": true,
           "type": "local",
           "command": [
@@ -247,9 +247,9 @@ final class ServerSwitchTests: XCTestCase {
     """
 
     func testOpenCodeOldShapeFlipsOrAddsEnabled() throws {
-        let off = try edit(openCodeOld, .openCode, "personal-ops-manual", on: false)
+        let off = try edit(openCodeOld, .openCode, "team-handbook", on: false)
         XCTAssertEqual(off, openCodeOld.replacingOccurrences(of: "\"enabled\": true", with: "\"enabled\": false"))
-        XCTAssertEqual(try edit(off, .openCode, "personal-ops-manual", on: true), openCodeOld)
+        XCTAssertEqual(try edit(off, .openCode, "team-handbook", on: true), openCodeOld)
 
         let added = try edit(openCodeOld, .openCode, "mcpock", on: false)
         XCTAssertTrue(added.contains("      ],\n      \"enabled\": false\n    }\n  }"), added)

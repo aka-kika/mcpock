@@ -376,7 +376,7 @@ extension GlassPanelController: @preconcurrency NSStatusItemExpandedInterfaceDel
 enum GlassPanelStyle {
     /// A click on the item while the panel is open without a session (opened
     /// with ⌃⌥M) closes it, as a second click does when a click opened it.
-    /// Before, it showed the open panel again (Argon 2026-10-17 #15).
+    /// Before, it showed the open panel again (review 2026-10-17 #15).
     nonisolated static func itemClickCloses(isShown: Bool, hasSession: Bool) -> Bool {
         isShown && !hasSession
     }

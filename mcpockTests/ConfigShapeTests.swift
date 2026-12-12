@@ -123,7 +123,7 @@ final class ConfigShapeTests: XCTestCase {
         XCTAssertNil(GooseConfig.shapeEntries("nothing here"), "no extensions: → nil")
     }
 
-    /// Argon 2026-10-16 #15: `.jsonc` files (OpenCode, Zed, VS Code) have
+    /// Review 2026-10-16 #15: `.jsonc` files (OpenCode, Zed, VS Code) have
     /// comments and trailing commas; they were found but never read.
     func testJSONCWithCommentsAndTrailingCommas() {
         let text = """
@@ -142,16 +142,16 @@ final class ConfigShapeTests: XCTestCase {
         XCTAssertEqual(entries.first { $0.name == "docs" }?.entry["args"] as? [String], ["-y", "docs-mcp"])
     }
 
-    /// Argon 2026-10-17 #8: Cline, Roo Code and Windsurf switch a server off
+    /// Review 2026-10-17 #8: Cline, Roo Code and Windsurf switch a server off
     /// with `"disabled": true`; Claude Code with a project's `disabledMcpServers`.
     func testDisabledEntriesAreDropped() throws {
         let cline = #"{"mcpServers":{"on":{"command":"a"},"off":{"command":"b","disabled":true},"kept":{"command":"c","disabled":false}}}"#
         // 1.14: `disabled` entries stay, marked off; a project's own are still dropped.
         XCTAssertEqual(Set(try XCTUnwrap(JSONConfigShape.parse(cline)).filter { $0.entry[ServerSwitch.offKey] == nil }.map(\.name)), ["on", "kept"])
 
-        let claude = #"{"mcpServers":{"vera":{"command":"v"}},"projects":{"/repo":{"mcpServers":{"local":{"command":"l"},"quiet":{"command":"q"}},"disabledMcpServers":["quiet","vera"]}}}"#
+        let claude = #"{"mcpServers":{"verso":{"command":"v"}},"projects":{"/repo":{"mcpServers":{"local":{"command":"l"},"quiet":{"command":"q"}},"disabledMcpServers":["quiet","verso"]}}}"#
         let entries = try XCTUnwrap(JSONConfigShape.parse(claude))
-        XCTAssertEqual(Set(entries.map(\.name)), ["vera", "local"],
+        XCTAssertEqual(Set(entries.map(\.name)), ["verso", "local"],
                        "the project's own server is dropped; a global one it names stays for other projects")
     }
 

@@ -145,6 +145,16 @@ extension ServerGroup {
         state == .degraded && issues.contains { $0.reason.hasPrefix("Needs authentication") }
     }
 
+    /// The issue the row's line and its next step speak of: the one that
+    /// explains the state the row reports. A mixed sign-in row (one agent signs
+    /// in by itself, another's token was refused) is under Needs you as
+    /// "needs sign-in", so its line is the refused sign-in, not the calm entry
+    /// that happens to come first (second look 12 Dec, D4).
+    var leadingIssue: ServerIssue? {
+        if needsSignIn, let refused = issues.first(where: { $0.reason.hasPrefix("Needs authentication") }) { return refused }
+        return issues.first
+    }
+
     /// Degraded because its config uses a variable mcpock can't fill in
     /// (`ConfigVariables`): not checked, not slow. Reads "Not checked".
     var needsVariable: Bool {

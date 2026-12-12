@@ -53,8 +53,11 @@ final class UsageStore {
     private var needsToolBackfill = false
 
     private var hasLoaded = false
+    private var hasLoadedSaved = false
+    /// The saved file being read; nil before `loadSaved` and once it landed.
+    @ObservationIgnored private var savedLoad: Task<Void, Never>?
     /// True once real counts exist: a saved file was read, or a scan finished.
-    /// Until then `count` says nil (a dash), never a fake 0 (Argon 2026-10-16 #13).
+    /// Until then `count` says nil (a dash), never a fake 0 (review 2026-10-16 #13).
     private(set) var hasCounts = false
     /// Whether `start` has run. The app starts the store only once discovery
     /// has named the servers (see `MCPockApp`).
@@ -94,8 +97,42 @@ final class UsageStore {
     func start(knownServers: Set<String>) -> Task<Void, Never>? {
         guard !hasLoaded else { return nil }
         hasLoaded = true
-        load()
+        loadSaved()
         return refresh(knownServers: knownServers)
+    }
+
+    /// Call at launch. Puts the counts saved by the last run on the rows at
+    /// once: `start` waits for the first check cycle (the readers need the
+    /// servers' names), and until it ended every launch showed no counts, and
+    /// a saved "sort by calls" showed name order first (review 12 Dec, A4).
+    /// Reads the saved file only, never an agent's history. Once.
+    ///
+    /// The file is read and decoded off the main thread (second look 12 Dec):
+    /// it holds one number per agent, server, tool and day and only grows, and
+    /// reading it in the app's `init` held the main thread before the menu bar
+    /// item existed (measured on made-up history: 20 ms at 0.3 MB, 80 ms at
+    /// 1 MB after a year, half a second at 5 MB). The counts land a moment
+    /// after launch; the first scan waits for them (`refresh`), so nothing is
+    /// counted twice. Returns the load, so a test can await it.
+    @discardableResult
+    func loadSaved() -> Task<Void, Never>? {
+        guard !hasLoadedSaved else { return savedLoad }
+        hasLoadedSaved = true
+        let url = fileURL
+        let task = Task { [weak self] in
+            let saved = await Task.detached(priority: .userInitiated) { Self.readSaved(at: url) }.value
+            guard let self else { return }
+            self.savedLoad = nil
+            guard let saved else { return }
+            self.buckets = saved.buckets
+            self.toolBuckets = saved.toolBuckets
+            self.cursors = saved.cursors
+            self.needsToolBackfill = saved.needsToolBackfill
+            self.hasCounts = true
+            self.onCountsChanged?()
+        }
+        savedLoad = task
+        return task
     }
 
     /// Call after every full probe cycle. Throttled so an idle Mac with a
@@ -146,16 +183,17 @@ final class UsageStore {
         return total
     }
 
-    /// The first day the counts go back to for `agents` (a server's base
-    /// agent names): the oldest day any of their records holds a call, for
-    /// any server. A card's "since 18 Jun" (1.19): the agents keep their
-    /// records for a while only, so "all time" starts where they start,
-    /// not on the server's first day. Nil with no counts yet.
-    func firstDay(agents: [String]) -> Int? {
+    /// The day of `server`'s first call on record, across every agent's
+    /// records: the same records `count(server:agents:window:)` adds up, so a
+    /// card's "91 since Oct 18" pairs a count with its own first day (review
+    /// 12 Dec: the date came from the row's agents and any server, and could
+    /// stand beside a count it did not belong to). Nil with no counts yet, or
+    /// no call on record for this server.
+    func firstDay(server: String) -> Int? {
         guard hasCounts else { return nil }
-        let wanted = Set(agents)
+        let wanted = HealthMonitor.normalizedName(server)
         var first: Int?
-        for (key, days) in buckets where wanted.contains(AgentBadge.agentName(fromLabel: key.agent)) {
+        for (key, days) in buckets where key.server == wanted {
             for (day, calls) in days where calls > 0 { first = min(first ?? day, day) }
         }
         return first
@@ -211,12 +249,9 @@ final class UsageStore {
         guard refreshTask == nil else { return refreshTask }
         lastRefreshDate = Date()
         let readers = self.readers
-        let cursorsSnapshot = cursors
-        let existingBuckets = buckets
-        let existingToolBuckets = toolBuckets
-        let backfill = needsToolBackfill
         let isHostingTests = self.isHostingTests
         let directory = self.directory
+        let saved = savedLoad
 
         // A plain `Task` inherits this method's main-actor isolation, so
         // everything after the inner `await` — writing `self.buckets` back —
@@ -224,6 +259,11 @@ final class UsageStore {
         // I/O, the readers, the write to disk) is `Task.detached`, off the
         // main thread at utility priority, and takes no reference to `self`.
         let task = Task { [weak self] in
+            // The saved counts and cursors first: a scan that started from
+            // nothing would count every call on record a second time.
+            await saved?.value
+            guard let state = self.map({ ($0.cursors, $0.buckets, $0.toolBuckets, $0.needsToolBackfill) }) else { return }
+            let (cursorsSnapshot, existingBuckets, existingToolBuckets, backfill) = state
             let result = await Task.detached(priority: .utility) {
                 Self.process(
                     readers: readers, cursors: cursorsSnapshot, buckets: existingBuckets,
@@ -298,7 +338,7 @@ final class UsageStore {
     ///
     /// From the date's own year, month and day, not its midnight divided by
     /// 86,400: where the clock goes from UTC+0 to UTC+1 (UK, Ireland,
-    /// Portugal), two days in a row got the same index (Argon 2026-10-17 #11).
+    /// Portugal), two days in a row got the same index (review 2026-10-17 #11).
     nonisolated static func dayIndex(for date: Date, calendar: Calendar = .current) -> Int {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return daysFromCivil(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1)
@@ -348,10 +388,20 @@ final class UsageStore {
         let days: [String: Int]
     }
 
-    private func load() {
+    /// What a saved file holds, as the store keeps it.
+    private struct Saved: Sendable {
+        var buckets: [BucketKey: [Int: Int]]
+        var toolBuckets: [ToolKey: [Int: Int]]
+        var cursors: [String: UsageCursor]
+        var needsToolBackfill: Bool
+    }
+
+    /// The saved file, read and decoded; nil when there is none or it can't
+    /// be read. Touches no state of the store, so it runs off the main actor.
+    nonisolated private static func readSaved(at fileURL: URL) -> Saved? {
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? JSONDecoder().decode(Persisted.self, from: data)
-        else { return }
+        else { return nil }
         var loaded: [BucketKey: [Int: Int]] = [:]
         for bucket in decoded.buckets {
             let key = BucketKey(agent: bucket.agent, server: bucket.server)
@@ -363,7 +413,6 @@ final class UsageStore {
             }
             loaded[key] = days
         }
-        buckets = loaded
         var loadedTools: [ToolKey: [Int: Int]] = [:]
         for bucket in decoded.tools ?? [] {
             let key = ToolKey(agent: bucket.agent, server: bucket.server, tool: bucket.tool)
@@ -372,10 +421,7 @@ final class UsageStore {
                 loadedTools[key, default: [:]][day, default: 0] += count
             }
         }
-        toolBuckets = loadedTools
-        needsToolBackfill = (decoded.version ?? 0) < 4
-        cursors = decoded.cursors
-        hasCounts = true
+        var cursors = decoded.cursors
         // Saved before 1.10.6: the counts are kept as they are, and every
         // source read back then counts as read up to when the file was last
         // saved, so one that starts over later never adds those calls again.
@@ -385,6 +431,8 @@ final class UsageStore {
                 cursors[agent]?.countedBefore = UsageCursor.millis(saved)
             }
         }
+        return Saved(buckets: loaded, toolBuckets: loadedTools, cursors: cursors,
+                     needsToolBackfill: (decoded.version ?? 0) < 4)
     }
 
     nonisolated private static func persist(

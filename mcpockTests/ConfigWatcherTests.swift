@@ -95,6 +95,26 @@ final class ConfigWatcherTests: XCTestCase {
         XCTAssertEqual(count.value, 1)
     }
 
+    /// A second change inside the gap waits for its callback. Something else
+    /// moving in the folder meanwhile (a lock file, a log) must not lose it:
+    /// the waiting callback was cancelled and never came (review 12 Dec, A8).
+    func testAChangeHeldBackByTheGapIsNeverLost() async throws {
+        let file = dir.appendingPathComponent("mcp.json")
+        try Data("{}".utf8).write(to: file)
+        let count = try start([file], gap: 1.5)
+        try Data("{ }".utf8).write(to: file, options: .atomic)
+        try await waitFor(count, atLeast: 1)
+        // The second change: seen after the settle time, its callback held back by the gap.
+        try Data("{  }".utf8).write(to: file, options: .atomic)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(count.value, 1, "still inside the gap")
+        // Another file in the folder moves while that callback waits.
+        try Data("x".utf8).write(to: dir.appendingPathComponent("other.txt"))
+        try await waitFor(count, atLeast: 2, seconds: 4)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(count.value, 2, "the owed callback comes once, not twice")
+    }
+
     func testNothingFiresAfterStop() async throws {
         let file = dir.appendingPathComponent("mcp.json")
         try Data("{}".utf8).write(to: file)

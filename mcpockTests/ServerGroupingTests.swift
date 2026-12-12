@@ -143,7 +143,7 @@ final class ServerGroupingTests: XCTestCase {
         XCTAssertEqual(hidden.map(\.name), ["eventkit"])
     }
 
-    /// Argon 2026-10-16 #5: a hidden server comes back while it is broken, so
+    /// Review 2026-10-16 #5: a hidden server comes back while it is broken, so
     /// the red icon always has a row that explains it.
     func testHiddenBrokenServerComesBack() {
         let groups = HealthMonitor.groupByName(

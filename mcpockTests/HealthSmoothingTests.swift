@@ -71,7 +71,7 @@ final class HealthSmoothingTests: XCTestCase {
         // it must never blink red the way a repeated transient failure does.
         let r = smooth(.broken, transient: false, attention: true, failures: 99)
         XCTAssertEqual(r.state, .degraded, "auth must not escalate to broken")
-        XCTAssertEqual(r.failures, 100, "the counter climbs for back-off (Argon 2026-10-17 #7), the state stays amber")
+        XCTAssertEqual(r.failures, 100, "the counter climbs for back-off (review 2026-10-17 #7), the state stays amber")
     }
 
     func testAuthTakesPrecedenceOverTransient() {

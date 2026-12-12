@@ -86,7 +86,7 @@ enum PathResolver {
     /// (`ShellEnvironment`, r3 3c03), common PATH prepend, then config env.
     /// A PATH from the config comes first as written (`~` expanded in each
     /// entry), with the common bins only appended as fallbacks: a server set
-    /// to a specific nvm Node or Python venv keeps it (Argon 2026-10-17 #5).
+    /// to a specific nvm Node or Python venv keeps it (review 2026-10-17 #5).
     static func processEnvironment(configEnv: [String: String], base: [String: String] = ShellEnvironment.current) -> [String: String] {
         var env = base
         env["PATH"] = prependingCommonBins(to: env["PATH"] ?? "")

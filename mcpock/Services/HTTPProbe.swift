@@ -3,7 +3,7 @@ import Foundation
 enum HTTPProbe {
     static let probeTimeout: TimeInterval = 10
     /// The initialized notice and the closing DELETE are best-effort: a server
-    /// that sits on them must not add a full probe timeout each (Argon 2026-10-16 #14).
+    /// that sits on them must not add a full probe timeout each (review 2026-10-16 #14).
     static let notificationTimeout: TimeInterval = 3
     static let closeTimeout: TimeInterval = 2
 
@@ -67,7 +67,7 @@ enum HTTPProbe {
 
         // One budget for the whole probe: the SSE attempt, a fall-through to the
         // streamable path, each request in it. Before, every step had its own 10 s
-        // and a slow server took 25 to 50 s (Argon 2026-10-16 #14).
+        // and a slow server took 25 to 50 s (review 2026-10-16 #14).
 
         // Legacy SSE transport: a GET opens the event stream and announces a POST
         // endpoint; responses arrive on the stream. Posting JSON-RPC straight to the
@@ -237,7 +237,7 @@ enum HTTPProbe {
 
         // Streamed, not `data(for:)`: a Streamable-HTTP server may answer on an
         // event stream it keeps open, and waiting for its end timed out every
-        // probe of a working server (Argon 2026-10-17 #6). Closed on return.
+        // probe of a working server (review 2026-10-17 #6). Closed on return.
         let (bytes, response) = try await ProbeSession.shared.bytes(for: request)
         defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse else {
@@ -258,7 +258,7 @@ enum HTTPProbe {
         }
 
         // The request's id: the answer must be for it, not a notification or
-        // another request on the same stream (Argon 2026-10-17 #12).
+        // another request on the same stream (review 2026-10-17 #12).
         let id = (try? MCPJSONRPC.parseJSONObject(body))?["id"] as? Int
 
         // SSE-style response: read events until the answer arrives.
@@ -383,8 +383,8 @@ enum HTTPProbe {
         }
         var lastJSON: [String: Any]?
         // Split on any line ending, not the Character "\n": Swift treats "\r\n" as one
-        // Character, so servers that end SSE lines with CRLF (sse-starlette, e.g.
-        // The Board) came through as a single line and probed as broken.
+        // Character, so servers that end SSE lines with CRLF (sse-starlette, for
+        // one) came through as a single line and probed as broken.
         for line in text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard trimmed.hasPrefix("data:") else { continue }

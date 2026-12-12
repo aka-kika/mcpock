@@ -126,7 +126,7 @@ final class ConfigDiscoveryTests: XCTestCase {
                        "a file is not a project folder")
     }
 
-    /// Argon 2026-10-17 #8: a project's `.mcp.json` server that Claude Code
+    /// Review 2026-10-17 #8: a project's `.mcp.json` server that Claude Code
     /// was told to leave off there is not started.
     func testDisabledMcpjsonServerIsSkipped() throws {
         let project = home.appendingPathComponent("Projects/App")
@@ -197,7 +197,7 @@ final class ConfigDiscoveryTests: XCTestCase {
                                                workingDirectory: home.appendingPathComponent("other").path))
     }
 
-    /// Argon 2026-10-17 #3: a project folder deleted after the config was
+    /// Review 2026-10-17 #3: a project folder deleted after the config was
     /// read no longer fails the start; the server runs from the default folder.
     func testMissingWorkingDirectoryDoesNotFailTheStart() async throws {
         let runner = try ProcessRunner(command: "/bin/sh", args: ["-c", "exit 0"], env: [:],

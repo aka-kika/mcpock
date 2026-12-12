@@ -11,13 +11,13 @@ final class SelfManagedTests: XCTestCase {
         let configs = ConfigDiscovery.configs(
             from: [
                 DiscoveredEntry(name: "cu", entry: ["url": "http://127.0.0.1:15321/mavis/mcp/cu", "type": "streamable-http", "builtin": true]),
-                DiscoveredEntry(name: "skill-librarian", entry: ["command": "/usr/bin/true"]),
+                DiscoveredEntry(name: "recipe-keeper", entry: ["command": "/usr/bin/true"]),
             ],
             source: source,
             idPrefix: "test"
         )
         XCTAssertTrue(configs.first { $0.name == "cu" }!.builtin)
-        XCTAssertFalse(configs.first { $0.name == "skill-librarian" }!.builtin)
+        XCTAssertFalse(configs.first { $0.name == "recipe-keeper" }!.builtin)
     }
 
     func testSmoothingPassesSelfManagedThrough() {

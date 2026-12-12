@@ -57,7 +57,7 @@ enum Differs {
         return launchers.contains(name) ? name : normalized
     }
 
-    /// Secrets are masked before comparing (Argon 2026-10-16 #9): two agents
+    /// Secrets are masked before comparing (review 2026-10-16 #9): two agents
     /// that pass their own API key (`--api-key`, `?apiKey=`) launch the same
     /// server, and Compare shows both as the same masked line.
     static func launchTarget(_ config: ServerConfig) -> LaunchTarget {
@@ -172,7 +172,7 @@ enum Differs {
     /// 1.9.0 (bare fingerprints, no label), by its fingerprint alone, and the
     /// setup it differs from (the majority) is one she saw when marking: an
     /// agent that kept its old setup while the others moved to a new one used
-    /// to stay quiet (Argon 2026-10-17 #14).
+    /// to stay quiet (review 2026-10-17 #14).
     static func split(
         _ notes: [DiffNote],
         configs: [ServerConfig],
@@ -200,7 +200,7 @@ enum Differs {
     /// ones of agents that are away right now (an app not installed on this
     /// Mac today), so they keep their mark. An agent here now gets only its
     /// setup of today: its older ones are replaced, so going back to an old
-    /// setup brings the note back (Argon 2026-10-17 #14). Pre-1.9.0 bare
+    /// setup brings the note back (review 2026-10-17 #14). Pre-1.9.0 bare
     /// fingerprints are dropped: the new entries cover what is there now.
     static func marking(_ configs: [ServerConfig], over saved: [String]?) -> [String] {
         let present = Set(compared(configs).map(\.displaySource))

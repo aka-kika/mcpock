@@ -39,15 +39,15 @@ final class MCPStatusServerTests: XCTestCase {
               "target" : "https://figma.example.com/mcp", "transport" : "http" }
           ] },
         { "agents" : ["Cursor", "Grok"], "configPaths" : ["/Users/k/.cursor/mcp.json", "/Users/k/.grok/config.toml"],
-          "differs" : "Grok points at a different command than Cursor.", "hidden" : false, "name" : "wake",
+          "differs" : "Grok points at a different command than Cursor.", "hidden" : false, "name" : "waypoint",
           "needsAttention" : true, "pinned" : true, "reason" : "Set up differently in Grok", "state" : "healthy",
-          "status" : "set up differently", "toolCount" : 2, "tools" : ["wake_search", "wake_get_session"],
+          "status" : "set up differently", "toolCount" : 2, "tools" : ["waypoint_search", "waypoint_get_session"],
           "transports" : ["stdio"],
           "sources" : [
             { "agent" : "Cursor", "configPath" : "/Users/k/.cursor/mcp.json", "differs" : false, "envNames" : [],
-              "headerNames" : [], "state" : "healthy", "target" : "/usr/local/bin/wake-mcp", "transport" : "stdio" },
+              "headerNames" : [], "state" : "healthy", "target" : "/usr/local/bin/waypoint-mcp", "transport" : "stdio" },
             { "agent" : "Grok", "configPath" : "/Users/k/.grok/config.toml", "differs" : true, "envNames" : [],
-              "headerNames" : [], "state" : "healthy", "target" : "/opt/old/wake-mcp", "transport" : "stdio" }
+              "headerNames" : [], "state" : "healthy", "target" : "/opt/old/waypoint-mcp", "transport" : "stdio" }
           ] },
         { "agents" : ["Cursor"], "configPaths" : ["/Users/k/.cursor/mcp.json"], "hidden" : false, "name" : "tinycast",
           "needsAttention" : false, "pinned" : false, "state" : "healthy", "status" : "fine", "toolCount" : 1,
@@ -78,15 +78,15 @@ final class MCPStatusServerTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("3 MCP servers need attention"), text)
         let firecrawl = try XCTUnwrap(text.range(of: "1. firecrawl — broken"))
         let figma = try XCTUnwrap(text.range(of: "2. figma — needs sign-in"))
-        let wake = try XCTUnwrap(text.range(of: "3. wake — set up differently"))
+        let waypoint = try XCTUnwrap(text.range(of: "3. waypoint — set up differently"))
         XCTAssertLessThan(firecrawl.lowerBound, figma.lowerBound)
-        XCTAssertLessThan(figma.lowerBound, wake.lowerBound)
+        XCTAssertLessThan(figma.lowerBound, waypoint.lowerBound)
         XCTAssertTrue(text.contains("- /Users/k/.cursor/mcp.json"))
         XCTAssertTrue(text.contains("error:\n"))
         XCTAssertTrue(text.contains("\(StatusReport.untrustedIntro)\n"), "server output is fenced as untrusted (r3 42bd)")
         XCTAssertTrue(text.contains("Non-zero exit (1) — Invalid key ••••"))
         XCTAssertTrue(text.contains("Set up differently: Grok points at a different command than Cursor."))
-        XCTAssertTrue(text.contains("runs: /opt/old/wake-mcp"))
+        XCTAssertTrue(text.contains("runs: /opt/old/waypoint-mcp"))
         XCTAssertFalse(text.contains("tinycast"), "fine servers are left out")
         XCTAssertTrue(text.contains("Hidden in mcpock and left out: old-thing."))
     }
@@ -121,7 +121,7 @@ final class MCPStatusServerTests: XCTestCase {
 
         let missing = try XCTUnwrap(server(at: fixtureFile()).callTool("mcpock_server", arguments: ["name": "nope"]))
         XCTAssertTrue(missing.hasPrefix("No server named \"nope\""))
-        XCTAssertTrue(missing.contains("firecrawl, figma, wake"))
+        XCTAssertTrue(missing.contains("firecrawl, figma, waypoint"))
     }
 
     func testMissingOldAndStoppedFilesSaySo() throws {
@@ -186,7 +186,7 @@ final class MCPStatusServerTests: XCTestCase {
         status.servers[2].sources[1].state = "off"
         let text = StatusReport.switchesText(.loaded(status), now: status.generated, isRunning: { _ in true })
         XCTAssertTrue(text.contains("- firecrawl: off in Cursor; on in Claude Code"), text)
-        XCTAssertTrue(text.contains("- wake: off in Cursor, Grok\n"), text)
+        XCTAssertTrue(text.contains("- waypoint: off in Cursor, Grok\n"), text)
         XCTAssertTrue(text.contains("The other 3 are on in each agent that has them."), text)
         let details = StatusReport.serverLines(status.servers[0], number: nil, full: true, now: status.generated).joined(separator: "\n")
         XCTAssertTrue(details.contains("Turned off in: Cursor (the user's choice, not a problem)"), details)
@@ -206,29 +206,29 @@ final class MCPStatusServerTests: XCTestCase {
     /// 1.16: each tool's calls and last use, the card's numbers, for agents.
     func testServerDetailsCarryToolCalls() throws {
         let s = server(at: try fixtureFile())
-        let older = try XCTUnwrap(s.callTool("mcpock_server", arguments: ["name": "wake"]))
+        let older = try XCTUnwrap(s.callTool("mcpock_server", arguments: ["name": "waypoint"]))
         XCTAssertTrue(older.contains("Tool calls: not counted (Usage counts are off in mcpock's Settings)."), older)
 
         var status = try loadedStatus()
         status.usageWindow = "30 days"
         status.servers[2].toolCalls = [
-            .init(name: "wake_search", calls: 41, lastUsed: "2027-01-15"),
-            .init(name: "wake_get_session", calls: 0, lastUsed: "2026-11-02"),
+            .init(name: "waypoint_search", calls: 41, lastUsed: "2027-01-15"),
+            .init(name: "waypoint_get_session", calls: 0, lastUsed: "2026-11-02"),
         ]
         let back = try MCPockStatus.decoder().decode(MCPockStatus.self, from: MCPockStatus.encoder().encode(status))
         XCTAssertEqual(back.servers[2].toolCalls?.first?.calls, 41, "it travels in the status file")
         XCTAssertEqual(back.usageWindow, "30 days")
-        let text = StatusReport.serverText(.loaded(status), name: "wake", now: status.generated, isRunning: { _ in true })
+        let text = StatusReport.serverText(.loaded(status), name: "waypoint", now: status.generated, isRunning: { _ in true })
         XCTAssertTrue(text.contains("Tool calls in the last 30 days, most used first"), text)
-        XCTAssertTrue(text.contains("wake_search: 41 calls, last used 2027-01-15"), text)
+        XCTAssertTrue(text.contains("waypoint_search: 41 calls, last used 2027-01-15"), text)
         XCTAssertTrue(text.contains("Not used in the last 30 days: 1 of 2 tools:"), text)
-        XCTAssertTrue(text.contains("wake_get_session (last used 2026-11-02)"), text)
+        XCTAssertTrue(text.contains("waypoint_get_session (last used 2026-11-02)"), text)
         XCTAssertTrue(text.contains(StatusReport.untrustedIntro), "tool names are the server's words: fenced")
 
         status.usageWindow = "all time"
-        status.servers[2].toolCalls = [.init(name: "wake_search", calls: 0, lastUsed: nil),
-                                       .init(name: "wake_get_session", calls: 0, lastUsed: nil)]
-        let never = StatusReport.serverText(.loaded(status), name: "wake", now: status.generated, isRunning: { _ in true })
+        status.servers[2].toolCalls = [.init(name: "waypoint_search", calls: 0, lastUsed: nil),
+                                       .init(name: "waypoint_get_session", calls: 0, lastUsed: nil)]
+        let never = StatusReport.serverText(.loaded(status), name: "waypoint", now: status.generated, isRunning: { _ in true })
         XCTAssertTrue(never.contains("Tool calls ever: none"), never)
         XCTAssertTrue(never.contains("Never used: 2 of 2 tools:"), never)
     }

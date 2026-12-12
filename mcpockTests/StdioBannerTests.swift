@@ -1,7 +1,7 @@
 import XCTest
 @testable import mcpock
 
-/// Argon 2026-10-17 #1: healthy stdio servers that print a startup banner
+/// Review 2026-10-17 #1: healthy stdio servers that print a startup banner
 /// (or answer with Content-Length frames after one) read Broken or hung
 /// until the timeout.
 final class StdioBannerTests: XCTestCase {

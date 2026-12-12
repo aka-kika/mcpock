@@ -60,7 +60,7 @@ enum ConfigScanner {
     /// - `~/.minimax/mcp/mcp.json`: MiniMax loads only `~/.minimax/mcp.json` (its
     ///   own `~/.minimax/mcp-runtime-names.json` lists only that file's servers).
     ///   Reading the other file made its servers look "set up differently" for
-    ///   MiniMax (playwright, recall; fixed in 1.5.1).
+    ///   MiniMax (fixed in 1.5.1).
     private static let excludedFileSuffixes = ["/.minimax/mcp/mcp.json"]
 
     static func isExcludedFile(_ path: String) -> Bool {
@@ -186,7 +186,7 @@ enum ConfigScanner {
     /// The shapes the scan tries for one file. A generic `servers` or `mcp` JSON
     /// block is read only from a file named like an MCP config: any other app's
     /// settings file with that shape would otherwise have its `command` started
-    /// every minute (Argon 2026-10-16 #1). `mcpServers`, `[mcp_servers]` and the
+    /// every minute (review 2026-10-16 #1). `mcpServers`, `[mcp_servers]` and the
     /// YAML shapes are MCP's own keys and stay readable anywhere.
     static func scanShapes(forFileNamed name: String) -> [ConfigShape] {
         if mcpFileNames.contains(name.lowercased()) { return ConfigShape.all }

@@ -46,7 +46,7 @@ final class ConfigScannerTests: XCTestCase {
         XCTAssertFalse(ConfigScanner.isProtectedTopDir("Claude"))
     }
 
-    /// Argon 2026-10-16 #1: another app's settings file with a bare `servers` or
+    /// Review 2026-10-16 #1: another app's settings file with a bare `servers` or
     /// `mcp` block must not become a source, or mcpock starts its `command` every
     /// minute. The same block in a file named like an MCP config still counts.
     func testGenericServersBlockOnlyFromMCPNamedFiles() throws {
@@ -92,8 +92,8 @@ final class ConfigScannerTests: XCTestCase {
     }
 
     /// 1.5.1: MiniMax loads only `~/.minimax/mcp.json`. `~/.minimax/mcp/mcp.json`
-    /// is not a config it reads, so the scan must skip it (it made playwright and
-    /// recall show as "set up differently" for MiniMax).
+    /// is not a config it reads, so the scan must skip it (it made its servers
+    /// show as "set up differently" for MiniMax).
     func testSkipsMiniMaxInnerMCPFile() throws {
         try write(".minimax/mcp.json", #"{"mcpServers":{"feed":{"command":"feed"}}}"#)
         try write(".minimax/mcp/mcp.json", #"{"mcpServers":{"playwright":{"command":"npx"}}}"#)

@@ -98,14 +98,14 @@ final class GrokUsageReaderTests: XCTestCase {
         let path = eventsPath()
         try write([
             mcpCallStarted(server: "wigolo", tool: "search", ts: "2026-09-20T10:00:00.000Z"),
-            mcpCallStarted(server: "skill-librarian", tool: "librarian_find", ts: "2026-09-20T10:00:05.000Z"),
+            mcpCallStarted(server: "recipe-keeper", tool: "keeper_find", ts: "2026-09-20T10:00:05.000Z"),
         ], to: path)
 
         let reader = GrokUsageReader(root: tempRoot)
         let (events, _) = reader.read(since: .empty, knownServers: [])
 
         XCTAssertEqual(events.count, 2)
-        XCTAssertEqual(Set(events.map(\.server)), ["wigolo", "skill-librarian"])
+        XCTAssertEqual(Set(events.map(\.server)), ["wigolo", "recipe-keeper"])
     }
 
     /// A second read with the cursor from the first only reports new lines.
@@ -120,12 +120,12 @@ final class GrokUsageReaderTests: XCTestCase {
         XCTAssertEqual(firstEvents.count, 1)
 
         try append([
-            mcpCallStarted(server: "skill-librarian", tool: "librarian_find", ts: "2026-09-20T10:00:10.000Z"),
+            mcpCallStarted(server: "recipe-keeper", tool: "keeper_find", ts: "2026-09-20T10:00:10.000Z"),
         ], to: path)
 
         let (secondEvents, cursor2) = reader.read(since: cursor1, knownServers: [])
         XCTAssertEqual(secondEvents.count, 1)
-        XCTAssertEqual(secondEvents.first?.server, "skill-librarian")
+        XCTAssertEqual(secondEvents.first?.server, "recipe-keeper")
 
         // Reading again with the latest cursor and no new lines yields nothing.
         let (thirdEvents, _) = reader.read(since: cursor2, knownServers: [])
@@ -148,12 +148,12 @@ final class GrokUsageReaderTests: XCTestCase {
         // new inode), the way a rotated or rewritten log would look.
         try FileManager.default.removeItem(at: path)
         try write([
-            mcpCallStarted(server: "skill-librarian", tool: "librarian_find", ts: "2026-09-21T09:00:00.000Z"),
+            mcpCallStarted(server: "recipe-keeper", tool: "keeper_find", ts: "2026-09-21T09:00:00.000Z"),
         ], to: path)
 
         let (secondEvents, _) = reader.read(since: cursor1, knownServers: [])
         XCTAssertEqual(secondEvents.count, 1)
-        XCTAssertEqual(secondEvents.first?.server, "skill-librarian")
+        XCTAssertEqual(secondEvents.first?.server, "recipe-keeper")
     }
 
     /// A replaced session file that still holds a call already counted
@@ -169,10 +169,10 @@ final class GrokUsageReaderTests: XCTestCase {
         try FileManager.default.removeItem(at: path)
         try write([
             mcpCallStarted(server: "wigolo", tool: "search", ts: "2026-09-20T10:00:00.000Z"),
-            mcpCallStarted(server: "skill-librarian", tool: "librarian_find", ts: "2026-09-21T09:00:00.000Z"),
+            mcpCallStarted(server: "recipe-keeper", tool: "keeper_find", ts: "2026-09-21T09:00:00.000Z"),
         ], to: path)
         let (events, _) = reader.read(since: cursor, knownServers: [])
-        XCTAssertEqual(events.map(\.server), ["skill-librarian"])
+        XCTAssertEqual(events.map(\.server), ["recipe-keeper"])
     }
 
     /// A malformed line is skipped, never crashes, and does not stop the
@@ -182,14 +182,14 @@ final class GrokUsageReaderTests: XCTestCase {
         try write([
             mcpCallStarted(server: "wigolo", tool: "search", ts: "2026-09-20T10:00:00.000Z"),
             "{not valid json at all",
-            mcpCallStarted(server: "skill-librarian", tool: "librarian_find", ts: "2026-09-20T10:00:05.000Z"),
+            mcpCallStarted(server: "recipe-keeper", tool: "keeper_find", ts: "2026-09-20T10:00:05.000Z"),
         ], to: path)
 
         let reader = GrokUsageReader(root: tempRoot)
         let (events, _) = reader.read(since: .empty, knownServers: [])
 
         XCTAssertEqual(events.count, 2)
-        XCTAssertEqual(Set(events.map(\.server)), ["wigolo", "skill-librarian"])
+        XCTAssertEqual(Set(events.map(\.server)), ["wigolo", "recipe-keeper"])
     }
 
     /// A missing sessions folder returns no events and hands back the same

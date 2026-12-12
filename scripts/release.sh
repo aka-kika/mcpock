@@ -158,7 +158,7 @@ echo "==> Notarizing + stapling the DMG"
 xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
 xcrun stapler staple "$DMG"
 
-# The app icon on the .dmg file itself in Finder (1.10.5, as Sift does). It
+# The app icon on the .dmg file itself in Finder (1.10.5). It
 # lives in the file's resource fork and Finder info, outside the file's data,
 # so the signature, the stapled ticket, the SHA-256 and Sparkle's signature
 # all stay valid; done last so nothing above can drop it. A download over

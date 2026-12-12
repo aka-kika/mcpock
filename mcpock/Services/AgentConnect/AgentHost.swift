@@ -1,6 +1,6 @@
 import Foundation
 
-/// Settings > Connect (1.10.7, the row list from Kartina, read-only on purpose): one row per agent
+/// Settings > Connect (1.10.7, read-only on purpose): one row per agent
 /// mcpock reads, saying whether its settings file already has an "mcpock" entry, with the line to
 /// paste in by hand. mcpock never writes these files; adding the entry is the user's (or their
 /// agent's) edit, the same as for any other server.
@@ -68,7 +68,7 @@ struct AgentHost: Identifiable, Sendable {
     ]
 
     /// `turnedOff`: the entry is there but switched off (`"enabled": false`,
-    /// `"disabled": true`), so the agent does not start it (Argon 2026-10-17 #15).
+    /// `"disabled": true`), so the agent does not start it (review 2026-10-17 #15).
     enum Status: Equatable, Sendable { case connected, turnedOff, notConnected, notInstalled }
 
     /// The settings file: `file`, or the first alternate name that exists.

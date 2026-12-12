@@ -48,10 +48,10 @@ final class AgentAskTests: XCTestCase {
     func testAskingLeavesOnePrivateRequestAndTellsTheAgentWhatToSay() throws {
         let s = try server()
         let text = try XCTUnwrap(s.callTool("mcpock_ask", arguments: [
-            "server": "Wake", "tool": "wake_get_session", "action": "hide_tool", "reason": "never used\nin 30 days",
+            "server": "Waypoint", "tool": "waypoint_get_session", "action": "hide_tool", "reason": "never used\nin 30 days",
         ]))
-        XCTAssertTrue(text.contains("Asked. mcpock shows the user your request to hide wake_get_session in wake"), text)
-        XCTAssertTrue(text.contains("\"I asked mcpock to hide wake_get_session in wake (never used in 30 days). Open mcpock to say Yes or No.\""), text)
+        XCTAssertTrue(text.contains("Asked. mcpock shows the user your request to hide waypoint_get_session in waypoint"), text)
+        XCTAssertTrue(text.contains("\"I asked mcpock to hide waypoint_get_session in waypoint (never used in 30 days). Open mcpock to say Yes or No.\""), text)
         XCTAssertEqual(files().count, 1)
         let file = folder.appendingPathComponent(files()[0])
         let mode = try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? NSNumber
@@ -61,11 +61,11 @@ final class AgentAskTests: XCTestCase {
         let read = AskBox.read(from: folder, now: now)
         XCTAssertEqual(read.asks.count, 1)
         XCTAssertEqual(read.asks[0].agent, "Claude Code")
-        XCTAssertEqual(read.asks[0].server, "wake", "the name as mcpock lists it")
+        XCTAssertEqual(read.asks[0].server, "waypoint", "the name as mcpock lists it")
         XCTAssertEqual(read.asks[0].reason, "never used in 30 days")
 
         let again = try XCTUnwrap(s.callTool("mcpock_ask", arguments: [
-            "server": "wake", "tool": "wake_get_session", "action": "hide_tool", "reason": "still never used",
+            "server": "waypoint", "tool": "waypoint_get_session", "action": "hide_tool", "reason": "still never used",
         ]))
         XCTAssertTrue(again.hasPrefix("Already asked"), again)
         XCTAssertEqual(files().count, 1)
@@ -74,13 +74,13 @@ final class AgentAskTests: XCTestCase {
     func testRefusalsWriteNothing() throws {
         let s = try server()
         let cases: [([String: Any], String)] = [
-            (["server": "wake", "action": "delete", "reason": "x"], "Pass an action"),
+            (["server": "waypoint", "action": "delete", "reason": "x"], "Pass an action"),
             (["server": "nope", "action": "turn_off", "reason": "x"], "No server named \"nope\""),
-            (["server": "wake", "action": "hide_tool", "reason": "x"], "Name the tool"),
-            (["server": "wake", "tool": "rm_rf", "action": "hide_tool", "reason": "x"], "has no tool named"),
-            (["server": "wake", "tool": "wake_search", "action": "show_tool", "reason": "x"], "is not hidden in any agent"),
-            (["server": "wake", "action": "turn_on", "reason": "x"], "already on"),
-            (["server": "wake", "action": "turn_off", "reason": " \n "], "Pass a short reason"),
+            (["server": "waypoint", "action": "hide_tool", "reason": "x"], "Name the tool"),
+            (["server": "waypoint", "tool": "rm_rf", "action": "hide_tool", "reason": "x"], "has no tool named"),
+            (["server": "waypoint", "tool": "waypoint_search", "action": "show_tool", "reason": "x"], "is not hidden in any agent"),
+            (["server": "waypoint", "action": "turn_on", "reason": "x"], "already on"),
+            (["server": "waypoint", "action": "turn_off", "reason": " \n "], "Pass a short reason"),
         ]
         for (arguments, expected) in cases {
             let text = try XCTUnwrap(s.callTool("mcpock_ask", arguments: arguments))
@@ -96,15 +96,15 @@ final class AgentAskTests: XCTestCase {
                                agent: "x", asked: now)
             try AskBox.write(ask, to: folder)
         }
-        let text = try XCTUnwrap(s.callTool("mcpock_ask", arguments: ["server": "wake", "action": "turn_off", "reason": "x"]))
+        let text = try XCTUnwrap(s.callTool("mcpock_ask", arguments: ["server": "waypoint", "action": "turn_off", "reason": "x"]))
         XCTAssertTrue(text.contains("10 requests already wait"), text)
         XCTAssertEqual(files().count, AgentAsk.maxWaiting)
     }
 
     func testTheFolderReaderTakesOnlyRealAsks() throws {
-        let good = AgentAsk(id: UUID().uuidString, server: "wake", tool: nil, action: .turnOff, reason: "r", agent: "Cursor", asked: now)
+        let good = AgentAsk(id: UUID().uuidString, server: "waypoint", tool: nil, action: .turnOff, reason: "r", agent: "Cursor", asked: now)
         try AskBox.write(good, to: folder)
-        let old = AgentAsk(id: UUID().uuidString, server: "wake", tool: nil, action: .turnOn, reason: "r", agent: "Cursor",
+        let old = AgentAsk(id: UUID().uuidString, server: "waypoint", tool: nil, action: .turnOn, reason: "r", agent: "Cursor",
                            asked: now.addingTimeInterval(-AgentAsk.lifetime - 60))
         try AskBox.write(old, to: folder)
         // Not ours: wrong name, readable by others, extra keys, a symlink.
@@ -116,7 +116,7 @@ final class AgentAskTests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: encoder.encode(
-            AgentAsk(id: extra, server: "wake", tool: nil, action: .turnOff, reason: "r", agent: "x", asked: now))) as? [String: Any])
+            AgentAsk(id: extra, server: "waypoint", tool: nil, action: .turnOff, reason: "r", agent: "x", asked: now))) as? [String: Any])
         object["run"] = "rm -rf ~"
         let extraFile = folder.appendingPathComponent(extra + ".json")
         try JSONSerialization.data(withJSONObject: object).write(to: extraFile)
@@ -134,13 +134,13 @@ final class AgentAskTests: XCTestCase {
     func testSwitchesSaysWhatBecameOfEachAsk() throws {
         guard case .loaded(var status) = StatusLoad.read(from: statusFile) else { return XCTFail("fixture") }
         status.asks = [
-            AskRecord(id: "a1", server: "wake", tool: "wake_search", action: .hideTool, agent: "Claude Code",
+            AskRecord(id: "a1", server: "waypoint", tool: "waypoint_search", action: .hideTool, agent: "Claude Code",
                       asked: now.addingTimeInterval(-3600), state: .waiting, answered: nil),
             AskRecord(id: "a2", server: "figma", tool: nil, action: .turnOff, agent: "Cursor",
                       asked: now.addingTimeInterval(-90_000), state: .expired, answered: now.addingTimeInterval(-3000)),
         ]
         let text = StatusReport.switchesText(.loaded(status), now: now, isRunning: { _ in true })
-        XCTAssertTrue(text.contains("- Claude Code asked to hide wake_search in wake (1 h ago): waiting for the user's answer. id a1"), text)
+        XCTAssertTrue(text.contains("- Claude Code asked to hide waypoint_search in waypoint (1 h ago): waiting for the user's answer. id a1"), text)
         XCTAssertTrue(text.contains("- Cursor asked to turn figma off (1 day ago): ended with no answer after a day; nothing changed"), text)
         XCTAssertTrue(text.contains("ask the user with mcpock_ask"), text)
     }

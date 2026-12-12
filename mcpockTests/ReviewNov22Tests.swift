@@ -299,6 +299,31 @@ final class ReviewNov22Tests: XCTestCase {
         XCTAssertEqual(read.command, "npx")
     }
 
+    /// Review 12 Dec (A11): the same server, filtered in Cursor and plain in
+    /// Claude Code, has the same command once the filter is read off. The two
+    /// shared one check, and whichever came first answered for both.
+    func testAFilteredEntryIsCheckedApartFromAPlainOneOfTheSameServer() async {
+        let plain = ServerConfig(id: "reg:Code:global:github", name: "github",
+                                 source: ServerSource(label: "Code", path: path(".claude.json")), projectPath: nil,
+                                 transport: .stdio, command: "/bin/echo", args: [], env: [:], url: nil, headers: [:])
+        var filtered = ServerConfig(id: "reg:Cursor:global:github", name: "github",
+                                    source: ServerSource(label: "Cursor", path: path(".cursor/mcp.json")), projectPath: nil,
+                                    transport: .stdio, command: "/bin/echo", args: [], env: [:], url: nil, headers: [:])
+        filtered.filterHelper = path("Gone.app") + ToolFilter.helperSuffix
+        XCTAssertNotEqual(HealthMonitor.probeSpec(plain), HealthMonitor.probeSpec(filtered),
+                          "two checks: the agent starts one of them through the helper")
+        let groups = Dictionary(grouping: [plain, filtered], by: HealthMonitor.probeSpec)
+        XCTAssertEqual(groups.count, 2)
+        var same = plain
+        same.filterHelper = nil
+        XCTAssertEqual(HealthMonitor.probeSpec(plain), HealthMonitor.probeSpec(same), "two plain entries still share one check")
+        // And each check says its own thing.
+        let missing = await HealthMonitor.probeServer(config: filtered, fetchTools: false)
+        XCTAssertEqual(missing.failureReason, ToolFilter.helperMissingReason(filtered.filterHelper ?? ""))
+        let fine = await HealthMonitor.probeServer(config: plain, fetchTools: false)
+        XCTAssertNotEqual(fine.failureReason, missing.failureReason, "the plain entry is never called helper-less")
+    }
+
     // MARK: F6 / DS15, F7, F16: the filter's own rules
 
     func testABatchWithAHiddenCallIsAnsweredWholeAndABatchedListIsFiltered() throws {
@@ -459,7 +484,15 @@ final class ReviewNov22Tests: XCTestCase {
         let overview = PanelOverview.build(groups: [fine], agentCount: 1, hiddenTools: { _ in 0 }, connectors: connectors)
         XCTAssertEqual(overview.needYou, 2)
         XCTAssertTrue(overview.hasBroken)
-        XCTAssertEqual(overview.needYouLine, "2 connectors")
+        XCTAssertEqual(overview.needYouLine, "1 not answering \u{00B7} 1 sign-in")
+        // The line names what it counted (review 12 Dec, A3): it said
+        // "2 servers need you" and the click ended in "Nothing needs you".
+        XCTAssertEqual(overview.needYouTitle, "2 connectors need you")
+        XCTAssertTrue(overview.needsAreConnectors)
+        let one = PanelOverview.build(groups: [fine], agentCount: 1, hiddenTools: { _ in 0 },
+                                      connectors: [ClaudeConnector(name: "Gmail", host: "", state: .needsSignIn)])
+        XCTAssertEqual(one.needYouTitle, "1 connector needs you")
+        XCTAssertEqual(one.needLine, "1 sign-in")
         XCTAssertEqual(PanelOverview.build(groups: [fine], agentCount: 1, hiddenTools: { _ in 0 }).needYou, 0)
         // With a server that needs her, the number stays the servers' own: it
         // is the count of the Needs you section, the icon and the widgets.
@@ -467,6 +500,8 @@ final class ReviewNov22Tests: XCTestCase {
         let both = PanelOverview.build(groups: [fine, broken], agentCount: 1, hiddenTools: { _ in 0 }, connectors: connectors)
         XCTAssertEqual(both.needYou, 1)
         XCTAssertEqual(both.needYouLine, "1 broken")
+        XCTAssertEqual(both.needYouTitle, "1 server needs you")
+        XCTAssertFalse(both.needsAreConnectors)
     }
 
     func testTheClaudeFileIsReadAgainOnlyWhenItChanged() throws {

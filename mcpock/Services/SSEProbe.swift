@@ -13,7 +13,7 @@ enum SSEProbe {
     /// How long the stream may stay silent before its `endpoint` event. A
     /// legacy SSE server sends it at once; a streamable-HTTP server labelled
     /// `sse` may answer the GET with an event stream and never send one, and
-    /// then the caller falls back to the streamable probe (Argon 2026-10-17 #3).
+    /// then the caller falls back to the streamable probe (review 2026-10-17 #3).
     static let endpointTimeout: Duration = .seconds(3)
 
     /// `nil` when the URL is not a legacy SSE endpoint (no 2xx `text/event-stream`

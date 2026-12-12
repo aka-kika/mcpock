@@ -35,6 +35,9 @@ jobs:
           fi
           xcodegen --version
 
+      - name: Nothing private in the tracked files
+        run: bash scripts/check-public-names.sh
+
       - name: Generate Xcode project
         run: xcodegen generate
 

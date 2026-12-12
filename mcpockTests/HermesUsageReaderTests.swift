@@ -89,23 +89,23 @@ final class HermesUsageReaderTests: XCTestCase {
     // MARK: - Splitting
 
     /// Hermes joins the server and tool with underscores on both sides
-    /// (`mcp_skill_librarian_librarian_find`), so the splitter must try the
-    /// longest run of words first: "skill_librarian_librarian" isn't a known
-    /// server, but "skill_librarian" is.
+    /// (`mcp_recipe_keeper_keeper_find`), so the splitter must try the
+    /// longest run of words first: "recipe_keeper_keeper" isn't a known
+    /// server, but "recipe_keeper" is.
     func testMCPCallWithUnderscoreSplitServerNameIsReadAndNonMCPToolIsIgnored() throws {
         let dbPath = home.appendingPathComponent("state.db").path
         try makeStateDB(at: dbPath, rows: [
-            Row(toolName: "mcp_skill_librarian_librarian_find", timestamp: 1_780_000_000),
+            Row(toolName: "mcp_recipe_keeper_keeper_find", timestamp: 1_780_000_000),
             Row(toolName: "terminal"), // a native tool, never a call to report
         ])
         let reader = HermesUsageReader(hermesHome: home.path)
-        let (events, _) = reader.read(since: .empty, knownServers: ["skilllibrarian"])
+        let (events, _) = reader.read(since: .empty, knownServers: ["recipekeeper"])
 
         XCTAssertEqual(events.count, 1, "the native 'terminal' row must not turn into an event")
         let event = try XCTUnwrap(events.first)
         XCTAssertEqual(event.agent, "Hermes")
-        XCTAssertEqual(event.server, "skill_librarian")
-        XCTAssertEqual(event.tool, "librarian_find", "the words after the server are the tool")
+        XCTAssertEqual(event.server, "recipe_keeper")
+        XCTAssertEqual(event.tool, "keeper_find", "the words after the server are the tool")
         XCTAssertEqual(event.date, Date(timeIntervalSince1970: 1_780_000_000))
     }
 
@@ -115,7 +115,7 @@ final class HermesUsageReaderTests: XCTestCase {
         let dbPath = home.appendingPathComponent("state.db").path
         try makeStateDB(at: dbPath, rows: [Row(toolName: "mcp_widget_bar_thing")])
         let reader = HermesUsageReader(hermesHome: home.path)
-        let (events, _) = reader.read(since: .empty, knownServers: ["skilllibrarian"])
+        let (events, _) = reader.read(since: .empty, knownServers: ["recipekeeper"])
         XCTAssertEqual(events.map(\.server), ["widget"])
     }
 
@@ -167,20 +167,20 @@ final class HermesUsageReaderTests: XCTestCase {
     func testReplacedStoreNeverCountsOldCallsTwice() throws {
         let path = home.path + "/state.db"
         try makeStateDB(at: path, rows: [
-            Row(toolName: "mcp_recall_search", timestamp: 1_780_000_000),
-            Row(toolName: "mcp_recall_search", timestamp: 1_780_000_100),
-            Row(toolName: "mcp_recall_search", timestamp: 1_780_000_200),
+            Row(toolName: "mcp_recipes_search", timestamp: 1_780_000_000),
+            Row(toolName: "mcp_recipes_search", timestamp: 1_780_000_100),
+            Row(toolName: "mcp_recipes_search", timestamp: 1_780_000_200),
         ])
         let reader = HermesUsageReader(hermesHome: home.path)
-        let (first, cursor) = reader.read(since: .empty, knownServers: ["recall"])
+        let (first, cursor) = reader.read(since: .empty, knownServers: ["recipes"])
         XCTAssertEqual(first.count, 3)
 
         try FileManager.default.removeItem(atPath: path)
         try makeStateDB(at: path, rows: [
-            Row(toolName: "mcp_recall_search", timestamp: 1_780_000_200),
+            Row(toolName: "mcp_recipes_search", timestamp: 1_780_000_200),
             Row(toolName: "mcp_wigolo_search", timestamp: 1_780_000_300),
         ])
-        let (second, next) = reader.read(since: cursor, knownServers: ["recall", "wigolo"])
+        let (second, next) = reader.read(since: cursor, knownServers: ["recipes", "wigolo"])
         XCTAssertEqual(second.map(\.server), ["wigolo"])
         XCTAssertEqual(next.values["main"], 2)
     }

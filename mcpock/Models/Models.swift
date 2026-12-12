@@ -35,8 +35,8 @@ enum HealthState: String, Sendable, Hashable {
     /// resumed. The off-switch for servers whose launch has side effects (e.g. an
     /// unauthenticated OAuth server that opens a browser login page every spawn).
     case paused
-    /// It failed while the Mac app it belongs to was closed (Wake's
-    /// `wake-mcp`, Reed's local port): "Needs Wake open", not broken. Calm:
+    /// It failed while the Mac app it belongs to was closed (Waypoint's
+    /// `waypoint-mcp`, Reed's local port): "Needs Waypoint open", not broken. Calm:
     /// never red, never counted as broken (2026-10-16).
     case needsApp
     /// Switched off in its agent's config: listed, never started (1.14).
@@ -71,8 +71,25 @@ enum AggregateState: Sendable, Hashable {
 
 struct MCPToolInfo: Identifiable, Sendable, Hashable {
     var id: String { name }
+    /// The tool's real name: what the server answers to, what an agent calls
+    /// and what the tool switch writes. Show `displayName`.
     let name: String
     let description: String
+    /// The name with a known secret masked, when it holds one (second look
+    /// 12 Dec, Muse 2); nil for every ordinary name.
+    var maskedName: String? = nil
+
+    /// The name as mcpock shows and writes it out.
+    var displayName: String { maskedName ?? name }
+
+    /// The same tool with these values out of its description and of the name
+    /// it is shown under. The description also goes through `scrub`'s
+    /// patterns; the name does not (a long plain name would read as a key).
+    func masking(known: [String]) -> MCPToolInfo {
+        let shown = SecretMask.hideKnown(name, known: known)
+        return MCPToolInfo(name: name, description: SecretMask.scrub(description, known: known),
+                           maskedName: shown == name ? nil : shown)
+    }
 
     var firstLineDescription: String {
         let trimmed = description.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -204,6 +221,11 @@ struct ProbeSpec: Hashable, Sendable {
     let headers: [String: String]
     let builtin: Bool
     let headersHelper: String?
+    /// mcpock's filter helper in front of the server, for an entry that has
+    /// one. Part of the identity: the agent starts a filtered entry through
+    /// the helper, so its check may say "helper missing" while a plain entry
+    /// of the same server is fine (review 12 Dec, A11).
+    var filterHelper: String? = nil
 }
 
 /// A failing instance of a grouped server (which source, why, and its command).
@@ -301,7 +323,7 @@ struct ServerGroup: Identifiable, Sendable, Hashable {
     /// Longest first-try wait among the healthy declarations that only answered
     /// on a retry. Nil when none did. Informational: not a problem.
     var slowStartSeconds: Double? = nil
-    /// "Wake": the closed app it waits for, while `state == .needsApp`.
+    /// "Waypoint": the closed app it waits for, while `state == .needsApp`.
     var needsAppName: String? = nil
     /// Open Claude Code sessions that lost this server (1.12), newest first.
     var sessionDrops: [SessionDrop] = []
@@ -403,10 +425,11 @@ struct ProbeResult: Sendable {
     /// starting it would have opened that app (`HostApps.launchedApp`).
     var appWasClosed: Bool = false
 
-    /// The same result with these values masked out of its failure text.
+    /// The same result with these values masked out of its failure text and
+    /// out of its tools' descriptions and shown names.
     func scrubbingFailure(known: [String]) -> ProbeResult {
         var copy = ProbeResult(state: state, failureReason: failureReason.map { SecretMask.scrub($0, known: known) },
-                               tools: tools, transientFailure: transientFailure, needsAttention: needsAttention)
+                               tools: tools?.map { $0.masking(known: known) }, transientFailure: transientFailure, needsAttention: needsAttention)
         copy.slowStartSeconds = slowStartSeconds
         copy.appWasClosed = appWasClosed
         return copy
@@ -491,13 +514,13 @@ enum ProbeError: Error, LocalizedError, Sendable {
 
 /// The Mac app a server belongs to (2026-10-16, Kika: "does it indicate the
 /// tool test fail because the tool needs to be open?"). A server inside an
-/// app (Wake's `wake-mcp`, Kartina's `kartina-agent`) or one an app serves on
+/// app (Waypoint's `waypoint-mcp`) or one an app serves on
 /// a local port (Reed on 127.0.0.1:8742) fails while that app is closed; that
-/// is "Needs Wake open", not broken.
+/// is "Needs Waypoint open", not broken.
 struct HostApp: Hashable, Sendable, Codable {
-    /// "Wake", from the bundle's display name.
+    /// "Waypoint", from the bundle's display name.
     let name: String
-    /// "/Applications/Wake.app".
+    /// "/Applications/Waypoint.app".
     let bundlePath: String
     let bundleID: String?
 }

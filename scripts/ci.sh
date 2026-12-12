@@ -23,6 +23,9 @@ if ! command -v xcodebuild >/dev/null 2>&1; then
   exit 1
 fi
 
+echo "==> nothing private in the tracked files"
+bash "$ROOT/scripts/check-public-names.sh"
+
 echo "==> xcodegen generate"
 xcodegen generate
 

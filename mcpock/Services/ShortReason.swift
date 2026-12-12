@@ -27,7 +27,7 @@ enum ShortReason {
     static func line(for group: ServerGroup) -> String? {
         switch group.state {
         case .broken, .degraded:
-            if let reason = group.issues.first?.reason {
+            if let reason = group.leadingIssue?.reason {
                 return from(reason, state: group.state)
             }
             return group.state == .broken ? "Broken" : "Slow"

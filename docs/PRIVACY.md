@@ -62,7 +62,13 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
 - **Secrets are masked.** The status file for agents holds env and header
   **names**, never their values. Anything that looks like an API key in
   command lines, URLs, server replies and error texts is masked wherever
-  mcpock shows or stores it.
+  mcpock shows or stores it. The values of secret-named settings in your
+  configs and of secret-named variables in your shell (6 characters and up)
+  are masked by value too, also in a tool's name and description. A limit:
+  a token kept under a name that does not look secret, and a shell password
+  that is one plain word ("postgres"), are not known to mcpock by value, so
+  they are masked only where they look like a key or sit in a URL or a
+  `password: ...` pair.
 - **Network stays narrow.** mcpock's own connections are to the remote MCP
   servers in your configs, to aka on your own Mac if you use it, and
   to mcpock.com to check for app updates (Settings > About). With connectors
@@ -78,13 +84,15 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   any time in Settings > About; "Check for Updates…" there always works.
 - **Usage counts read, never keep, your chats.** To count calls, mcpock reads
   the agents' own history files and databases (read-only) and keeps only the
-  agent, the server name and the day, in `~/Library/Application
+  agent, the server name, the tool name and the day, in `~/Library/Application
   Support/mcpock/usage.json`, plus what it needs to never count a call twice:
   for each history file a hashed key, how far it has read and the time of the
   newest call it counted, and for Cursor the record keys of recent calls with
   their times. Never a message, an argument, a result or a file path.
-  They are off until you turn on **Usage counts** in Settings > General, and
-  turning them off stops the reading.
+  On a new install they are off until you turn on **Usage counts** in
+  Settings > General. An install from before 1.13, when counting was the
+  default, that never touched the setting kept counting. Turning them off
+  stops the reading.
 - **Session logs, read only.** To spot a server lost in an open Claude Code
   session, mcpock reads `~/.claude/sessions/*.json` (which sessions run, and
   in which folder) and those sessions' lines in Claude Code's own MCP logs

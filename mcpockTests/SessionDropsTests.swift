@@ -18,7 +18,7 @@ final class SessionDropsTests: XCTestCase {
     }
 
     private func line(_ session: String, _ time: String, debug: String? = nil, error: String? = nil) -> String {
-        var object: [String: Any] = ["timestamp": time, "sessionId": session, "cwd": "/u/Recall"]
+        var object: [String: Any] = ["timestamp": time, "sessionId": session, "cwd": "/u/Recipes"]
         if let debug { object["debug"] = debug }
         if let error { object["error"] = error }
         let data = try! JSONSerialization.data(withJSONObject: object)
@@ -33,11 +33,11 @@ final class SessionDropsTests: XCTestCase {
                                                atomically: true, encoding: .utf8)
     }
 
-    private let open = SessionDrops.OpenSession(id: "s1", folder: "/u/_KIKA/Recall", started: .distantPast)
+    private let open = SessionDrops.OpenSession(id: "s1", folder: "/u/_WORK/Recipes", started: .distantPast)
 
     func testLogFolderNameMatchesClaudeCodes() {
-        XCTAssertEqual(SessionDrops.logFolderName(for: "/Users/kika_hub/_KIKA_MAIN/_INFRA/apps/Recall"),
-                       "-Users-kika-hub--KIKA-MAIN--INFRA-apps-Recall")
+        XCTAssertEqual(SessionDrops.logFolderName(for: "/Users/k_home/_WORK_MAIN/_TOOLS/apps/Recipes"),
+                       "-Users-k-home--WORK-MAIN--TOOLS-apps-Recipes")
     }
 
     func testTheCaseFromTheNote() throws {
@@ -49,7 +49,7 @@ final class SessionDropsTests: XCTestCase {
         ])
         let drops = SessionDrops.drops(sessions: [open], logsRoot: root.appendingPathComponent("logs").path)
         XCTAssertEqual(drops["xapi"]?.count, 1)
-        XCTAssertEqual(drops["xapi"]?.first?.folder, "/u/_KIKA/Recall")
+        XCTAssertEqual(drops["xapi"]?.first?.folder, "/u/_WORK/Recipes")
     }
 
     func testReconnectingClearsIt() throws {
@@ -104,7 +104,7 @@ final class SessionDropsTests: XCTestCase {
     }
 
     func testAHealthyClaudeCodeRowSaysItWasLost() {
-        let drop = SessionDrop(folder: "/u/_KIKA/Recall", at: Date(timeIntervalSince1970: 0))
+        let drop = SessionDrop(folder: "/u/_WORK/Recipes", at: Date(timeIntervalSince1970: 0))
         let group = HealthMonitor.groupByName([snapshot("Code"), snapshot("Cursor")], sessionDrops: ["xapi": [drop]]).first!
         XCTAssertTrue(group.droppedInSession)
         XCTAssertEqual(ShortReason.line(for: group), "Lost in 1 open Claude Code session: run /mcp there")
@@ -113,7 +113,7 @@ final class SessionDropsTests: XCTestCase {
         XCTAssertEqual(HealthMark.word(for: group), "Lost in a session")
         XCTAssertTrue(PanelText.summary([group]).contains("1 lost in a session"))
         XCTAssertEqual(CardText.sessionDropNote([drop], now: Date(timeIntervalSince1970: 240)),
-                       "Claude Code lost it in the open session in Recall 4 min ago. "
+                       "Claude Code lost it in the open session in Recipes 4 min ago. "
                        + "mcpock's own check reaches it, so run /mcp in that session to reconnect.")
         XCTAssertEqual(HealthMonitor.iconState([.healthy], anyDiffers: group.attentionWhileHealthy), .attention)
 

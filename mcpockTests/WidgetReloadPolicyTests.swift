@@ -27,7 +27,7 @@ final class WidgetReloadPolicyTests: XCTestCase {
 
     func testAProblemChangeReloadsWhenThrottleAllows() {
         let a = snapshot(problemCount: 0)
-        let b = snapshot(problemCount: 1, problems: [.init(name: "wake", status: "not answering")])
+        let b = snapshot(problemCount: 1, problems: [.init(name: "waypoint", status: "not answering")])
         XCTAssertTrue(WidgetReloadPolicy.displayDiffers(a, b))
         // No prior reload recorded: nothing to throttle against.
         XCTAssertTrue(WidgetReloadPolicy.shouldReload(previous: a, next: b, lastReloadAt: nil, now: base))
@@ -35,7 +35,7 @@ final class WidgetReloadPolicyTests: XCTestCase {
 
     func testWithinTheMinuteAChangeIsThrottled() {
         let a = snapshot(problemCount: 0)
-        let b = snapshot(problemCount: 1, problems: [.init(name: "wake", status: "not answering")])
+        let b = snapshot(problemCount: 1, problems: [.init(name: "waypoint", status: "not answering")])
         let lastReload = base
         XCTAssertFalse(WidgetReloadPolicy.shouldReload(
             previous: a, next: b, lastReloadAt: lastReload, now: base.addingTimeInterval(30)
@@ -44,7 +44,7 @@ final class WidgetReloadPolicyTests: XCTestCase {
 
     func testAfterTheMinuteAChangeReloadsAgain() {
         let a = snapshot(problemCount: 0)
-        let b = snapshot(problemCount: 1, problems: [.init(name: "wake", status: "not answering")])
+        let b = snapshot(problemCount: 1, problems: [.init(name: "waypoint", status: "not answering")])
         let lastReload = base
         XCTAssertTrue(WidgetReloadPolicy.shouldReload(
             previous: a, next: b, lastReloadAt: lastReload, now: base.addingTimeInterval(61)
@@ -57,7 +57,7 @@ final class WidgetReloadPolicyTests: XCTestCase {
     /// and the widgets showed old data for over ten minutes.
     func testAThrottledChangeIsSentWhenTheMinuteIsUp() {
         let drawn = snapshot(problemCount: 0)
-        let next = snapshot(problemCount: 1, problems: [.init(name: "wake", status: "not answering")])
+        let next = snapshot(problemCount: 1, problems: [.init(name: "waypoint", status: "not answering")])
         XCTAssertEqual(WidgetReloadPolicy.nextReload(lastDrawn: drawn, next: next, lastReloadAt: base,
                                                      now: base.addingTimeInterval(20)), .after(40))
         XCTAssertEqual(WidgetReloadPolicy.nextReload(lastDrawn: drawn, next: next, lastReloadAt: base,
@@ -68,7 +68,7 @@ final class WidgetReloadPolicyTests: XCTestCase {
     /// Compared with what the widgets last drew, not with the last file
     /// written: a throttled change stays pending through identical writes.
     func testNothingToSendWhenTheWidgetsAlreadyShowIt() {
-        let drawn = snapshot(problemCount: 1, problems: [.init(name: "wake", status: "not answering")])
+        let drawn = snapshot(problemCount: 1, problems: [.init(name: "waypoint", status: "not answering")])
         XCTAssertEqual(WidgetReloadPolicy.nextReload(lastDrawn: drawn, next: drawn, lastReloadAt: base,
                                                      now: base.addingTimeInterval(5)), .none)
     }

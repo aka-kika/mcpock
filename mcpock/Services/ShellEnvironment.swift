@@ -113,3 +113,20 @@ enum ShellEnvironment {
         return parse(data)
     }
 }
+
+extension SecretMask {
+    /// Everything of one config that must never appear, the secrets its
+    /// server inherits from the login shell included (review 12 Dec, A10).
+    static func knownSecrets(of config: ServerConfig) -> [String] {
+        knownSecrets(of: config, base: ShellEnvironment.current)
+    }
+
+    /// What a config launches, as safe to show and copy: its command line
+    /// (stdio) or URL (http/sse) with every secret masked.
+    static func target(of config: ServerConfig) -> String {
+        let known = knownSecrets(of: config)
+        return config.transport == .stdio
+            ? commandLine(command: config.command, args: config.args, known: known)
+            : url(config.url ?? "", known: known)
+    }
+}

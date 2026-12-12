@@ -59,7 +59,7 @@ final class MCPMessageBuffer: @unchecked Sendable {
             if buffer.first == UInt8(ascii: "{") {
                 guard let newlineIndex = buffer.firstIndex(of: UInt8(ascii: "\n")) else {
                     // A line that never ends would grow memory until the app
-                    // crashed (Argon 2026-10-16 #4): same cap as a framed body.
+                    // crashed (review 2026-10-16 #4): same cap as a framed body.
                     if buffer.count > Self.maxBodyBytes {
                         throw ProbeError.protocolError("Message too large (no line end)")
                     }
@@ -77,7 +77,7 @@ final class MCPMessageBuffer: @unchecked Sendable {
             // Unknown leading bytes (a banner, a log line): skip them a line at a
             // time. Jumping to the first `{` used to cut a `Content-Length:`
             // header off its body (which has no line end, so the probe hung) or
-            // land inside a banner like `[dotenv] {path: …}` (Argon 2026-10-17 #1).
+            // land inside a banner like `[dotenv] {path: …}` (review 2026-10-17 #1).
             // A carriage return ends a line too: spinners redraw with `\r` only.
             // All whole noise lines go in one cut: removing them one by one
             // moved the rest of a large banner once per line.
@@ -103,7 +103,7 @@ final class MCPMessageBuffer: @unchecked Sendable {
             // A noise line that hasn't ended yet (or a header still arriving):
             // wait for more, but never past the cap. Text starting "Content…"
             // used to be kept forever and grew until the app crashed
-            // (Argon 2026-10-17 #2).
+            // (review 2026-10-17 #2).
             if buffer.count > Self.maxNoiseLineBytes {
                 buffer.removeAll(keepingCapacity: true)
             }

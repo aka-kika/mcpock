@@ -135,7 +135,7 @@ enum StdioProbe {
                 throw refusal.map(ProbeError.protocolError) ?? ProbeError.timeout(limit)
             }
             // A line that only looks like JSON (a banner such as
-            // `{path: .env}`) is noise, not a broken server (Argon 2026-10-17 #1).
+            // `{path: .env}`) is noise, not a broken server (review 2026-10-17 #1).
             guard let message = try? MCPJSONRPC.parseJSONObject(data) else { continue }
             if MCPJSONRPC.isResponse(message, to: id) {
                 return message

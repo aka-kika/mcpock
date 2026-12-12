@@ -4,7 +4,7 @@ import Foundation
 /// Problems on the panel's footer. It is the report the agents read
 /// (`StatusReport.problemLines`, from the same snapshot as `status.json`):
 /// config paths, servers set up differently, hidden ones left out, agents by
-/// their full names (Argon 2026-10-17 #12). Pure, so it's unit-testable.
+/// their full names (review 2026-10-17 #12). Pure, so it's unit-testable.
 enum ErrorExport {
     /// The servers the report lists: needing attention, not hidden.
     static func failing(_ status: MCPockStatus) -> [MCPockStatus.Server] {

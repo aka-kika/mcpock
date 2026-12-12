@@ -91,7 +91,7 @@ final class ProcessCleanupTests: XCTestCase {
         XCTAssertFalse(isProcessAlive(childPID), "child \(childPID) must not outlive its server")
     }
 
-    /// Argon 2026-10-16 #3: a launcher that exits right away and leaves a child
+    /// Review 2026-10-16 #3: a launcher that exits right away and leaves a child
     /// holding stdout. The child is reparented to launchd before teardown, so
     /// only its process group still ties it to the server.
     func testLauncherThatExitsEarlyLeavesNoOrphanChild() async throws {
@@ -121,7 +121,7 @@ final class ProcessCleanupTests: XCTestCase {
         XCTAssertTrue(runner.stdoutDidFinish, "stdout reader reaches EOF once the child is gone")
     }
 
-    /// Argon 2026-10-17 #5: a launcher that forks its server and exits at
+    /// Review 2026-10-17 #5: a launcher that forks its server and exits at
     /// once can be gone before its start time is read; without a floor its
     /// child was never found. Repeated, since the race is narrow.
     func testInstantLauncherExitLeavesNoOrphanChild() async throws {
@@ -149,7 +149,7 @@ final class ProcessCleanupTests: XCTestCase {
         }
     }
 
-    /// Argon 2026-10-17 #4: teardown in a cancelled task used to spin: every
+    /// Review 2026-10-17 #4: teardown in a cancelled task used to spin: every
     /// `Task.sleep` threw at once, so the wait loops ran flat out. The pause
     /// they use now still waits when the task is cancelled.
     func testPauseStillWaitsInACancelledTask() async {
@@ -189,7 +189,7 @@ final class ProcessCleanupTests: XCTestCase {
         XCTAssertFalse(isProcessAlive(pid), "the process that ignores SIGTERM is killed")
     }
 
-    /// Argon 2026-10-16 #4: a server that floods stderr keeps its first lines
+    /// Review 2026-10-16 #4: a server that floods stderr keeps its first lines
     /// (where the cause is) and its newest ones, never all of it.
     func testStderrFloodIsCapped() async throws {
         let runner = try ProcessRunner(
@@ -515,7 +515,7 @@ final class ProcessCleanupTests: XCTestCase {
         XCTAssertEqual(result.tools?.first?.name, "echo")
     }
 
-    /// Argon 2026-10-17 #6: a Streamable-HTTP server that answers on an event
+    /// Review 2026-10-17 #6: a Streamable-HTTP server that answers on an event
     /// stream and keeps it open (pings after the answer) timed out every probe,
     /// because the whole body was awaited.
     func testHTTPProbeReadsAnswerFromAStreamThatStaysOpen() async throws {

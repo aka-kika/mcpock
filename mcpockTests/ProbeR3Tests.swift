@@ -1,7 +1,7 @@
 import XCTest
 @testable import mcpock
 
-/// Fixes from the 2026-10-20 review round 3 (r3) and Argon 2026-10-16 #14 for
+/// Fixes from the 2026-10-20 review round 3 (r3) and review 2026-10-16 #14 for
 /// the HTTP, SSE and JSON-RPC probes. Each test runs a local fake server.
 final class ProbeR3Tests: XCTestCase {
     /// Runs a python script that prints its port on the first line.
@@ -69,7 +69,7 @@ final class ProbeR3Tests: XCTestCase {
         XCTAssertLessThan(ContinuousClock.now - started, .seconds(5))
     }
 
-    // MARK: Deadline (Argon 2026-10-16 #14)
+    // MARK: Deadline (review 2026-10-16 #14)
 
     func testRequestTimeoutIsWhatIsLeftOfTheBudget() throws {
         let now = ContinuousClock.now

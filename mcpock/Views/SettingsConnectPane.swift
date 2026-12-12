@@ -11,8 +11,8 @@ import AppKit
 /// per-agent snippets are copy icons (the manual way). Round 9: the one-agent
 /// "Copy Prompt" row is gone; the Claude button is the normal grey button and
 /// turns Claude orange with "Copied" for 2 s. 1.10.7: each agent mcpock reads
-/// has a row saying whether it already has mcpock (`AgentHost`, the list from
-/// Kartina, read-only here). Nothing here writes another app's config.
+/// has a row saying whether it already has mcpock (`AgentHost`, read-only
+/// here). Nothing here writes another app's config.
 struct SettingsConnectPane: View {
     /// For the status file's last write error.
     var monitor: HealthMonitor?

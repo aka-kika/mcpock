@@ -54,7 +54,7 @@ final class DiffersTests: XCTestCase {
         XCTAssertEqual(notes.first?.target, "https://old.example.com/mcp")
     }
 
-    /// Argon 2026-10-16 #10: the note is shown and copied, so its command line
+    /// Review 2026-10-16 #10: the note is shown and copied, so its command line
     /// is masked.
     func testDiffNoteTargetIsMasked() {
         let notes = Differs.detect([
@@ -65,7 +65,7 @@ final class DiffersTests: XCTestCase {
         XCTAssertEqual(notes.first?.target, "npx -y reed-md --api-key \(SecretMask.dots)")
     }
 
-    /// Argon 2026-10-16 #9: each agent passing its own key is the same server.
+    /// Review 2026-10-16 #9: each agent passing its own key is the same server.
     func testOwnKeysPerAgentGiveNoDiff() {
         XCTAssertTrue(Differs.detect([
             stdio(.code, args: ["-y", "firecrawl-mcp", "--api-key", "fc-aaaaaaaaaaaaaaaaaaaa1"]),

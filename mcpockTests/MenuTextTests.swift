@@ -49,7 +49,7 @@ final class MenuTextTests: XCTestCase {
     /// with every problem of that agent, its own errors only.
     func testAgentProblemsCopiesEveryProblemOfThatAgentOnly() throws {
         let board = ServerGroup(
-            name: "the-board", state: .broken, sourceLabels: ["Code", "Grok"], tools: [],
+            name: "the-ledger", state: .broken, sourceLabels: ["Code", "Grok"], tools: [],
             issues: [ServerIssue(label: "Code", reason: "No JSON in SSE stream", command: "http://myhost:4340/mcp"),
                      ServerIssue(label: "Grok", reason: "Grok's own error", command: "http://other")],
             variantCount: 2)
@@ -58,12 +58,12 @@ final class MenuTextTests: XCTestCase {
             issues: [ServerIssue(label: "Code (site)", reason: "Timed out after 10s", command: "postiz-mcp")],
             variantCount: 1)
         let section = AgentSection(agent: "Code", paths: ["/Users/k/.claude.json"], servers: [
-            AgentServer(name: "the-board", state: .broken, note: "Protocol error", rank: 0),
+            AgentServer(name: "the-ledger", state: .broken, note: "Protocol error", rank: 0),
             AgentServer(name: "postiz", state: .degraded, note: "Slow", rank: 1),
             AgentServer(name: "wigolo", state: .healthy, note: "Grok has a different setup", rank: 2),
             AgentServer(name: "fine", state: .healthy, note: nil, rank: nil),
         ])
-        let text = try XCTUnwrap(MenuText.agentProblems(section, groups: ["the-board": board, "postiz": slow]))
+        let text = try XCTUnwrap(MenuText.agentProblems(section, groups: ["the-ledger": board, "postiz": slow]))
         XCTAssertTrue(text.hasPrefix(ServerGroup.reportPreamble(plural: true)))
         XCTAssertTrue(text.contains("Config: /Users/k/.claude.json"))
         XCTAssertTrue(text.contains("- Code: No JSON in SSE stream\n  command: http://myhost:4340/mcp"))

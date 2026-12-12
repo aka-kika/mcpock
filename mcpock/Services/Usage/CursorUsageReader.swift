@@ -47,7 +47,7 @@ import SQLite3
 /// the same call back under a new rowid: the keys of calls counted in the
 /// last two days are kept in the cursor (`UsageCursor.countedKeys`), and a
 /// call older than that behind the newest one counted is a rewrite, never
-/// new (Argon 2026-10-17 #10).
+/// new (review 2026-10-17 #10).
 ///
 /// **Opening the database.** Cursor keeps this file open continuously in
 /// WAL mode. Opening it `SQLITE_OPEN_READONLY` and never issuing a
@@ -150,7 +150,7 @@ struct CursorUsageReader: UsageReader {
 
     /// How long a counted bubble's key is remembered: a bubble Cursor
     /// rewrites after its call finished comes back under a new rowid, so
-    /// without its key it was counted again (Argon 2026-10-17 #10). Calls
+    /// without its key it was counted again (review 2026-10-17 #10). Calls
     /// older than this behind the newest one are rewrites, never new.
     static let keyMemoryMillis: Int64 = 2 * 24 * 3600 * 1000
 
@@ -315,7 +315,7 @@ struct CursorUsageReader: UsageReader {
 
         var matchLength = 1
         if parts.count > 1 {
-            // At least one segment stays for the tool (Argon 2026-10-17 #14).
+            // At least one segment stays for the tool (review 2026-10-17 #14).
             for length in stride(from: parts.count - 1, through: 1, by: -1) {
                 let candidate = parts[0..<length].joined(separator: "-")
                 if knownServers.contains(HealthMonitor.normalizedName(candidate)) {

@@ -35,12 +35,12 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     }
 
     func testNormalCall() {
-        _ = write([line(name: "mcp__skill-librarian__librarian_find")])
+        _ = write([line(name: "mcp__recipe-keeper__keeper_find")])
         let reader = ClaudeCodeUsageReader(root: root)
         let (events, cursor) = reader.read(since: .empty, knownServers: [])
         XCTAssertEqual(events.count, 1)
-        XCTAssertEqual(events.first?.server, "skill-librarian")
-        XCTAssertEqual(events.first?.tool, "librarian_find")
+        XCTAssertEqual(events.first?.server, "recipe-keeper")
+        XCTAssertEqual(events.first?.tool, "keeper_find")
         XCTAssertEqual(events.first?.agent, AgentRegistry.claudeCodeLabel)
         XCTAssertGreaterThan(cursor.values.values.first ?? 0, 0, "the offset advanced")
     }
@@ -68,14 +68,14 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     }
 
     func testUserRoleIgnored() {
-        _ = write([line(name: "mcp__skill-librarian__librarian_find", role: "user")])
+        _ = write([line(name: "mcp__recipe-keeper__keeper_find", role: "user")])
         let reader = ClaudeCodeUsageReader(root: root)
         let (events, _) = reader.read(since: .empty, knownServers: [])
         XCTAssertTrue(events.isEmpty, "only assistant tool_use blocks count")
     }
 
     func testIncrementalSecondReadReturnsOnlyNewLines() {
-        let url = write([line(name: "mcp__skill-librarian__librarian_find")])
+        let url = write([line(name: "mcp__recipe-keeper__keeper_find")])
         let reader = ClaudeCodeUsageReader(root: root)
         let (firstEvents, cursor) = reader.read(since: .empty, knownServers: [])
         XCTAssertEqual(firstEvents.count, 1)
@@ -93,7 +93,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     }
 
     func testReplacedFileStartsOver() {
-        let url = write([line(name: "mcp__skill-librarian__librarian_find"), line(name: "mcp__eventkit__list_reminders")])
+        let url = write([line(name: "mcp__recipe-keeper__keeper_find"), line(name: "mcp__eventkit__list_reminders")])
         let reader = ClaudeCodeUsageReader(root: root)
         let (_, cursor) = reader.read(since: .empty, knownServers: [])
         XCTAssertGreaterThan(cursor.values.values.first ?? 0, 0)
@@ -109,7 +109,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     /// again longer than before. The empty read saves offset 0, so the new
     /// text is read from its start, not from the old offset.
     func testFileCutToNothingThenRegrownIsReadFromTheStart() {
-        let url = write([line(name: "mcp__skill-librarian__librarian_find", timestamp: "2026-01-01T10:00:00.000Z")])
+        let url = write([line(name: "mcp__recipe-keeper__keeper_find", timestamp: "2026-01-01T10:00:00.000Z")])
         let reader = ClaudeCodeUsageReader(root: root)
         let (_, cursor) = reader.read(since: .empty, knownServers: [])
         try! Data().write(to: url)
@@ -128,7 +128,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     /// (review, 2026-10-14, item 11): only the call newer than those counts.
     func testRewrittenFileNeverCountsOldCallsTwice() {
         let url = write([
-            line(name: "mcp__skill-librarian__librarian_find", timestamp: "2026-01-01T10:00:00.000Z"),
+            line(name: "mcp__recipe-keeper__keeper_find", timestamp: "2026-01-01T10:00:00.000Z"),
             line(name: "mcp__eventkit__list_reminders", timestamp: "2026-01-01T11:00:00.000Z"),
             line(name: "mcp__eventkit__list_reminders", timestamp: "2026-01-01T12:00:00.000Z"),
         ])
@@ -144,12 +144,12 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
         XCTAssertEqual(second.map(\.server), ["pieces"], "the call counted before is not counted again")
     }
 
-    /// Argon 2026-10-17 #13: a rewritten transcript written in pieces. Only
+    /// Review 2026-10-17 #13: a rewritten transcript written in pieces. Only
     /// the first read sees it shrink; the old calls in the later pieces are
     /// still never counted again.
     func testRewrittenFileReadInPiecesNeverCountsOldCallsTwice() {
         let old = [
-            line(name: "mcp__skill-librarian__librarian_find", timestamp: "2026-01-01T10:00:00.000Z"),
+            line(name: "mcp__recipe-keeper__keeper_find", timestamp: "2026-01-01T10:00:00.000Z"),
             line(name: "mcp__eventkit__list_reminders", timestamp: "2026-01-01T11:00:00.000Z"),
             line(name: "mcp__eventkit__list_reminders", timestamp: "2026-01-01T12:00:00.000Z"),
         ]
@@ -185,7 +185,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     /// r3 b935: cursor keys are hashes, never a path; an old full-path key
     /// moves to its hash once and its calls are not counted again.
     func testCursorKeysAreHashedAndOldPathKeysMigrate() {
-        let url = write([line(name: "mcp__skill-librarian__librarian_find")])
+        let url = write([line(name: "mcp__recipe-keeper__keeper_find")])
         let reader = ClaudeCodeUsageReader(root: root)
         let (_, cursor) = reader.read(since: .empty, knownServers: [])
         for key in cursor.values.keys + Array(cursor.newest.keys) {
@@ -212,7 +212,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
 
     /// r3 394d: a damaged cursor with a negative offset must not trap.
     func testNegativeStoredOffsetIsClampedToStart() {
-        let url = write([line(name: "mcp__skill-librarian__librarian_find")])
+        let url = write([line(name: "mcp__recipe-keeper__keeper_find")])
         let reader = ClaudeCodeUsageReader(root: root)
         let key = url.resolvingSymlinksInPath().path
         var damaged = UsageCursor.empty
@@ -224,7 +224,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
 
     /// r3 394d: a FIFO or a symlink named `.jsonl` is skipped, never opened.
     func testFifoAndSymlinkNamedJsonlAreSkipped() {
-        let real = write([line(name: "mcp__skill-librarian__librarian_find")], to: "real.txt")
+        let real = write([line(name: "mcp__recipe-keeper__keeper_find")], to: "real.txt")
         try! FileManager.default.createSymbolicLink(
             at: root.appendingPathComponent("link.jsonl"), withDestinationURL: real)
         XCTAssertEqual(mkfifo(root.appendingPathComponent("pipe.jsonl").path, 0o600), 0)
@@ -238,7 +238,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
         let directory = root!
         let url = directory.appendingPathComponent("live.jsonl")
         // No trailing newline: a line still being written.
-        try! Data(line(name: "mcp__skill-librarian__librarian_find").utf8).write(to: url)
+        try! Data(line(name: "mcp__recipe-keeper__keeper_find").utf8).write(to: url)
         let reader = ClaudeCodeUsageReader(root: root)
         let (events, cursor) = reader.read(since: .empty, knownServers: [])
         XCTAssertTrue(events.isEmpty, "an incomplete line is never parsed")
@@ -250,7 +250,7 @@ final class ClaudeCodeUsageReaderTests: XCTestCase {
     }
 
     func testSubagentTranscriptsAreFound() {
-        _ = write([line(name: "mcp__skill-librarian__librarian_find")], to: "sub.jsonl", in: "session/subagents")
+        _ = write([line(name: "mcp__recipe-keeper__keeper_find")], to: "sub.jsonl", in: "session/subagents")
         let reader = ClaudeCodeUsageReader(root: root)
         let (events, _) = reader.read(since: .empty, knownServers: [])
         XCTAssertEqual(events.count, 1, "subagent transcripts, one folder deeper, are scanned too")
@@ -385,7 +385,7 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertEqual(UsageStore.dayIndex(for: nextDay, calendar: calendar), UsageStore.dayIndex(for: morning, calendar: calendar) + 1)
     }
 
-    /// Argon 2026-10-17 #11: in London, local midnight on 30 March 2026
+    /// Review 2026-10-17 #11: in London, local midnight on 30 March 2026
     /// (after the clocks went forward) divided by 86,400 rounded down to the
     /// same index as 29 March.
     func testDayIndexAcrossSpringForwardInLondon() {
@@ -425,9 +425,10 @@ final class UsageStoreTests: XCTestCase {
                        "a reader that found nothing: a real 0, never nil")
     }
 
-    /// The card's "since Jun 18" (1.19): the oldest day the server's agents
-    /// have any call on record, for any server.
-    func testFirstDayIsWhereTheAgentsRecordsStart() async {
+    /// The card's "since Jun 18" (1.19): the day of this server's first call
+    /// on record, across every agent's records, like the count beside it
+    /// (review 12 Dec, A1).
+    func testFirstDayIsTheServersOwnFirstCall() async {
         let now = Date()
         let day: TimeInterval = 86400
         let code = [
@@ -437,16 +438,43 @@ final class UsageStoreTests: XCTestCase {
         let hermes = [UsageEvent(agent: "Hermes \u{00B7} scribe", server: "reed-md", date: now.addingTimeInterval(-200 * day))]
         let store = UsageStore(readers: [FakeReader(agent: "Code", events: code), FakeReader(agent: "Hermes", events: hermes)],
                                directory: directory, isHostingTests: true, defaults: defaults)
-        XCTAssertNil(store.firstDay(agents: ["Code"]), "nothing counted yet")
+        XCTAssertNil(store.firstDay(server: "github"), "nothing counted yet")
         await store.start(knownServers: [])?.value
 
         let today = UsageStore.dayIndex(for: now)
-        XCTAssertEqual(store.firstDay(agents: ["Code"]), UsageStore.dayIndex(for: now.addingTimeInterval(-90 * day)),
-                       "the agent's oldest call, whichever server it was for")
-        XCTAssertEqual(store.firstDay(agents: ["Code", "Hermes"]), UsageStore.dayIndex(for: now.addingTimeInterval(-200 * day)),
-                       "a profile's record counts for its agent")
-        XCTAssertNil(store.firstDay(agents: ["Cursor"]), "an agent with no call on record")
+        XCTAssertEqual(store.firstDay(server: "github"), UsageStore.dayIndex(for: now.addingTimeInterval(-90 * day)))
+        XCTAssertEqual(store.firstDay(server: "reed-md"), UsageStore.dayIndex(for: now.addingTimeInterval(-200 * day)),
+                       "every agent's records, a profile's too: the same ones the count adds up")
+        XCTAssertEqual(store.firstDay(server: "reed_md"), store.firstDay(server: "reed-md"), "the name is normalized like the count's")
+        XCTAssertNil(store.firstDay(server: "postgres"), "a server with no call on record")
         XCTAssertEqual(UsageStore.date(forDay: today).map { UsageStore.dayIndex(for: $0) }, today, "a day index reads back as its day")
+    }
+
+    /// The count and the date on a card come from the same records: a server
+    /// one agent no longer lists keeps its old calls AND their first day, and
+    /// an unused server beside a busy agent has neither (review 12 Dec, A1:
+    /// "No calls on record" beside calls, "0 calls since Oct 18").
+    func testCardCountAndFirstDayAgree() async {
+        let now = Date()
+        let day: TimeInterval = 86400
+        let code = [UsageEvent(agent: "Code", server: "github", date: now.addingTimeInterval(-40 * day))]
+        let cursor = [UsageEvent(agent: "Cursor", server: "linear", date: now.addingTimeInterval(-5 * day))]
+        let store = UsageStore(readers: [FakeReader(agent: "Code", events: code), FakeReader(agent: "Cursor", events: cursor)],
+                               directory: directory, isHostingTests: true, defaults: defaults)
+        await store.start(knownServers: [])?.value
+
+        // linear is listed by Code only today; its calls came from Cursor.
+        let linear = CardText.callsLine(inWindow: store.count(server: "linear", agents: ["Code"], window: .thirtyDays, now: now),
+                                        window: .thirtyDays,
+                                        overall: store.count(server: "linear", agents: ["Code"], window: .allTime, now: now),
+                                        firstDay: store.firstDay(server: "linear"), now: now)
+        XCTAssertEqual(linear?.hasPrefix("1 call since "), true, "a count of 1 with its own first day, got \(linear ?? "nil")")
+        // notes is listed by Code, which has calls on record, but none for notes.
+        let notes = CardText.callsLine(inWindow: store.count(server: "notes", agents: ["Code"], window: .thirtyDays, now: now),
+                                       window: .thirtyDays,
+                                       overall: store.count(server: "notes", agents: ["Code"], window: .allTime, now: now),
+                                       firstDay: store.firstDay(server: "notes"), now: now)
+        XCTAssertEqual(notes, "No calls on record", "a real 0 never gets a date")
     }
 
     func testWindowMath() async {
@@ -477,14 +505,14 @@ final class UsageStoreTests: XCTestCase {
     /// those, not the main Hermes ones, while the reader check stays "Hermes".
     func testProfileCountsItsOwnCalls() async {
         let events = [
-            UsageEvent(agent: "Hermes", server: "recall", date: Date()),
-            UsageEvent(agent: "Hermes", server: "recall", date: Date()),
-            UsageEvent(agent: "Hermes · scribe", server: "recall", date: Date()),
+            UsageEvent(agent: "Hermes", server: "recipes", date: Date()),
+            UsageEvent(agent: "Hermes", server: "recipes", date: Date()),
+            UsageEvent(agent: "Hermes · scribe", server: "recipes", date: Date()),
         ]
         let store = UsageStore(readers: [FakeReader(agent: "Hermes", events: events)], directory: directory, isHostingTests: true, defaults: defaults)
         await store.start(knownServers: [])?.value
-        XCTAssertEqual(store.count(agent: "Hermes", server: "recall", window: .thirtyDays), 2)
-        XCTAssertEqual(store.count(agent: "Hermes", server: "recall", window: .thirtyDays, recordedAs: "Hermes · scribe"), 1)
+        XCTAssertEqual(store.count(agent: "Hermes", server: "recipes", window: .thirtyDays), 2)
+        XCTAssertEqual(store.count(agent: "Hermes", server: "recipes", window: .thirtyDays, recordedAs: "Hermes · scribe"), 1)
     }
 
     /// An agent's row (12 Nov): "21/29 · 3.1k", its calls across its
@@ -492,19 +520,27 @@ final class UsageStoreTests: XCTestCase {
     func testAgentRowCallsTotal() async {
         let now = Date()
         let events = [
-            UsageEvent(agent: "Code", server: "recall", date: now),
-            UsageEvent(agent: "Code", server: "recall", date: now),
-            UsageEvent(agent: "Code", server: "wake", date: now),
+            UsageEvent(agent: "Code", server: "recipes", date: now),
+            UsageEvent(agent: "Code", server: "recipes", date: now),
+            UsageEvent(agent: "Code", server: "waypoint", date: now),
             UsageEvent(agent: "Code", server: "elsewhere", date: now),
-            UsageEvent(agent: "Hermes · scribe", server: "recall", date: now),
+            UsageEvent(agent: "Hermes · scribe", server: "recipes", date: now),
         ]
         let store = UsageStore(readers: [FakeReader(agent: "Code", events: events), FakeReader(agent: "Hermes", events: [])],
                                directory: directory, isHostingTests: true, defaults: defaults)
         await store.start(knownServers: [])?.value
-        let servers = [AgentServer(name: "recall", state: .healthy, note: nil, rank: nil),
-                       AgentServer(name: "wake", state: .off, note: "Off", rank: nil)]
+        let servers = [AgentServer(name: "recipes", state: .healthy, note: nil, rank: nil),
+                       AgentServer(name: "waypoint", state: .off, note: "Off", rank: nil)]
         XCTAssertEqual(AgentSections.calls(for: AgentSection(agent: "Code", paths: [], servers: servers),
-                                           store: store, window: .thirtyDays, now: now), 3, "only its own servers")
+                                           store: store, window: .thirtyDays, now: now), 2,
+                       "only its own servers, and only the ones that are on there: like the Calls number on top (second look, Muse 5)")
+        let allOn = [AgentServer(name: "recipes", state: .healthy, note: nil, rank: nil),
+                     AgentServer(name: "waypoint", state: .degraded, note: "Slow", rank: 1)]
+        XCTAssertEqual(AgentSections.calls(for: AgentSection(agent: "Code", paths: [], servers: allOn),
+                                           store: store, window: .thirtyDays, now: now), 3, "a server that needs you still counts")
+        let allOff = [AgentServer(name: "waypoint", state: .off, note: "Off", rank: nil)]
+        XCTAssertNil(AgentSections.calls(for: AgentSection(agent: "Code", paths: [], servers: allOff),
+                                         store: store, window: .thirtyDays, now: now), "nothing on: no number, never a 0 made of nothing")
         XCTAssertNil(AgentSections.calls(for: AgentSection(agent: "Goose", paths: [], servers: servers),
                                          store: store, window: .thirtyDays, now: now), "no record: no number")
         XCTAssertEqual(AgentSections.calls(for: AgentSection(agent: "Hermes · scribe", paths: [], servers: servers),
@@ -532,6 +568,51 @@ final class UsageStoreTests: XCTestCase {
         let second = UsageStore(readers: [FakeReader(agent: "Code", events: [])], directory: directory, isHostingTests: false, defaults: defaults)
         await second.start(knownServers: [])?.value
         XCTAssertEqual(second.count(agent: "Code", server: "reed-md", window: .allTime), 1)
+    }
+
+    /// The last run's counts are there at launch, before the first check
+    /// cycle starts the readers (review 12 Dec, A4: every launch showed no
+    /// counts, and a saved "sort by calls" came up in name order first).
+    func testSavedCountsAreThereBeforeTheFirstRead() async {
+        let events = [UsageEvent(agent: "Code", server: "reed-md", date: Date())]
+        let first = UsageStore(readers: [FakeReader(agent: "Code", events: events)], directory: directory, isHostingTests: false, defaults: defaults)
+        await first.start(knownServers: [])?.value
+
+        let next = UsageStore(readers: [FakeReader(agent: "Code", events: [])], directory: directory, isHostingTests: false, defaults: defaults)
+        XCTAssertNil(next.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), "nothing before the file is read")
+        // Read off the main thread (second look 12 Dec): asking for it holds
+        // nothing up, and the counts land when the read is done.
+        let load = next.loadSaved()
+        XCTAssertNil(next.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), "the launch did not wait for the file")
+        await load?.value
+        XCTAssertFalse(next.isStarted, "loading the saved file starts no reader")
+        XCTAssertEqual(next.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), 1, "the saved count, with no check cycle yet")
+        // The first read after discovery still runs, and adds nothing twice.
+        await next.start(knownServers: ["reed-md"])?.value
+        XCTAssertTrue(next.isStarted)
+        XCTAssertEqual(next.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), 1)
+
+        let fresh = UsageStore(readers: [FakeReader(agent: "Code", events: [])],
+                               directory: directory.appendingPathComponent("empty"), isHostingTests: false, defaults: defaults)
+        await fresh.loadSaved()?.value
+        XCTAssertNil(fresh.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), "no saved file: still no fake 0")
+    }
+
+    /// The first scan waits for the saved file: started right behind the
+    /// load, it must not count the calls on record a second time.
+    func testAScanRightBehindTheLoadCountsNothingTwice() async {
+        let events = [UsageEvent(agent: "Code", server: "reed-md", date: Date()), UsageEvent(agent: "Code", server: "reed-md", date: Date())]
+        let first = UsageStore(readers: [FakeReader(agent: "Code", events: events)], directory: directory, isHostingTests: false, defaults: defaults)
+        await first.start(knownServers: [])?.value
+        XCTAssertEqual(first.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), 2)
+
+        let next = UsageStore(readers: [FakeReader(agent: "Code", events: [])], directory: directory, isHostingTests: false, defaults: defaults)
+        next.loadSaved()
+        await next.start(knownServers: ["reed-md"])?.value   // no wait in between
+        XCTAssertEqual(next.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), 2, "saved counts kept, nothing lost, nothing doubled")
+        let again = UsageStore(readers: [FakeReader(agent: "Code", events: [])], directory: directory, isHostingTests: false, defaults: defaults)
+        await again.start(knownServers: ["reed-md"])?.value
+        XCTAssertEqual(again.count(server: "reed-md", agents: ["Code"], window: .thirtyDays), 2, "and what was written back is the same")
     }
 
     /// Counts saved before 1.10.6 have no per-source "newest call" yet: a
@@ -670,7 +751,7 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: store.fileURL.path))
     }
 
-    /// Argon 2026-10-16 #13: before the first scan ends there are no counts
+    /// Review 2026-10-16 #13: before the first scan ends there are no counts
     /// yet, so a dash, never a fake 0; turning Usage on reads at once.
     func testNoFakeZeroBeforeTheFirstScanAndOnTurningUsageOn() async {
         let suite = "mcpock.tests.usagestore.on.\(UUID().uuidString)"

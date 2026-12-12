@@ -386,5 +386,10 @@ final class DetailCardPlacementTests: XCTestCase {
                      "agents that keep no record: no line, never a 0")
         XCTAssertEqual(CardText.callsLine(inWindow: 0, window: .thirtyDays, overall: 0, firstDay: nil, now: now.date, calendar: utc),
                        "No calls on record")
+        XCTAssertEqual(CardText.callsLine(inWindow: 0, window: .thirtyDays, overall: 0, firstDay: day("2026-10-18").index,
+                                          now: now.date, calendar: utc),
+                       "No calls on record", "a 0 never gets a date, whatever day comes with it (review 12 Dec, A1)")
+        XCTAssertEqual(CardText.callsLine(inWindow: 2, window: .thirtyDays, overall: 7, firstDay: nil, now: now.date, calendar: utc),
+                       "7 calls on record", "calls without a day still show, never \"No calls\"")
     }
 }

@@ -108,6 +108,42 @@ final class ToolFilterTests: XCTestCase {
                                                  hidden: ["delete_repository"]), .drop)
     }
 
+    /// What the filter does with a batch today, pinned (review 12 Dec, B3;
+    /// on purpose since the review of 22 Nov: a batch is never passed on in
+    /// part). A batch with a call to a hidden tool is answered whole: every
+    /// member with an id gets the refusal that names the hidden tool, also a
+    /// member that asked for something else. A batch with no such call goes
+    /// to the server as it came.
+    func testABatchWithAHiddenCallIsAnsweredWholeAndAnyOtherBatchIsPassedOn() throws {
+        let hidden: Set<String> = ["delete_repository"]
+        let list = #"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#
+        let search = #"{"jsonrpc":"2.0","id":"s2","method":"tools/call","params":{"name":"search"}}"#
+        let delete = #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"delete_repository"}}"#
+        let note = #"{"jsonrpc":"2.0","method":"notifications/progress"}"#
+
+        guard case .answer(let reply) = ToolFilterCore.fromClient("[\(list),\(search),\(delete),\(note)]", hidden: hidden) else {
+            return XCTFail("a batch with a hidden tool's call is answered by the filter")
+        }
+        let replies = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [[String: Any]])
+        XCTAssertEqual(replies.count, 3, "one answer per member that has an id; the notification gets none")
+        XCTAssertEqual(replies.compactMap { $0["id"] as? Int }, [1, 3])
+        XCTAssertEqual(replies.compactMap { $0["id"] as? String }, ["s2"])
+        for one in replies {
+            XCTAssertEqual((one["error"] as? [String: Any])?["message"] as? String, "The tool delete_repository is turned off in mcpock.",
+                           "today every member is refused, the ones that asked for something else too")
+            XCTAssertNil(one["result"])
+        }
+        XCTAssertFalse(reply.contains("\n"), "one line, MCP's stdio framing")
+
+        // Nothing hidden is called: the batch goes on untouched.
+        XCTAssertEqual(ToolFilterCore.fromClient("[\(list),\(search)]", hidden: hidden), .forward)
+        // Only notifications, one of them a hidden call: nobody to answer, and it never reaches the server.
+        let silent = #"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"delete_repository"}}"#
+        XCTAssertEqual(ToolFilterCore.fromClient("[\(silent),\(note)]", hidden: hidden), .drop)
+        // With nothing hidden a batch is never even parsed.
+        XCTAssertEqual(ToolFilterCore.fromClient("[\(delete)]", hidden: []), .forward)
+    }
+
     func testEveryOtherRequestIsPassedOn() {
         let hidden: Set<String> = ["delete_repository"]
         XCTAssertEqual(ToolFilterCore.fromClient(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"search"}}"#, hidden: hidden), .forward)
@@ -324,5 +360,49 @@ final class ToolFilterTests: XCTestCase {
         XCTAssertEqual((byID[3]?["result"] as? [String: Any])?["ran"] as? String, "k1", "an allowed call reaches the server, with its environment")
         XCTAssertNotNil(byID[4]?["error"], "a hidden tool's call is answered by the filter")
         XCTAssertNil(byID[4]?["result"])
+    }
+
+    /// The same helper in front of a server whose command starts with "~/":
+    /// it starts from the home folder, like the app's own check reads the
+    /// command. Pinned after the review of 12 Dec (A9) asked whether it does:
+    /// it did already (`URL(fileURLWithPath:)` sends a leading "~/" home).
+    /// The helper's home folder is the test's own folder for this run.
+    func testTheHelperStartsAServerWhoseCommandStartsWithATilde() throws {
+        let helperPath = ToolFilter.helperPath
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: helperPath), "no helper in this build")
+        try put("bin/server.sh", """
+            #!/bin/sh
+            while IFS= read -r line; do
+              case "$line" in
+                *tools/list*) printf '%s\\n' '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"search"},{"name":"delete_repository"}]}}' ;;
+              esac
+            done
+            """)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path("bin/server.sh"))
+        try put("hide.json", ToolFilterCore.fileText(hidden: ["delete_repository"]))
+
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: helperPath)
+        process.arguments = ToolFilterCore.wrappedArguments(hideFile: path("hide.json"), command: "~/bin/server.sh", arguments: [])
+        process.environment = ["PATH": "/usr/bin:/bin", "CFFIXED_USER_HOME": home.path]
+        let input = Pipe(), output = Pipe()
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        addTeardownBlock { if process.isRunning { process.terminate() } }
+        input.fileHandleForWriting.write(Data((#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"# + "\n").utf8))
+        try input.fileHandleForWriting.close()
+
+        let done = expectation(description: "the filter ends when its input does")
+        var collected = Data()
+        DispatchQueue.global().async {
+            collected = output.fileHandleForReading.readDataToEndOfFile()
+            done.fulfill()
+        }
+        wait(for: [done], timeout: 15)
+        let reply = ServerSwitch.jsonObject(String(decoding: collected, as: UTF8.self).split(separator: "\n").first.map(String.init) ?? "")
+        let tools = ((reply as? [String: Any])?["result"] as? [String: Any])?["tools"] as? [[String: Any]]
+        XCTAssertEqual(tools?.compactMap { $0["name"] as? String }, ["search"], "the server started from ~/bin and its list came back filtered")
     }
 }

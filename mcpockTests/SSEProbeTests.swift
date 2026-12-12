@@ -207,7 +207,7 @@ final class SSEProbeTests: XCTestCase {
         XCTAssertNil(result, "a 404 without text/event-stream is 'not SSE', not 'broken'")
     }
 
-    /// Argon 2026-10-17 #3: a streamable-HTTP server may answer the GET with
+    /// Review 2026-10-17 #3: a streamable-HTTP server may answer the GET with
     /// an event stream that never announces an endpoint. Labelled `sse`, it
     /// still probes healthy through the streamable probe.
     func testStreamWithoutEndpointFallsBackToStreamableProbe() async throws {

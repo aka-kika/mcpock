@@ -136,7 +136,7 @@ final class MCPMessageBufferTests: XCTestCase {
         XCTAssertEqual(String(data: message, encoding: .utf8), "{\"jsonrpc\":\"2.0\",\"id\":1}")
     }
 
-    /// Argon 2026-10-16 #4: a JSON line that never ends used to be kept
+    /// Review 2026-10-16 #4: a JSON line that never ends used to be kept
     /// forever, growing memory until the app crashed.
     func testNDJSONLineWithoutNewlineOverCapThrows() throws {
         let buffer = MCPMessageBuffer()
@@ -150,7 +150,7 @@ final class MCPMessageBufferTests: XCTestCase {
         }
     }
 
-    /// Argon 2026-10-17 #1: a banner before a Content-Length frame used to
+    /// Review 2026-10-17 #1: a banner before a Content-Length frame used to
     /// jump straight to the body's `{`, dropping the header; the body has no
     /// line end, so the probe hung until its timeout.
     func testBannerBeforeContentLengthFrameKeepsTheHeader() throws {
@@ -161,7 +161,7 @@ final class MCPMessageBufferTests: XCTestCase {
         XCTAssertEqual(String(data: msg, encoding: .utf8), body)
     }
 
-    /// Argon 2026-10-17 #1: a banner with a `{` inside used to be cut at the
+    /// Review 2026-10-17 #1: a banner with a `{` inside used to be cut at the
     /// brace and handed out as a message.
     func testBannerWithBraceIsSkippedAsAWholeLine() throws {
         let buffer = MCPMessageBuffer()
@@ -188,7 +188,7 @@ final class MCPMessageBufferTests: XCTestCase {
         XCTAssertEqual(String(data: msg, encoding: .utf8), "{\"a\":1}")
     }
 
-    /// Argon 2026-10-17 #2: text starting "Content" that never becomes a
+    /// Review 2026-10-17 #2: text starting "Content" that never becomes a
     /// header was kept forever and grew until the app crashed.
     func testContentPrefixedNoiseIsCapped() throws {
         let buffer = MCPMessageBuffer()

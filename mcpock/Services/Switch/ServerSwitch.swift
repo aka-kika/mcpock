@@ -104,6 +104,11 @@ enum ServerSwitch {
 
     /// `text` with `server` turned on or off the agent's way. `text` nil is a
     /// file that is not there yet (only Claude Code's settings may be made).
+    /// A file that is there but empty counts as `{}` for a server coming back
+    /// from mcpock's own folder: an empty file does not parse, and the entry
+    /// had no way back in the app (review 12 Dec, A7). A file that is gone
+    /// stays untouched, on purpose: the app was removed, and the entry waits
+    /// until the agent has a file again.
     /// The result is checked before it is returned.
     /// `parkedValue`: the entry's JSON text from `ParkedStore`, needed to turn
     /// a `.parkOutside` server on.
@@ -112,7 +117,8 @@ enum ServerSwitch {
                        parkedValue: String? = nil, parkedPlace: ParkedStore.Place = ParkedStore.Place()) throws -> String {
         let before: String
         if let text {
-            before = text
+            let comesBackIntoAnEmptyFile = mechanism.parkKey != nil && turnOn && text.allSatisfy(\.isWhitespace)
+            before = comesBackIntoAnEmptyFile ? "{}\n" : text
         } else {
             guard mechanism == .claudeDeny else { throw SwitchError.cannotEdit }
             before = "{}\n"

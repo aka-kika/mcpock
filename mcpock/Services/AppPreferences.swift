@@ -344,8 +344,7 @@ enum ProbeInterval: Int, CaseIterable, Identifiable {
 /// from the old app's persistent domain, so the user's pins, hidden/paused
 /// servers, marked-as-intended notes, theme, check interval and panel filter
 /// come over on their own. Never touches or deletes the
-/// old domain — only the personal-ops-manual-style "read, never write" rule
-/// applies here too.
+/// old domain: the "read, never write" rule applies here too.
 enum SettingsMigration {
     /// Set once the copy has run (whether or not there was anything to copy),
     /// so a launch after the first never looks again.

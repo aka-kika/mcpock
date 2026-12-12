@@ -390,7 +390,7 @@ final class PanelState {
         didJumpToNeedsYou = false
         // Start from her own saved choice: an earlier automatic jump to Needs
         // you is not remembered, so without this the panel stayed on it after
-        // every server recovered (Argon 2026-10-16 #11).
+        // every server recovered (review 2026-10-16 #11).
         let saved = defaults.string(forKey: AppPreferences.panelFilterKey).flatMap(PanelFilter.init(rawValue:)) ?? .all
         if filter != saved {
             isAutoFiltering = true

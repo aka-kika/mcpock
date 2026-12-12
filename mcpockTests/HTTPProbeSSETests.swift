@@ -4,7 +4,7 @@ import XCTest
 /// Streamable HTTP servers answer a POST with an SSE body. Some end its lines with
 /// CRLF (sse-starlette); before the fix those probed as "No JSON in SSE stream".
 final class HTTPProbeSSETests: XCTestCase {
-    private let reply = #"{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"the-board"}}}"#
+    private let reply = #"{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"name":"the-ledger"}}}"#
 
     func testParsesLFLineEndings() throws {
         let body = Data("event: message\ndata: \(reply)\n\n".utf8)
@@ -22,7 +22,7 @@ final class HTTPProbeSSETests: XCTestCase {
         XCTAssertThrowsError(try HTTPProbe.parseSSEJSON(Data(": ping\r\n\r\n".utf8)))
     }
 
-    /// Argon 2026-10-17 #12: with an id, only that request's answer counts.
+    /// Review 2026-10-17 #12: with an id, only that request's answer counts.
     func testPicksTheAnswerToItsOwnRequest() throws {
         let body = Data("""
         data: {"jsonrpc":"2.0","id":7,"result":{"other":true}}

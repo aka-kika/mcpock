@@ -384,6 +384,35 @@ final class SwitchPlanTests: XCTestCase {
         XCTAssertEqual(on.problems.count, 1)
     }
 
+    /// The agent's file is there but empty (cleared by hand, or by a tool):
+    /// an empty file does not parse, so the parked server could not come back
+    /// and stayed listed as off for good (review 12 Dec, A7).
+    func testAParkedServerComesBackIntoAnEmptyFile() throws {
+        let file = "Claude/claude_desktop_config.json"
+        let original = try XCTUnwrap(ServerSwitch.jsonObject(desktopConfig) as? [String: Any])
+        for empty in ["", "\n", "  \n\n"] {
+            try put(file, desktopConfig)
+            XCTAssertNil(SwitchWriter.apply(desktopPlan(on: false), backups: backups, parked: parked).error)
+            XCTAssertEqual(desktop().first { $0.name == "openrouter" }?.turnedOff, true)
+
+            try put(file, empty)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path(file))
+            let on = desktopPlan(on: true)
+            XCTAssertEqual(on.problems, [], "an empty file is no reason to refuse (\(empty.debugDescription))")
+            XCTAssertEqual(on.changes.map(\.what), ["Moved back into its config from mcpock's folder."])
+            XCTAssertEqual(on.changes.first?.before, empty, "the write is still guarded by the file's real text")
+            XCTAssertNil(SwitchWriter.apply(on, backups: backups, parked: parked).error, empty.debugDescription)
+
+            let back = try XCTUnwrap(ServerSwitch.jsonObject(try XCTUnwrap(text(file))) as? [String: Any])
+            XCTAssertEqual((back["mcpServers"] as? NSDictionary)?["openrouter"] as? NSDictionary,
+                           (original["mcpServers"] as? NSDictionary)?["openrouter"] as? NSDictionary, "keys and all")
+            let mode = try FileManager.default.attributesOfItem(atPath: path(file))[.posixPermissions] as? NSNumber
+            XCTAssertEqual(mode?.intValue, 0o600, "the file keeps its own mode: it holds keys")
+            XCTAssertEqual(ParkedStore.entries(agent: "Claude Desktop", configPath: path(file), directory: parked), [:])
+            XCTAssertEqual(desktop().filter(\.turnedOff).count, 0)
+        }
+    }
+
     func testAFailedWriteLeavesNothingBehindInMcpocksFolder() throws {
         try put("Claude/claude_desktop_config.json", desktopConfig)
         let off = desktopPlan(on: false)

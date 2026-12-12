@@ -1,7 +1,7 @@
 import XCTest
 @testable import mcpock
 
-/// The premium look (22 Nov, Kika's picks on Mocker): three overview tiles,
+/// The premium look (22 Nov, Kika's picks): three overview tiles,
 /// one value per row in words, "No tools" for a broken server, the icon that
 /// carries the state, and the widgets' rings. The wording and the counting
 /// are pure, so they are checked here without a view.
@@ -202,6 +202,16 @@ final class PremiumLookTests: XCTestCase {
         XCTAssertEqual(overview.toolsOnLine, "of 33 total")
         XCTAssertEqual(overview.toolsOnSpoken, "31 of 33 on")
         XCTAssertEqual(overview.calls, 9_972, "the sum of the rows' own numbers")
+        // A server turned off everywhere is in none of the three numbers
+        // (review 12 Dec, A2: its old calls were added to Calls only).
+        let withOld = PanelOverview.build(
+            groups: groups, agentCount: 2, hiddenTools: { _ in 0 },
+            window: .thirtyDays, calls: { ["github": 9_000, "apple-docs": 972, "old": 500][$0.name] })
+        XCTAssertEqual(withOld.inUse, 2)
+        XCTAssertEqual(withOld.calls, 9_972, "the servers in use only, like Servers and Tools on")
+        let onlyOff = PanelOverview.build(groups: [group("old", .off)], agentCount: 1, hiddenTools: { _ in 0 },
+                                          window: .thirtyDays, calls: { _ in 500 })
+        XCTAssertNil(onlyOff.calls, "nothing in use: a dash, not the off server's calls")
         XCTAssertEqual(overview.callsText, "9,972")
         XCTAssertEqual(overview.callsLine, "in 30 days")
         XCTAssertNil(overview.needYouTitle, "nothing needs her: no line at all")
