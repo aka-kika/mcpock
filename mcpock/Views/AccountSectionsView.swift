@@ -111,7 +111,7 @@ private struct ConnectorRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 8)
             // What it needs comes first; a connector with nothing to say shows its calls.
             if let word = connector.word {
                 Text(word)
@@ -165,7 +165,7 @@ private struct ManagedOnlineRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
-                Spacer(minLength: 6)
+                Spacer(minLength: 8)
                 Text("Managed online")
                     .font(Tokens.valueFont)
                     .foregroundStyle(theme.textSecondary)

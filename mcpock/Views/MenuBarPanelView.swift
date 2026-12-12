@@ -158,7 +158,7 @@ struct MenuBarPanelView: View {
     /// Opens from the footer's magnifier or ⌘F. Escape and Return (handled by
     /// `PanelState`'s key monitor, which sees them first) close and clear it.
     private var searchField: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textTertiary)
@@ -369,9 +369,7 @@ struct MenuBarPanelView: View {
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button("OK") { panel.dismissWelcome() }
-                .buttonStyle(.link)
-                .font(Theme.caption)
+            QuietLinkButton(title: "OK", theme: theme, underlined: true) { panel.dismissWelcome() }
         }
         .padding(.horizontal, Tokens.rowPadding)
         .padding(.vertical, 8)
@@ -383,19 +381,15 @@ struct MenuBarPanelView: View {
     }
 
     private var usageNote: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(PanelState.usageNoteText)
                 .font(Theme.caption)
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
+            HStack(spacing: 16) {
                 Spacer(minLength: 0)
-                Button("Turn Off") { panel.dismissUsageNote(turnOff: true) }
-                    .buttonStyle(.link)
-                    .font(Theme.caption)
-                Button("OK") { panel.dismissUsageNote(turnOff: false) }
-                    .buttonStyle(.link)
-                    .font(Theme.caption)
+                QuietLinkButton(title: "Turn Off", theme: theme, underlined: true) { panel.dismissUsageNote(turnOff: true) }
+                QuietLinkButton(title: "OK", theme: theme, underlined: true) { panel.dismissUsageNote(turnOff: false) }
             }
         }
         .padding(.horizontal, Tokens.rowPadding)
@@ -409,7 +403,7 @@ struct MenuBarPanelView: View {
 
     private func emptyState(_ title: String, detail: String,
                             action: (title: String, perform: () -> Void)? = nil) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Text(title)
                 .font(Tokens.rowFont)
                 .foregroundStyle(theme.textSecondary)
@@ -422,9 +416,7 @@ struct MenuBarPanelView: View {
             }
             // A way out of an empty Needs you (r3 1228).
             if let action {
-                Button(action.title, action: action.perform)
-                    .buttonStyle(.link)
-                    .font(Theme.caption)
+                QuietLinkButton(title: action.title, theme: theme, underlined: true, action: action.perform)
                     .padding(.top, 2)
             }
         }
@@ -461,7 +453,7 @@ struct MenuBarPanelView: View {
                         }
                 }
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 8)
             attentionToggle
             FooterGlyphButton(
                 systemImage: "magnifyingglass",

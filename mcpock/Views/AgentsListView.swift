@@ -55,11 +55,13 @@ struct AgentsListView: View {
                         AccountSectionsView(panel: panel, theme: theme)
                     }
                 }
-                // The first name's ink starts a line's room under the rule.
                 .padding(.horizontal, Tokens.rowInset)
-                .padding(.top, 8)
                 .padding(.bottom, 8)
             }
+            // The first name's ink starts a line's room under the rule. A
+            // margin, not padding: an agent opened low scrolls up to it, and
+            // its fill must not end up against the line.
+            .contentMargins(.top, 8, for: .scrollContent)
             .panelScrollIndicators()
             // An agent opened low in the list comes up to the top, so its
             // servers are on screen rather than under the footer.
@@ -127,7 +129,7 @@ private struct AgentRowView: View {
                         .lineLimit(1)
                         // The name keeps its room beside the value (review 12 Nov).
                         .layoutPriority(1)
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
                     if let mark = AgentSections.mark(for: section) {
                         HealthMark(state: mark, theme: theme, word: AgentSections.problemText(section))
                             .help(AgentSections.problemText(section))
@@ -290,14 +292,14 @@ private struct AgentRowView: View {
             }
             if !section.paths.isEmpty {
                 Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
                     .padding(.horizontal, Tokens.rowPadding)
             }
             // The config file(s), path only (round 8: no "Open config" button;
             // right-click has the shared menu, opening is its last item).
             ForEach(section.paths, id: \.self) { path in
                 AgentPathLine(path: path, theme: theme)
-                    .padding(.top, 6)
+                    .padding(.top, 8)
             }
         }
     }
@@ -317,7 +319,7 @@ private struct AgentPathLine: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .padding(.horizontal, Tokens.rowPadding)
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
@@ -392,7 +394,7 @@ private struct AgentServerRow: View {
                 }
             }
             .padding(.horizontal, Tokens.rowPadding)
-            .padding(.vertical, 5)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: Tokens.heightRow, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)

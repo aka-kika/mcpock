@@ -12,7 +12,7 @@ struct AskRow: View {
     let answer: (Bool) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: Tokens.iconGap) {
                 AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: Tokens.iconBox)
                 VStack(alignment: .leading, spacing: 2) {
@@ -29,7 +29,7 @@ struct AskRow: View {
                         .foregroundStyle(theme.textSecondary)
                 }
             }
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 CardButton(title: "Yes", help: "See what changes first: nothing is written until you confirm", theme: theme) {
                     answer(true)
                 }

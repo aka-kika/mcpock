@@ -164,14 +164,14 @@ struct SectionHeader<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Text(title.uppercased())
                 .foregroundStyle(theme.textSecondary)
             if let count {
                 Text("\(count)").monospacedDigit()
                     .foregroundStyle(theme.textTertiary)
             }
-            Spacer(minLength: 6)
+            Spacer(minLength: 8)
             trailing()
         }
         .font(Tokens.labelFont)

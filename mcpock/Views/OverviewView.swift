@@ -101,7 +101,7 @@ private struct NeedsYouLine: View {
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                     .layoutPriority(1)
-                Spacer(minLength: 6)
+                Spacer(minLength: 8)
                 Text(detail)
                     .font(Tokens.valueFont)
                     .foregroundStyle(theme.textSecondary)

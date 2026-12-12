@@ -70,7 +70,7 @@ struct ServerRowView: View {
                             .accessibilityLabel("Pinned")
                     }
 
-                    Spacer(minLength: 6)
+                    Spacer(minLength: 8)
 
                     // A row that needs you shows Check again under the pointer:
                     // before, it lived only on the card, the right-click menu

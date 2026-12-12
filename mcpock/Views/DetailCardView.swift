@@ -102,7 +102,7 @@ struct DetailCardView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 titleRow
                 VStack(alignment: .leading, spacing: Tokens.rowGap) {
                     Text(CardText.subLine(for: group, now: Date()))
@@ -138,8 +138,8 @@ struct DetailCardView: View {
                     .font(Theme.caption)
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, Tokens.spaceLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
                         RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
@@ -150,8 +150,8 @@ struct DetailCardView: View {
                     .font(Theme.caption)
                     .foregroundStyle(theme.warnText)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, Tokens.spaceLabel)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
                         RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
@@ -169,7 +169,7 @@ struct DetailCardView: View {
     private var askRows: some View {
         let asks = state.asks?.asks(for: group.name) ?? []
         if state.monitor.switchesEnabled, !asks.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 ForEach(asks, id: \.id) { ask in
                     AskRow(ask: ask, theme: theme) { state.answerAsk(ask, yes: $0) }
                 }
@@ -222,8 +222,8 @@ struct DetailCardView: View {
             Text(HealthMark.word(for: group))
                 .font(.system(size: Tokens.typeNote, weight: .semibold))
                 .foregroundStyle(toneText)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
                 .background(Capsule().fill(tone.opacity(0.12)))
                 .fixedSize()
         }
@@ -273,11 +273,13 @@ struct DetailCardView: View {
             // A quiet way to the config, without the right-click and the
             // warning (r3 50f1): Finder only, mcpock never opens it for editing.
             if let path = CardText.failingConfigPath(for: group) {
-                Button("Show \(CardText.shortPath(path)) in Finder") { ConfigFileActions.showInFinder(path) }
-                    .buttonStyle(.link)
-                    .font(Theme.caption)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                // A link in the text's own grey, underlined: the system's
+                // blue was the one accent on a card that has none (1.19).
+                QuietLinkButton(title: "Show \(CardText.shortPath(path)) in Finder", theme: theme, underlined: true) {
+                    ConfigFileActions.showInFinder(path)
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
             }
             // Layout B (1.5.3): one row of two equal-width buttons. Not on a Not
             // checked row: nothing is failing there, and Ask copied nothing
@@ -360,7 +362,7 @@ struct DetailCardView: View {
     /// The quiet trace of a row marked as intended, with the way back. It
     /// replaces the "Set up differently" box, so Mark is never offered twice.
     private var markedLine: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Image(systemName: "checkmark.circle")
                 .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textTertiary)
@@ -433,7 +435,7 @@ struct DetailCardView: View {
                     .foregroundStyle(theme.textTertiary)
                     .frame(width: 24)
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -483,7 +485,7 @@ struct DetailCardView: View {
         let sections = CardText.toolSections(tools: group.tools, usage: usage, hidden: hidden,
                                              labels: Dictionary(group.sources.map { ($0.configID, $0.label) },
                                                                 uniquingKeysWith: { first, _ in first }))
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: [CardText.toolsTitle(count: group.tools.count, hidden: sections.hidden.count),
                                   usage == nil ? nil : CardText.callsWindowTitle(window: usageWindow)]
                 .compactMap { $0 }.joined(separator: " \u{00B7} "), count: nil, theme: theme)
@@ -553,7 +555,7 @@ struct DetailCardView: View {
     /// that opens its tools in place.
     private func toolFold(title: String, expanded: Bool, hideAll: [String]? = nil, showAll: [String]? = nil,
                           toggle: @escaping () -> Void) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
             HStack(spacing: 8) {
                 ShowMoreRow(title: title, expanded: expanded, help: expanded ? "Fold these tools" : "Show these tools",
@@ -577,7 +579,7 @@ struct DetailCardView: View {
     private var actions: some View {
         VStack(spacing: Tokens.spaceDivider) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 // Round 6: icon-only, same frame; the words are the tooltip
                 // and the accessibility label (`CardText.actionIcon`).
                 if group.awaitsFileOK {
@@ -625,7 +627,7 @@ struct DetailCardView: View {
     /// with env and header names but never their values. It replaces the card's
     /// content (a real sheet would take key status and close the panel).
     private var compareSetups: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 Text("Compare setups")
                     .font(.system(size: Tokens.typeRow, weight: .semibold))
@@ -648,7 +650,7 @@ struct DetailCardView: View {
 
     private func compareRow(_ source: GroupSource) -> some View {
         let differs = group.differs.contains { $0.label == source.label }
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: Tokens.iconGap) {
                 AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: Tokens.iconBox)
                 Text(AgentBadge.displayLabel(source.label))
@@ -677,7 +679,7 @@ struct DetailCardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(10)
+        .padding(Tokens.spaceLabel)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
@@ -694,8 +696,8 @@ private struct ToneBox: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 16)
+            .padding(.vertical, Tokens.spaceLabel)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(tone.opacity(0.07))
@@ -730,7 +732,7 @@ struct CardButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 if iconOnly, let systemImage {
                     SpinnableIcon(systemName: systemImage, spinning: spinning)
                         .font(.system(size: Tokens.typeValue, weight: .light))
@@ -747,7 +749,7 @@ struct CardButton: View {
             .frame(maxWidth: fillsWidth ? .infinity : nil)
             .font(.system(size: Tokens.typeValue))
             .foregroundStyle(isEnabled ? theme.textPrimary : theme.textTertiary)
-            .padding(.horizontal, iconOnly ? 5 : 10)
+            .padding(.horizontal, iconOnly ? 4 : 8)
             .padding(.vertical, 4)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -770,24 +772,28 @@ struct CardButton: View {
 }
 
 /// A borderless text button in the secondary colour ("Undo" on the card's
-/// "Marked as intended" line): quiet until hovered.
-private struct QuietLinkButton: View {
+/// "Marked as intended" line): quiet until hovered. `underlined` keeps the
+/// line under it at rest too, for a link that stands alone ("Show … in
+/// Finder", the notes' OK): a link by its line, never by the accent colour.
+struct QuietLinkButton: View {
     let title: String
     let theme: ThemeColors
+    var underlined = false
     let action: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Theme.caption)
+                .font(Tokens.noteFont)
                 .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                .underline(isHovered)
+                .underline(underlined || isHovered)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .tokenHover($isHovered)
         .accessibilityLabel(title)
+        .accessibilityAddTraits(.isLink)
     }
 }
 
@@ -858,7 +864,7 @@ struct ShowMoreRow: View {
                     .foregroundStyle(theme.textTertiary)
                     .frame(width: 24)
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -883,7 +889,7 @@ private struct FilterNotice: View {
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Tokens.iconGap) {
             Image(systemName: "line.3.horizontal.decrease")
                 .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textSecondary)
@@ -899,7 +905,7 @@ private struct FilterNotice: View {
                 Text(button)
                     .font(.system(size: Tokens.typeValue, weight: .medium))
                     .foregroundStyle(prominent ? theme.background : theme.textPrimary)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, Tokens.spaceLabel)
                     .padding(.vertical, 4)
                     .background {
                         RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
@@ -937,7 +943,7 @@ private struct UsedByRow: View {
     var body: some View {
         let row = HStack(spacing: Tokens.iconGap) {
             AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: Tokens.iconBox)
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(AgentBadge.displayLabel(source.label))
                     .font(Tokens.rowFont)
                     .foregroundStyle(theme.textPrimary)
@@ -982,12 +988,12 @@ private struct UsedByRow: View {
                 Text("differs")
                     .font(Tokens.labelFont)
                     .foregroundStyle(theme.warnText)
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(theme.statusDegraded.opacity(0.12)))
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .padding(.horizontal, Tokens.rowPadding)
         .frame(minHeight: Tokens.heightRow)
         .background {
@@ -1018,7 +1024,7 @@ struct ToolSwitchRow: View {
     let flip: (() -> Void)?
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: Tokens.iconGap) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.tool.name)
                     .font(.system(size: Tokens.typeNote, design: .monospaced))
@@ -1042,7 +1048,7 @@ struct ToolSwitchRow: View {
             }
             Spacer(minLength: 4)
             if let calls = row.calls {
-                VStack(alignment: .trailing, spacing: 1) {
+                VStack(alignment: .trailing, spacing: 2) {
                     Text(calls == 0 && row.lastDay == nil ? "never" : UsageText.compact(calls))
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
@@ -1060,7 +1066,7 @@ struct ToolSwitchRow: View {
                     .accessibilityLabel("\(row.tool.name) switch")
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(row.tool.description.isEmpty ? row.tool.name : SecretMask.scrub(row.tool.description))
     }
@@ -1090,7 +1096,7 @@ struct TickBox: View {
                     }
                 }
                 .opacity(action == nil ? 0.4 : 1)
-                .padding(.top, 3)
+                .padding(.top, 4)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1137,7 +1143,7 @@ struct SwitchSheet: View {
     let theme: ThemeColors
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Tokens.spaceLabel) {
             if let ask = state.pendingAsk {
                 // The agent's ask that opened this sheet (1.16).
                 HStack(alignment: .top, spacing: 8) {
@@ -1152,7 +1158,7 @@ struct SwitchSheet: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(9)
+                .padding(8)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill) }
             }
@@ -1249,7 +1255,7 @@ struct SwitchSheet: View {
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if state.switchShowsChange {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(CardText.shortPath(change.path))
                             .foregroundStyle(theme.textTertiary)
                         ForEach(Array(change.diff.enumerated()), id: \.offset) { _, line in
@@ -1286,7 +1292,7 @@ struct SwitchSheetButtons: View {
     var body: some View {
         VStack(spacing: 0) {
             Rectangle().fill(theme.divider).frame(height: 1)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 CardButton(title: plan.isEmpty ? "Close" : "Cancel", fillsWidth: true, theme: theme) { state.cancelSwitch() }
                 if !plan.isEmpty {
                     let ticked = PanelState.ticked(plan, unticked: state.untickedPaths).changes.count
@@ -1299,7 +1305,7 @@ struct SwitchSheetButtons: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 11)
+            .padding(.vertical, Tokens.spaceLabel)
         }
         .frame(width: DetailCardPresenter.width, height: Self.height)
     }
