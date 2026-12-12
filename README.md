@@ -19,11 +19,11 @@ A small Mac menu bar app for the MCP servers your AI agents use: see what is bro
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-panel-servers-dark.png">
-    <img src="docs/images/mcpock-panel-servers-light.png" width="380" align="top" alt="mcpock's panel on the Servers tab, with made-up demo servers. Three numbers on top: 14 servers in 7 agents, 27 of 30 tools on, 337 calls in 30 days. Under them the line &quot;4 servers need you&quot;, ending in &quot;1 broken · 3 need you&quot;. Then the list: under Needs you, postgres (quit on start), figma (slow), notion (needs sign-in) and stripe (set up differently in Cursor and Claude Desktop); under All servers, brave-search, context7, filesystem and github, each with its icon, its calls and its tools, such as &quot;60 calls&quot; and &quot;6/8 tools&quot;.">
+    <img src="docs/images/mcpock-panel-servers-light.png" width="380" align="top" alt="mcpock's panel on the Servers tab, with made-up demo servers: three numbers on top (14 servers in 7 agents, 27 of 30 tools on, 337 calls in 30 days), the line '4 servers need you' ending in '1 broken · 3 need you', then under Needs you postgres (quit on start), figma (slow), notion (needs sign-in) and stripe (set up differently in Cursor and Claude Desktop), and under All servers brave-search, context7, filesystem and github, each with its icon, its calls and its tools, such as '60 calls' and '6/8 tools'.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-card-broken-dark.png">
-    <img src="docs/images/mcpock-card-broken-light.png" width="340" align="top" alt="The card of the broken demo server postgres: a red diamond and the word Broken, &quot;3 calls since Nov 22&quot;, a box &quot;Why it is broken&quot; with the error from Codex (connect ECONNREFUSED 127.0.0.1:5432), the next step in plain words, a link that shows the config file in Finder, and the buttons Ask an agent and Copy errors. Below: the one agent that uses it, with its config file, and Check again, Pin and Hide.">
+    <img src="docs/images/mcpock-card-broken-light.png" width="340" align="top" alt="The card of the broken demo server postgres: a red diamond and the word Broken, '3 calls since Nov 22', a box 'Why it is broken' with the error from Codex (connect ECONNREFUSED 127.0.0.1:5432), the next step in plain words, a link that shows the config file in Finder and the buttons Ask an agent and Copy errors, then the one agent that uses it with its config file, and Check again, Pin and Hide.">
   </picture>
 </p>
 
@@ -59,7 +59,7 @@ The menu bar icon stays plain while all is fine; no numbers, no blinking, no not
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-panel-agents-dark.png">
-    <img src="docs/images/mcpock-panel-agents-light.png" width="380" alt="mcpock's panel on the Agents tab, with made-up demo data. The same three numbers on top and the line &quot;4 servers need you&quot;. Then one line per agent, each with its logo: Claude Desktop, Codex / ChatGPT desktop, Cursor, Goose, Hermes, Claude Code and Grok, with a ring or a diamond where one of its servers needs you and a count such as &quot;2/3 servers&quot;. Under them the Claude account section with three connectors: Linear not answering, Canva off in a project, Gmail fine with 41 calls.">
+    <img src="docs/images/mcpock-panel-agents-light.png" width="380" alt="mcpock's panel on the Agents tab, with made-up demo data: the same three numbers on top and the line '4 servers need you', then one line per agent, each with its logo (Claude Desktop, Codex / ChatGPT desktop, Cursor, Goose, Hermes, Claude Code and Grok), with a ring or a diamond where one of its servers needs you and a count such as '2/3 servers', and under them the Claude account section with three connectors: Linear not answering, Canva off in shop, Gmail fine with 41 calls.">
   </picture>
 </p>
 
