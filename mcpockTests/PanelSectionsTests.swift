@@ -41,6 +41,48 @@ final class PanelSectionsTests: XCTestCase {
         section?.groups.map(\.name) ?? []
     }
 
+    // MARK: - Sort by calls (1.19)
+
+    func testByNameIsTheOrderItAlwaysWas() {
+        let groups = [group("zeta"), group("alpha"), group("mid", .selfManaged)]
+        let plain = PanelSections.build(groups: groups, pinned: [], filter: .all, query: "")
+        let named = PanelSections.build(groups: groups, pinned: [], filter: .all, query: "", sort: .name,
+                                        calls: { ["zeta": 1, "alpha": 99][$0.name] })
+        XCTAssertEqual(plain, named, "calls don't touch the name order")
+        XCTAssertEqual(names(named.first), ["alpha", "zeta", "mid"])
+    }
+
+    func testByCallsPutsTheLeastUsedOnTop() {
+        let groups = [group("busy"), group("idle"), group("some"), group("also-idle")]
+        let calls: [String: Int] = ["busy": 900, "idle": 0, "some": 12, "also-idle": 0]
+        let sections = PanelSections.build(groups: groups, pinned: [], filter: .all, query: "", sort: .calls,
+                                           calls: { calls[$0.name] })
+        XCTAssertEqual(names(sections.first), ["also-idle", "idle", "some", "busy"], "least first; a tie goes by name")
+    }
+
+    func testByCallsPutsAServerWithNoCountLast() {
+        let groups = [group("busy"), group("uncounted"), group("idle")]
+        let calls: [String: Int] = ["busy": 900, "idle": 0]
+        let sections = PanelSections.build(groups: groups, pinned: [], filter: .all, query: "", sort: .calls,
+                                           calls: { calls[$0.name] })
+        XCTAssertEqual(names(sections.first), ["idle", "busy", "uncounted"], "not counted is not the same as not used")
+    }
+
+    func testByCallsKeepsTheSections() {
+        let groups = [group("broken-busy", .broken), group("broken-idle", .broken), group("pin"), group("rest-a"), group("rest-b")]
+        let calls: [String: Int] = ["broken-busy": 50, "broken-idle": 1, "pin": 500, "rest-a": 7, "rest-b": 3]
+        let sections = PanelSections.build(groups: groups, pinned: pinned("pin"), filter: .all, query: "", sort: .calls,
+                                           calls: { calls[$0.name] })
+        XCTAssertEqual(sections.map(\.kind), [.needsYou, .pinned, .everythingElse])
+        XCTAssertEqual(names(sections[0]), ["broken-idle", "broken-busy"])
+        XCTAssertEqual(names(sections[2]), ["rest-b", "rest-a"])
+    }
+
+    func testTheSortMenuSaysNameAndCalls() {
+        XCTAssertEqual(PanelSort.allCases.map(\.title), ["Name", "Calls, Least First"])
+        XCTAssertEqual(PanelSort(rawValue: "calls"), .calls, "the saved value must keep reading back")
+    }
+
     // MARK: - Sections and order
 
     func testSectionsComeInOrderAndEmptyOnesAreLeftOut() {

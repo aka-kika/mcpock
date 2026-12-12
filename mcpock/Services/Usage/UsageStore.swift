@@ -146,6 +146,27 @@ final class UsageStore {
         return total
     }
 
+    /// The first day the counts go back to for `agents` (a server's base
+    /// agent names): the oldest day any of their records holds a call, for
+    /// any server. A card's "since 18 Jun" (1.19): the agents keep their
+    /// records for a while only, so "all time" starts where they start,
+    /// not on the server's first day. Nil with no counts yet.
+    func firstDay(agents: [String]) -> Int? {
+        guard hasCounts else { return nil }
+        let wanted = Set(agents)
+        var first: Int?
+        for (key, days) in buckets where wanted.contains(AgentBadge.agentName(fromLabel: key.agent)) {
+            for (day, calls) in days where calls > 0 { first = min(first ?? day, day) }
+        }
+        return first
+    }
+
+    /// The date of a day index (noon, so no clock change moves it a day).
+    nonisolated static func date(forDay day: Int, calendar: Calendar = .current) -> Date? {
+        let base = calendar.date(from: DateComponents(year: 1970, month: 1, day: 1, hour: 12))
+        return base.flatMap { calendar.date(byAdding: .day, value: day, to: $0) }
+    }
+
     /// Per tool of `server`, across every agent's records: calls in `window`
     /// and the last day one was seen (any time, so a tool used 40 days ago
     /// still says when). Keys are normalized tool names (look them up with

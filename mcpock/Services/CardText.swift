@@ -26,6 +26,39 @@ enum CardText {
         return parts.joined(separator: " \u{00B7} ")
     }
 
+    /// The card's second line (1.19): a server's calls across all its agents,
+    /// in the Usage window and on record. "312 calls in 30 days · 1,204 since
+    /// Jun 18". The record starts where the agents' own history starts, not
+    /// on the server's first day, so the second number names that day and
+    /// never says "all time". One number when both would be the same: the
+    /// window is All time, or the record is younger than the window.
+    /// Nil with no count (Usage off, or agents that keep no record).
+    static func callsLine(inWindow: Int?, window: UsageWindow, overall: Int?, firstDay: Int?,
+                          now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard window != .off, let overall else { return nil }
+        guard let firstDay, let since = sinceText(firstDay, now: now, calendar: calendar) else {
+            return "No calls on record"
+        }
+        let total = "\(RowCounts.grouped(overall)) call\(overall == 1 ? "" : "s") since \(since)"
+        guard let days = window.days, let inWindow else { return total }
+        let cutoff = UsageStore.dayIndex(for: now, calendar: calendar) - (days - 1)
+        guard firstDay < cutoff else { return total }
+        return "\(RowCounts.grouped(inWindow)) call\(inWindow == 1 ? "" : "s") in \(days) days \u{00B7} \(RowCounts.grouped(overall)) since \(since)"
+    }
+
+    static let callsLineHelp = "Calls from all its agents. The count goes back as far as the agents' own history on this Mac does."
+
+    /// "Jun 18", or "Jun 18, 2025" for another year.
+    static func sinceText(_ day: Int, now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard let date = UsageStore.date(forDay: day, calendar: calendar) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMM d" : "MMM d, yyyy"
+        return formatter.string(from: date)
+    }
+
     /// "Claude Code lost it in the open session in Recall 4 min ago. mcpock's
     /// own check reaches it, so run /mcp in that session to reconnect." (1.12)
     static func sessionDropNote(_ drops: [SessionDrop], now: Date) -> String? {

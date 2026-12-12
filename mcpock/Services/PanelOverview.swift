@@ -1,8 +1,10 @@
 import Foundation
 
-/// The three numbers at the top of the panel (premium look, 22 Nov, Kika's
-/// pick "three tiles"): servers in use, tools turned off, and what needs her.
-/// Pure, so `PremiumLookTests` covers the counting and the wording.
+/// The three numbers at the top of the panel (premium look, 22 Nov; the
+/// polish round, 1.19, Kika's pick): Servers, Tools on (of all) and Calls in
+/// the Usage window. What needs her is no number any more: a line of its own
+/// that is there only when something does. Pure, so `PremiumLookTests` covers
+/// the counting and the wording.
 struct PanelOverview: Equatable, Sendable {
     /// Visible servers that are on in at least one agent.
     var inUse: Int
@@ -23,13 +25,20 @@ struct PanelOverview: Equatable, Sendable {
     var needLine: String
     /// A check runs and rows still wait for their first answer.
     var checkingLine: String?
+    /// Calls across the listed servers in the Usage window: the sum of the
+    /// rows' own numbers. Nil with Usage off or nothing counted yet.
+    var calls: Int? = nil
+    /// The Usage window those calls are in.
+    var window: UsageWindow = .off
 
     static func build(
         groups: [ServerGroup],
         agentCount: Int,
         hiddenTools: (ServerGroup) -> Int,
         checking: Bool = false,
-        connectors: [ClaudeConnector] = []
+        connectors: [ClaudeConnector] = [],
+        window: UsageWindow = .off,
+        calls: (ServerGroup) -> Int? = { _ in nil }
     ) -> PanelOverview {
         let on = groups.filter { !$0.isOffEverywhere }
         let hidden = on.map(hiddenTools).filter { $0 > 0 }
@@ -40,6 +49,10 @@ struct PanelOverview: Equatable, Sendable {
             let done = groups.filter { $0.state != .unknown }.count
             checkingLine = done < groups.count ? "Checking \(done) of \(groups.count)" : "Checking\u{2026}"
         }
+
+        // The sum of what the rows show; nil when no row has a count (never
+        // a 0 made of nothing).
+        let counted = window == .off ? [] : groups.compactMap(calls)
 
         return PanelOverview(
             inUse: on.count,
@@ -55,7 +68,9 @@ struct PanelOverview: Equatable, Sendable {
             needYou: needs.isEmpty ? connectors.filter(\.needsYou).count : needs.count,
             hasBroken: needs.isEmpty ? connectors.contains { $0.state == .failing } : needs.contains { $0.state == .broken },
             needLine: needs.isEmpty ? needLine([], connectors: connectors.filter(\.needsYou).count) : needLine(needs),
-            checkingLine: checkingLine
+            checkingLine: checkingLine,
+            calls: counted.isEmpty ? nil : counted.reduce(0, +),
+            window: window
         )
     }
 
@@ -106,5 +121,43 @@ struct PanelOverview: Equatable, Sendable {
     /// problems, else "all fine" under its quiet 0.
     var needYouLine: String {
         checkingLine ?? (needYou == 0 ? "all fine" : needLine)
+    }
+
+    // MARK: The top of the panel (1.19)
+
+    /// Tools that are on: the middle number.
+    var toolsOn: Int { max(toolsTotal - toolsOff, 0) }
+
+    /// Under the middle number: "of 541" when some are off, "all on" when
+    /// none are, "none yet" before any server listed its tools.
+    var toolsOnLine: String {
+        guard toolsTotal > 0 else { return "none yet" }
+        return toolsOff > 0 ? "of \(toolsTotal)" : "all on"
+    }
+
+    /// The middle number for VoiceOver: "359 of 541 on".
+    var toolsOnSpoken: String {
+        toolsOff > 0 ? "\(toolsOn) of \(toolsTotal) on" : "\(toolsOn), all on"
+    }
+
+    /// The third number: "9,972", or a dash with no count.
+    var callsText: String {
+        calls.map(RowCounts.grouped) ?? RowCounts.noCount
+    }
+
+    /// Under it: "in 30 days", "all time"; why there is no number otherwise.
+    var callsLine: String {
+        switch window {
+        case .off: return "counting is off"
+        case .allTime: return calls == nil ? "not counted yet" : "all time"
+        case .sevenDays, .thirtyDays: return calls == nil ? "not counted yet" : "in \(window.days ?? 0) days"
+        }
+    }
+
+    /// "2 need you", "1 needs you": the line that is there only with
+    /// something to do.
+    var needYouTitle: String? {
+        guard needYou > 0 else { return nil }
+        return needYou == 1 ? "1 needs you" : "\(needYou) need you"
     }
 }

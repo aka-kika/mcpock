@@ -5,6 +5,11 @@ import SwiftUI
 /// alone; any other state is a small `HealthMark` on the icon's corner, in a
 /// hole cut through the glyph so it reads on any backdrop (glass included).
 /// A server with no icon of its own shows the menu bar's mcpock glyph.
+///
+/// 1.19 (Kika: "the icons need to be smaller. now they are huge"; the Agents
+/// list "has it right"): every glyph, whatever its kind, is drawn in the same
+/// 14.5 pt box an agent's logo is, inside the same 20 pt frame, so both
+/// lists have one icon size and one distance from icon to name.
 struct ServerIconView: View {
     let icon: ServerIcon
     let theme: ThemeColors
@@ -14,13 +19,17 @@ struct ServerIconView: View {
     var checking = false
     /// The accessibility word for the badge ("Needs sign-in").
     var word: String? = nil
-    var size: CGFloat = 18
+    /// The frame: the same as an agent's badge in the Agents list.
+    var size: CGFloat = Tokens.iconBox
+    /// What the glyph is drawn in.
+    var glyphSize: CGFloat = Tokens.iconRow
 
     /// The fallback: the menu bar's own glyph (`StatusIconView`), the three
-    /// stacked server units. Drawn for an 18 pt box, so it fills the frame.
+    /// stacked server units.
     static let fallbackAsset = StatusIconView.glyphAsset
-    /// The badge's centre, from the icon's bottom right corner.
-    private static let badgeOffset = CGSize(width: 4, height: 3)
+    /// The badge's centre, from the frame's bottom right corner: it sits on
+    /// the glyph's own corner, a little out.
+    private static let badgeOffset = CGSize(width: 2, height: 1)
     private static let cutout: CGFloat = 12
 
     private var showsBadge: Bool { badge != nil || checking }
@@ -65,7 +74,7 @@ struct ServerIconView: View {
                 .resizable()
                 .interpolation(.high)
                 .scaledToFit()
-                .frame(width: size * 0.84, height: size * 0.84)
+                .frame(width: glyphSize, height: glyphSize)
                 .foregroundStyle(theme.textSecondary)
                 .accessibilityHidden(true)
         case .file(let path):
@@ -75,7 +84,7 @@ struct ServerIconView: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .frame(width: size * 0.84, height: size * 0.84)
+                    .frame(width: glyphSize, height: glyphSize)
                     .foregroundStyle(theme.textSecondary)
                     .accessibilityHidden(true)
             } else {
@@ -94,14 +103,20 @@ struct ServerIconView: View {
             .resizable()
             .interpolation(.high)
             .scaledToFit()
-            .frame(width: size, height: size)
+            .frame(width: glyphSize, height: glyphSize)
             .foregroundStyle(theme.textSecondary)
             .accessibilityHidden(true)
     }
 
+    /// An SF Symbol fits the same box as a logo: set by a font size alone, a
+    /// wide one (the envelope) came out a third bigger than the brand marks
+    /// beside it.
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
-            .font(.system(size: size * 0.72, weight: .regular))
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.light)
+            .frame(width: glyphSize, height: glyphSize)
             .foregroundStyle(theme.textSecondary)
             .accessibilityHidden(true)
     }

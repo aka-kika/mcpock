@@ -1,10 +1,14 @@
 import SwiftUI
 
 /// The menu-bar panel (v1.5, round 2): a dashboard you scan rather than a list
-/// you read. Top: only the `Servers | Agents` tabs, with the search field under
-/// them while it's open. Then the sectioned list, and one thin footer row like
-/// 1.4.1: the summary on the left, then the attention toggle, search, refresh and
+/// you read. Top: the `Servers | Agents` tabs, with the search field under
+/// them while it's open, then three numbers (and a line when something needs
+/// you). Then the sectioned list, and one thin footer row like 1.4.1: the
+/// summary on the left, then the attention toggle, search, refresh and
 /// settings glyphs.
+///
+/// One set of edges (1.19): text and icons start 16 pt from the window's
+/// side, hover fills 10 pt, and the two lines run between the text's edges.
 struct MenuBarPanelView: View {
     @Bindable var monitor: HealthMonitor
     @Bindable var panel: PanelState
@@ -27,53 +31,57 @@ struct MenuBarPanelView: View {
     // MenuBarExtra sizes its window ONCE (at launch) and never resizes it, and
     // SwiftUI clips an over-tall child rather than compressing it. So the panel is
     // a fixed 380 × 560 and every block in it has a fixed height: the list gets
-    // exactly what the chrome leaves (`listHeight(searchOpen:)`), and scrolls
-    // inside that. The search field, when open, takes its height from the list.
-    // `PanelLayoutTests` checks the blocks add up to the panel either way.
+    // exactly what the chrome leaves (`listHeight(searchOpen:needsYou:)`), and
+    // scrolls inside that. The search field, when open, and the "2 need you"
+    // line, when there, take their height from the list.
+    // `PanelLayoutTests` checks the blocks add up to the panel every way.
 
     nonisolated static let panelWidth: CGFloat = 380
     nonisolated static let panelHeight: CGFloat = 560
-    /// The tabs: 10 above, the 24pt control, 8 below.
-    nonisolated static let headerHeight: CGFloat = 42
-    /// The search field (26pt) and the 8pt under it, only while it's open.
+    /// The tabs: 10 above, then the control (24 pt segments in a 2 pt track).
+    nonisolated static let headerHeight: CGFloat = 38
+    /// The 8pt over the search field and the field (26pt), only while it's open.
     nonisolated static let searchHeight: CGFloat = 34
-    /// The three overview tiles (22 Nov): 10 above, the 66pt tiles, 6 below.
-    nonisolated static let overviewHeight: CGFloat = 78
     /// One thin row, like 1.4.1.
     nonisolated static let footerHeight: CGFloat = 30
-    /// The two 1pt rules: under the tabs (or the search) and above the footer.
+    /// The two 1pt rules: under the numbers and above the footer.
     nonisolated static let dividersHeight: CGFloat = 2
     /// The list must keep at least this much, or the panel stops being useful.
     nonisolated static let listMinHeight: CGFloat = 300
 
-    /// Chrome above and below the list. Both tabs share it.
-    nonisolated static func chromeHeight(searchOpen: Bool) -> CGFloat {
-        headerHeight + (searchOpen ? searchHeight : 0) + overviewHeight + footerHeight + dividersHeight
+    /// The three numbers (1.19), with the "2 need you" line when it is there.
+    static func overviewHeight(needsYou: Bool) -> CGFloat {
+        OverviewView.height(needsYou: needsYou)
     }
 
-    nonisolated static func listHeight(searchOpen: Bool) -> CGFloat {
-        panelHeight - chromeHeight(searchOpen: searchOpen)
+    /// Chrome above and below the list. Both tabs share it.
+    static func chromeHeight(searchOpen: Bool, needsYou: Bool = false) -> CGFloat {
+        headerHeight + (searchOpen ? searchHeight : 0) + overviewHeight(needsYou: needsYou) + footerHeight + dividersHeight
+    }
+
+    static func listHeight(searchOpen: Bool, needsYou: Bool = false) -> CGFloat {
+        panelHeight - chromeHeight(searchOpen: searchOpen, needsYou: needsYou)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let overview = self.overview
+        let needsYou = overview.needYouTitle != nil
+        return VStack(spacing: 0) {
             PanelTabControl(tab: $panel.tab, theme: theme)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Tokens.rowInset)
                 .padding(.top, 10)
-                .padding(.bottom, 8)
                 .frame(height: Self.headerHeight)
             if panel.isSearchOpen {
                 searchField
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, Tokens.rowInset)
+                    .padding(.top, 8)
                     .frame(height: Self.searchHeight)
             }
+            OverviewView(overview: overview, theme: theme, showsOnlyNeeds: panel.filter == .problems) {
+                panel.toggleNeedsYou()
+            }
+            .frame(height: Self.overviewHeight(needsYou: needsYou))
             rule
-            OverviewTilesView(overview: overview, theme: theme)
-                .padding(.horizontal, 10)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
-                .frame(height: Self.overviewHeight)
             // The one-time notes sit under the list in the layout (1.12.1): the
             // list gives up their height and scrolls in what is left, so a note
             // never covers a row.
@@ -83,7 +91,7 @@ struct MenuBarPanelView: View {
                 if panel.showsUsageNote { usageNote }
                 if panel.showsWelcome { welcomeLine }
             }
-            .frame(height: Self.listHeight(searchOpen: panel.isSearchOpen))
+            .frame(height: Self.listHeight(searchOpen: panel.isSearchOpen, needsYou: needsYou))
             rule
             footer
                 .frame(height: Self.footerHeight)
@@ -120,10 +128,12 @@ struct MenuBarPanelView: View {
         .applyAppTheme(appTheme, systemFallback: systemColorScheme)
     }
 
+    /// A line is open: it runs between the edges the text keeps.
     private var rule: some View {
         Rectangle()
             .fill(theme.divider)
-            .frame(height: 1)
+            .frame(height: Tokens.hairline)
+            .padding(.horizontal, Tokens.edge)
     }
 
     /// The three numbers on top, the same on both tabs.
@@ -133,7 +143,9 @@ struct MenuBarPanelView: View {
             agentCount: panel.allAgentSections.filter { !$0.servers.isEmpty }.count,
             hiddenTools: { monitor.hiddenToolCount(groupName: $0.name) },
             checking: isChecking,
-            connectors: panel.includesConnectors ? panel.connectors : []
+            connectors: panel.includesConnectors ? panel.connectors : [],
+            window: usageWindow,
+            calls: { panel.serverCalls($0, window: usageWindow) }
         )
     }
 
@@ -146,14 +158,14 @@ struct MenuBarPanelView: View {
     /// Opens from the footer's magnifier or ⌘F. Escape and Return (handled by
     /// `PanelState`'s key monitor, which sees them first) close and clear it.
     private var searchField: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11))
+                .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textTertiary)
 
             TextField(searchPlaceholder, text: $panel.query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 12.5))
+                .font(Tokens.rowFont)
                 .foregroundStyle(theme.textPrimary)
                 .focused($searchFocused)
                 .accessibilityLabel(searchPlaceholder)
@@ -164,7 +176,7 @@ struct MenuBarPanelView: View {
             if !panel.query.isEmpty {
                 Button { panel.query = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 11))
+                        .font(.system(size: Tokens.typeNote))
                         .foregroundStyle(theme.textTertiary)
                 }
                 .buttonStyle(.plain)
@@ -172,15 +184,15 @@ struct MenuBarPanelView: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, Tokens.rowPadding)
         .frame(maxHeight: .infinity)
         .background {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
+            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                 .fill(theme.fieldFill)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(theme.controlStroke, lineWidth: 1)
+            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
+                .strokeBorder(theme.controlStroke, lineWidth: Tokens.hairline)
         }
     }
 
@@ -225,9 +237,16 @@ struct MenuBarPanelView: View {
         if sections.isEmpty {
             emptyServers
         } else {
+            // Every row's numbers, counted once: the columns are as wide as
+            // the widest of them, and each row is handed its own.
+            let counts = Dictionary(sections.flatMap(\.groups).map { ($0.name, rowCounts($0)) },
+                                    uniquingKeysWith: { first, _ in first })
+            let columns = ServerColumns.measure(Array(counts.values))
+            // The sort control sits on the first heading: it orders them all.
+            let sortHeader = sections.first { $0.kind != .turnedOff }?.kind
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
+                    LazyVStack(alignment: .leading, spacing: Tokens.rowGap) {
                         ForEach(sections) { section in
                             if section.kind == .turnedOff {
                                 // 1.14: servers switched off everywhere wait
@@ -236,20 +255,25 @@ struct MenuBarPanelView: View {
                                     panel.showsTurnedOff.toggle()
                                 }
                             } else {
-                                SectionHeader(title: section.title, count: section.count, theme: theme)
-                                    .padding(.horizontal, 8)
-                                    .padding(.top, 12)
-                                    .padding(.bottom, 4)
+                                SectionHeader(title: section.title, count: section.count, theme: theme) {
+                                    if section.kind == sortHeader {
+                                        SortControl(sort: $panel.sort, active: panel.activeSort,
+                                                    canSortByCalls: panel.canSortByCalls, theme: theme)
+                                    }
+                                }
+                                .padding(.horizontal, Tokens.rowPadding)
+                                .padding(.top, Tokens.spaceDivider)
+                                .padding(.bottom, 4)
                             }
                             if section.kind != .turnedOff || panel.turnedOffIsOpen {
                                 ForEach(section.groups) { group in
-                                    row(group)
+                                    row(group, counts: counts[group.name] ?? rowCounts(group), columns: columns)
                                         .id(Self.rowID(section: section.kind, name: group.name))
                                 }
                             }
                         }
                     }
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Tokens.rowInset)
                     .padding(.bottom, 8)
                 }
                 .panelScrollIndicators()
@@ -291,7 +315,17 @@ struct MenuBarPanelView: View {
         return nil
     }
 
-    private func row(_ group: ServerGroup) -> some View {
+    /// A server row's numbers: its tools (on of all) and its calls in the
+    /// Usage window across its agents' records.
+    private func rowCounts(_ group: ServerGroup) -> RowCounts {
+        let calls = panel.serverCalls(group, window: usageWindow)
+        return RowCounts(tools: group.tools.count, hidden: monitor.hiddenToolCount(groupName: group.name),
+                         calls: calls,
+                         noCallsReason: calls == nil && usageWindow != .off ? "No call count: its agents keep no record" : nil,
+                         window: usageWindow)
+    }
+
+    private func row(_ group: ServerGroup, counts: RowCounts, columns: ServerColumns) -> some View {
         let name = group.name
         return ServerRowView(
             group: group,
@@ -300,10 +334,8 @@ struct MenuBarPanelView: View {
             isSelected: panel.selectedName == name,
             isChecking: panel.isChecking(name),
             asksYou: !(panel.asks?.asks(for: name).isEmpty ?? true),
-            counts: RowCounts(tools: group.tools.count, hidden: monitor.hiddenToolCount(groupName: name),
-                              calls: panel.usageStore?.count(server: name, agents: group.sources.map { AgentBadge.agentName(fromLabel: $0.agent) },
-                                                            window: usageWindow),
-                              window: usageWindow),
+            counts: counts,
+            columns: columns,
             actions: panel.rowActions(for: name)
         )
     }
@@ -341,11 +373,13 @@ struct MenuBarPanelView: View {
                 .buttonStyle(.link)
                 .font(Theme.caption)
         }
-        .padding(10)
+        .padding(.horizontal, Tokens.rowPadding)
+        .padding(.vertical, 8)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill)
+            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
         }
-        .padding(10)
+        .padding(.horizontal, Tokens.rowInset)
+        .padding(.vertical, 8)
     }
 
     private var usageNote: some View {
@@ -364,18 +398,20 @@ struct MenuBarPanelView: View {
                     .font(Theme.caption)
             }
         }
-        .padding(10)
+        .padding(.horizontal, Tokens.rowPadding)
+        .padding(.vertical, 8)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill)
+            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
         }
-        .padding(10)
+        .padding(.horizontal, Tokens.rowInset)
+        .padding(.vertical, 8)
     }
 
     private func emptyState(_ title: String, detail: String,
                             action: (title: String, perform: () -> Void)? = nil) -> some View {
         VStack(spacing: 6) {
             Text(title)
-                .font(Theme.body)
+                .font(Tokens.rowFont)
                 .foregroundStyle(theme.textSecondary)
                 .multilineTextAlignment(.center)
             if !detail.isEmpty {
@@ -456,10 +492,11 @@ struct MenuBarPanelView: View {
                 StatusItemRightClick.showFromFooter()
             }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 8)
+        // The text keeps the list's edge; the last glyph's drawing ends on
+        // its mirror (a 13.5 pt glyph in a 24 pt box, 10 pt from the side).
+        .padding(.leading, Tokens.edge)
+        .padding(.trailing, Tokens.rowInset)
         .frame(maxHeight: .infinity)
-        .background(theme.chromeFill)
     }
 
     /// Pressed is Needs you (neutral fill, filled symbol), unpressed is All. Off
@@ -551,25 +588,29 @@ struct TurnedOffFold: View {
         Button(action: toggle) {
             HStack {
                 Text("Turned off \u{00B7} \(count)")
-                    .font(.system(size: 12))
+                    .font(Tokens.rowFont)
                     .foregroundStyle(theme.textSecondary)
                 Spacer()
-                Image(systemName: isOpen ? "chevron.down" : "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: Tokens.typeCode, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 7)
+            .padding(.horizontal, Tokens.rowPadding)
+            .frame(height: Tokens.heightRow)
             .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .padding(.top, 8)
+        .tokenHover($isHovered)
+        // The same room over the line as under it.
+        .padding(.top, Tokens.spaceDivider * 2 - Tokens.rowGap)
         .overlay(alignment: .top) {
-            Rectangle().fill(theme.divider).frame(height: 1).padding(.top, 4)
+            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
+                .padding(.horizontal, Tokens.rowPadding)
+                .padding(.top, Tokens.spaceDivider - Tokens.rowGap)
         }
         .help(isOpen ? "Hide the servers that are turned off" : "Show the servers that are turned off")
         .accessibilityLabel("Turned off, \(count) server\(count == 1 ? "" : "s")")

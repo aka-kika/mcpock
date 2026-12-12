@@ -101,13 +101,21 @@ struct DetailCardView: View {
     // MARK: - Details
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
             VStack(alignment: .leading, spacing: 6) {
                 titleRow
-                Text(CardText.subLine(for: group, now: Date()))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(theme.textSecondary)
-                    .padding(.leading, HealthMark.boxSize + 10)
+                VStack(alignment: .leading, spacing: Tokens.rowGap) {
+                    Text(CardText.subLine(for: group, now: Date()))
+                    // Its calls, all agents together (1.19, Kika: "it can show
+                    // also the total server call last 30 days and overall").
+                    if let calls = callsLine {
+                        Text(calls)
+                            .help(CardText.callsLineHelp)
+                    }
+                }
+                .font(Tokens.noteFont)
+                .foregroundStyle(theme.textSecondary)
+                .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
             }
             .contentShape(Rectangle())
             // The same server menu as the rows (1.5.3: "everywhere").
@@ -134,7 +142,7 @@ struct DetailCardView: View {
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill)
+                        RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
                     }
             }
             if let warning = CardText.plainHTTPWarning(for: group) {
@@ -146,7 +154,7 @@ struct DetailCardView: View {
                     .padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill)
+                        RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
                     }
             }
             askRows
@@ -169,6 +177,19 @@ struct DetailCardView: View {
         }
     }
 
+    /// "312 calls in 30 days · 1,204 since Jun 18"; nil with Usage off or
+    /// for a server whose agents keep no record.
+    private var callsLine: String? {
+        guard usageWindow != .off, let store = state.usageStore else { return nil }
+        let agents = group.sources.map { AgentBadge.agentName(fromLabel: $0.agent) }
+        return CardText.callsLine(
+            inWindow: store.count(server: group.name, agents: agents, window: usageWindow),
+            window: usageWindow,
+            overall: store.count(server: group.name, agents: agents, window: .allTime),
+            firstDay: store.firstDay(agents: agents)
+        )
+    }
+
     private var tone: Color {
         switch group.state {
         case .broken: return theme.statusBroken
@@ -189,17 +210,17 @@ struct DetailCardView: View {
     }
 
     private var titleRow: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Tokens.iconGap) {
             HealthMark(state: HealthMark.markState(for: group), theme: theme, checking: state.isChecking(group.name),
                        word: HealthMark.word(for: group))
             Text(group.name)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: Tokens.typeField, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 8)
             Text(HealthMark.word(for: group))
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: Tokens.typeNote, weight: .semibold))
                 .foregroundStyle(toneText)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 3)
@@ -243,7 +264,7 @@ struct DetailCardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(CardText.whyLines(for: group), id: \.self) { line in
                     Text(line)
-                        .font(.system(size: 11.5, design: .monospaced))
+                        .font(.system(size: Tokens.typeNote, design: .monospaced))
                         .foregroundStyle(toneText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -341,7 +362,7 @@ struct DetailCardView: View {
     private var markedLine: some View {
         HStack(spacing: 6) {
             Image(systemName: "checkmark.circle")
-                .font(.system(size: 10.5))
+                .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textTertiary)
             Text(CardText.markedLine)
                 .font(Theme.caption)
@@ -356,11 +377,11 @@ struct DetailCardView: View {
             .help("Unmark as intended: flag the differences again")
             Spacer(minLength: 0)
         }
-        .padding(.leading, HealthMark.boxSize + 10)
+        .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
     }
 
     private var usedBy: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Tokens.rowGap) {
             HStack(spacing: 8) {
                 SectionHeader(title: CardText.usedByTitle(for: group), count: nil, theme: theme)
                 // One switch for every agent that has one ("All 5", 10 Nov; a button in 1.14).
@@ -368,7 +389,7 @@ struct DetailCardView: View {
                     everywhereControl(everywhere)
                 }
             }
-            .padding(.bottom, 2)
+            .padding(.bottom, 4)
             let shown = CardText.usedByRows(for: group, expanded: showsAllSources)
             ForEach(shown.rows) { source in
                 usedByRow(source)
@@ -401,11 +422,11 @@ struct DetailCardView: View {
             showsAllSources = true
         } label: {
             HStack(spacing: 8) {
-                // Lines up with the agent names above, past the 20pt badges.
+                // Lines up with the agent names above, past the badges.
                 Text("+\(folded) more")
-                    .font(.system(size: 12))
+                    .font(.system(size: Tokens.typeValue))
                     .foregroundStyle(theme.textSecondary)
-                    .padding(.leading, 28)
+                    .padding(.leading, Tokens.iconBox + Tokens.iconGap)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
@@ -533,7 +554,7 @@ struct DetailCardView: View {
     private func toolFold(title: String, expanded: Bool, hideAll: [String]? = nil, showAll: [String]? = nil,
                           toggle: @escaping () -> Void) -> some View {
         VStack(spacing: 6) {
-            Rectangle().fill(theme.divider).frame(height: 1)
+            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
             HStack(spacing: 8) {
                 ShowMoreRow(title: title, expanded: expanded, help: expanded ? "Fold these tools" : "Show these tools",
                             theme: theme, action: toggle)
@@ -554,8 +575,8 @@ struct DetailCardView: View {
     }
 
     private var actions: some View {
-        VStack(spacing: 10) {
-            Rectangle().fill(theme.divider).frame(height: 1)
+        VStack(spacing: Tokens.spaceDivider) {
+            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
             HStack(spacing: 6) {
                 // Round 6: icon-only, same frame; the words are the tooltip
                 // and the accessibility label (`CardText.actionIcon`).
@@ -607,7 +628,7 @@ struct DetailCardView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Text("Compare setups")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: Tokens.typeRow, weight: .semibold))
                     .foregroundStyle(theme.textPrimary)
                 Spacer()
                 CardButton(title: "Done", theme: theme) { state.isComparing = false }
@@ -628,19 +649,19 @@ struct DetailCardView: View {
     private func compareRow(_ source: GroupSource) -> some View {
         let differs = group.differs.contains { $0.label == source.label }
         return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: 20)
+            HStack(spacing: Tokens.iconGap) {
+                AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: Tokens.iconBox)
                 Text(AgentBadge.displayLabel(source.label))
-                    .font(.system(size: 12.5))
+                    .font(Tokens.rowFont)
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                 Text(source.transport.rawValue)
-                    .font(.system(size: 10.5))
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textTertiary)
                 Spacer(minLength: 4)
                 if differs {
                     Text("differs")
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(Tokens.labelFont)
                         .foregroundStyle(theme.warnText)
                 }
             }
@@ -651,7 +672,7 @@ struct DetailCardView: View {
             let secrets = CardText.maskedEnv(source.envKeys) + CardText.maskedHeaders(source.headerKeys)
             if !secrets.isEmpty {
                 Text(secrets.joined(separator: "\n"))
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(.system(size: Tokens.typeCode, design: .monospaced))
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -659,7 +680,7 @@ struct DetailCardView: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill)
+            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
         }
     }
 }
@@ -677,10 +698,10 @@ private struct ToneBox: ViewModifier {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(tone.opacity(0.07))
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(tone.opacity(0.07))
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(tone.opacity(0.26), lineWidth: 1)
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).strokeBorder(tone.opacity(0.26), lineWidth: Tokens.hairline)
             }
     }
 }
@@ -712,19 +733,19 @@ struct CardButton: View {
             HStack(spacing: 5) {
                 if iconOnly, let systemImage {
                     SpinnableIcon(systemName: systemImage, spinning: spinning)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: Tokens.typeValue, weight: .light))
                         .frame(width: Self.iconSide + 3, height: Self.iconSide)
                 } else {
                     if let systemImage {
                         SpinnableIcon(systemName: systemImage, spinning: spinning)
-                            .font(.system(size: 10, weight: .semibold))
+                            .font(.system(size: Tokens.typeNote, weight: .light))
                     }
                     Text(title)
                         .lineLimit(1)
                 }
             }
             .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .font(.system(size: 12))
+            .font(.system(size: Tokens.typeValue))
             .foregroundStyle(isEnabled ? theme.textPrimary : theme.textTertiary)
             .padding(.horizontal, iconOnly ? 5 : 10)
             .padding(.vertical, 4)
@@ -742,7 +763,7 @@ struct CardButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .tokenHover($isHovered)
         .help(help ?? title)
         .accessibilityLabel(title)
     }
@@ -800,7 +821,7 @@ private struct CopyFlashButton: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.claudeOrange)
                 Label(copiedTitle, systemImage: "checkmark")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: Tokens.typeValue, weight: .medium))
                     .labelStyle(.titleAndIcon)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -829,11 +850,11 @@ struct ShowMoreRow: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Text(title)
-                    .font(.system(size: 12))
+                    .font(.system(size: Tokens.typeValue))
                     .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
                 Spacer(minLength: 0)
                 Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: Tokens.typeCode, weight: .semibold))
                     .foregroundStyle(theme.textTertiary)
                     .frame(width: 24)
             }
@@ -864,34 +885,34 @@ private struct FilterNotice: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textSecondary)
                 .frame(width: 24, height: 24)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.rowHighlight))
+                .background(RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(theme.rowHighlight))
                 .accessibilityHidden(true)
             Text(text)
-                .font(.system(size: 11.5))
+                .font(Tokens.noteFont)
                 .foregroundStyle(prominent ? theme.textPrimary : theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
             Button(action: action) {
                 Text(button)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: Tokens.typeValue, weight: .medium))
                     .foregroundStyle(prominent ? theme.background : theme.textPrimary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                             .fill(prominent ? theme.textPrimary : theme.rowHighlight)
                     }
             }
             .buttonStyle(.plain)
             .fixedSize()
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 8)
         .padding(.vertical, 8)
         .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
                 .fill(theme.rowHighlight.opacity(prominent ? 1 : 0.6))
         }
         .accessibilityElement(children: .combine)
@@ -914,11 +935,11 @@ private struct UsedByRow: View {
     @State private var isHovered = false
 
     var body: some View {
-        let row = HStack(spacing: 8) {
-            AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: 20)
+        let row = HStack(spacing: Tokens.iconGap) {
+            AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: Tokens.iconBox)
             VStack(alignment: .leading, spacing: 1) {
                 Text(AgentBadge.displayLabel(source.label))
-                    .font(.system(size: 12.5))
+                    .font(Tokens.rowFont)
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                 if let line = CardText.switchLine(isOff: source.isOff, note: note) {
@@ -930,7 +951,7 @@ private struct UsedByRow: View {
                         .lineLimit(1)
                 } else if !source.path.isEmpty {
                     Text(CardText.shortPath(source.path))
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .font(.system(size: Tokens.typeCode, design: .monospaced))
                         .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -959,7 +980,7 @@ private struct UsedByRow: View {
             }
             if differs {
                 Text("differs")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(Tokens.labelFont)
                     .foregroundStyle(theme.warnText)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
@@ -967,18 +988,19 @@ private struct UsedByRow: View {
             }
         }
         .padding(.vertical, 3)
-        .padding(.horizontal, 6)
+        .padding(.horizontal, Tokens.rowPadding)
+        .frame(minHeight: Tokens.heightRow)
         .background {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
+            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                 .fill(isHovered && !source.path.isEmpty ? theme.rowHighlight : .clear)
         }
-        .padding(.horizontal, -6)
+        .padding(.horizontal, -Tokens.rowPadding)
 
         if source.path.isEmpty {
             row
         } else {
             row
-                .onHover { isHovered = $0 }
+                .tokenHover($isHovered)
                 .configPathActions(source.path)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
@@ -999,7 +1021,7 @@ struct ToolSwitchRow: View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.tool.name)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(.system(size: Tokens.typeNote, design: .monospaced))
                     .foregroundStyle(row.hiddenEverywhere ? theme.textTertiary : theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -1026,7 +1048,7 @@ struct ToolSwitchRow: View {
                         .foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
                     if let last = CardText.lastUsed(row.lastDay) {
                         Text(last)
-                            .font(.system(size: 10.5))
+                            .font(.system(size: Tokens.typeCode))
                             .foregroundStyle(theme.textTertiary)
                     }
                 }
@@ -1125,7 +1147,7 @@ struct SwitchSheet: View {
                             .font(.system(size: 12))
                             .foregroundStyle(theme.textPrimary)
                         Text(AskText.reason(ask))
-                            .font(.system(size: 11.5))
+                            .font(.system(size: Tokens.typeNote))
                             .foregroundStyle(theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -1135,7 +1157,7 @@ struct SwitchSheet: View {
                 .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill) }
             }
             Text(plan.isEmpty ? "Nothing to change" : plan.title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: Tokens.typeRow, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if !plan.isEmpty {
@@ -1194,7 +1216,7 @@ struct SwitchSheet: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.textSecondary)
                 Text("Can't hide single tools from its file. Use its own tool list, or turn \(plan.server) off there.")
-                    .font(.system(size: 11.5))
+                    .font(.system(size: Tokens.typeNote))
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1219,11 +1241,11 @@ struct SwitchSheet: View {
                     .font(.system(size: 12.5))
                     .foregroundStyle(theme.textPrimary)
                 Text(change.what)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: Tokens.typeNote))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(change.when)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: Tokens.typeNote))
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if state.switchShowsChange {
@@ -1237,7 +1259,7 @@ struct SwitchSheet: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .font(.system(size: 10.5, design: .monospaced))
+                    .font(.system(size: Tokens.typeCode, design: .monospaced))
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.fieldFill) }

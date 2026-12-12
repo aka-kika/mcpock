@@ -44,8 +44,8 @@ struct AccountSectionsView: View {
                     .font(Theme.caption)
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, connectors.isEmpty ? 8 : 8 + HealthMark.boxSize + 10)
-                    .padding(.trailing, 8)
+                    .padding(.leading, connectors.isEmpty ? Tokens.rowPadding : Tokens.rowPadding + Tokens.iconBox + Tokens.iconGap)
+                    .padding(.trailing, Tokens.rowPadding)
                     .padding(.top, 4)
             }
             if !managed.isEmpty {
@@ -59,8 +59,8 @@ struct AccountSectionsView: View {
 
     private func header(_ title: String, count: Int?) -> some View {
         SectionHeader(title: title, count: count, theme: theme)
-            .padding(.horizontal, 8)
-            .padding(.top, 14)
+            .padding(.horizontal, Tokens.rowPadding)
+            .padding(.top, Tokens.spaceDivider)
             .padding(.bottom, 4)
     }
 }
@@ -95,16 +95,18 @@ private struct ConnectorRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Tokens.iconGap) {
+            // In an icon's box, so the names stand under the agents' names.
             HealthMark(state: connector.mark, theme: theme, word: stateWords)
+                .frame(width: Tokens.iconBox)
             Text(connector.name)
-                .font(Theme.body)
+                .font(Tokens.rowFont)
                 .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .layoutPriority(1)
             if !connector.host.isEmpty {
                 Text(connector.host)
-                    .font(Theme.caption)
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textDim)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -113,20 +115,20 @@ private struct ConnectorRow: View {
             // What it needs comes first; a connector with nothing to say shows its calls.
             if let word = connector.word {
                 Text(word)
-                    .font(.system(size: 11.5))
+                    .font(Tokens.valueFont)
                     .foregroundStyle(connector.wordIsProblem ? theme.badText : theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
             } else if let callsWord = ClaudeConnectors.callsWord(calls?.count) {
                 Text(callsWord)
-                    .font(.system(size: 11.5).monospacedDigit())
+                    .font(Tokens.valueFont)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
             }
         }
-        .padding(.horizontal, 8)
-        .frame(height: 32)
+        .padding(.horizontal, Tokens.rowPadding)
+        .frame(height: Tokens.heightRow)
         .help(help)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(help)
@@ -144,28 +146,28 @@ private struct ManagedOnlineRow: View {
         Button {
             if let url = URL(string: agent.url) { NSWorkspace.shared.open(url) }
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: Tokens.iconGap) {
                 // A cloud where a checked server has its mark: mcpock can't check these.
                 Image(systemName: "cloud")
-                    .font(.system(size: 11))
+                    .font(.system(size: Tokens.typeNote, weight: .light))
                     .foregroundStyle(theme.textTertiary)
-                    .frame(width: HealthMark.boxSize + 4)
+                    .frame(width: Tokens.iconBox)
                     .accessibilityHidden(true)
                 Text(agent.name)
-                    .font(Theme.body)
+                    .font(Tokens.rowFont)
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                     .layoutPriority(1)
                 if !names.isEmpty {
                     Text(names.joined(separator: ", "))
-                        .font(Theme.caption)
+                        .font(Tokens.noteFont)
                         .foregroundStyle(theme.textDim)
                         .lineLimit(1)
                         .truncationMode(.tail)
                 }
                 Spacer(minLength: 6)
                 Text("Managed online")
-                    .font(.system(size: 11.5))
+                    .font(Tokens.valueFont)
                     .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
@@ -174,16 +176,15 @@ private struct ManagedOnlineRow: View {
                     .foregroundStyle(theme.textTertiary)
                     .accessibilityHidden(true)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 8)
-            .frame(height: 32)
+            .padding(.horizontal, Tokens.rowPadding)
+            .frame(height: Tokens.heightRow)
             .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .tokenHover($isHovered)
         .help(agent.help)
         .accessibilityLabel("\(agent.name), managed online. \(agent.help)")
     }

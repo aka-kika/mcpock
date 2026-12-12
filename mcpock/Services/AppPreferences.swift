@@ -118,6 +118,8 @@ enum AppPreferences {
     /// The panel's attention toggle (`PanelFilter.rawValue`), remembered between
     /// opens and launches (v1.5).
     static let panelFilterKey = "panelFilter"
+    /// The server list's order (1.19): `PanelSort`'s raw value.
+    static let panelSortKey = "panelSort"
 
     /// Local port -> the `.app` seen serving it (2026-10-16).
     static let hostAppPortsKey = "hostAppPorts"

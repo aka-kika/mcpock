@@ -59,6 +59,14 @@ final class PanelState {
             defaults.set(filter.rawValue, forKey: AppPreferences.panelFilterKey)
         }
     }
+    /// The server list's order (1.19): by name as always, or the least
+    /// called first. Hers to pick, and remembered.
+    var sort: PanelSort {
+        didSet {
+            guard sort != oldValue else { return }
+            defaults.set(sort.rawValue, forKey: AppPreferences.panelSortKey)
+        }
+    }
     /// The search text. Only ever non-empty while the search field is open: a
     /// closed field must never filter the list out of sight.
     var query = "" {
@@ -236,6 +244,8 @@ final class PanelState {
         self.defaults = defaults
         filter = defaults.string(forKey: AppPreferences.panelFilterKey)
             .flatMap(PanelFilter.init(rawValue:)) ?? .all
+        sort = defaults.string(forKey: AppPreferences.panelSortKey)
+            .flatMap(PanelSort.init(rawValue:)) ?? .name
     }
 
     // MARK: - Derived
@@ -245,8 +255,28 @@ final class PanelState {
             groups: monitor.visibleGroups,
             pinned: monitor.pinnedNames,
             filter: filter,
-            query: query
+            query: query,
+            sort: activeSort,
+            calls: { self.serverCalls($0) }
         )
+    }
+
+    /// The Usage window, as Settings > General saved it.
+    var usageWindow: UsageWindow { AppPreferences.loadUsageWindow(from: defaults) }
+
+    /// Calls can order the list only while they are counted: with Usage off
+    /// the list keeps its name order, and her pick waits.
+    var canSortByCalls: Bool { usageStore != nil && usageWindow != .off }
+    var activeSort: PanelSort { canSortByCalls ? sort : .name }
+
+    /// A server's calls in the Usage window, across its agents' records: the
+    /// number on its row, the one the list sorts by and the one the top of
+    /// the panel adds up. Nil with Usage off, before the first count, or when
+    /// none of its agents keeps a record (never a fake 0).
+    func serverCalls(_ group: ServerGroup, window: UsageWindow? = nil) -> Int? {
+        usageStore?.count(server: group.name,
+                          agents: group.sources.map { AgentBadge.agentName(fromLabel: $0.agent) },
+                          window: window ?? usageWindow)
     }
 
     /// The Agents tab, built from the same visible rows, search text and

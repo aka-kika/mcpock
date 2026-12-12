@@ -333,4 +333,58 @@ final class DetailCardPlacementTests: XCTestCase {
         XCTAssertEqual(PanelState.ticked(serverPlan, unticked: ["a"]).changes.count, 1, "the server switch has no ticks")
     }
 
+
+    // MARK: - The calls line (1.19)
+
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    private func day(_ iso: String) -> (date: Date, index: Int) {
+        let date = ISO8601DateFormatter().date(from: iso + "T12:00:00Z")!
+        return (date, UsageStore.dayIndex(for: date, calendar: utc))
+    }
+
+    func testTheCallsLineSaysTheWindowAndHowFarTheRecordGoes() {
+        let now = day("2026-12-12")
+        let first = day("2026-06-18")
+        XCTAssertEqual(
+            CardText.callsLine(inWindow: 312, window: .thirtyDays, overall: 1_204, firstDay: first.index,
+                               now: now.date, calendar: utc),
+            "312 calls in 30 days \u{00B7} 1,204 since Jun 18")
+        XCTAssertEqual(
+            CardText.callsLine(inWindow: 1, window: .sevenDays, overall: 1, firstDay: first.index, now: now.date, calendar: utc),
+            "1 call in 7 days \u{00B7} 1 since Jun 18")
+    }
+
+    func testTheCallsLineNeverSaysAllTime() {
+        let now = day("2026-12-12")
+        XCTAssertEqual(
+            CardText.callsLine(inWindow: 1_204, window: .allTime, overall: 1_204, firstDay: day("2026-06-18").index,
+                               now: now.date, calendar: utc),
+            "1,204 calls since Jun 18", "the record starts with the agents' history, and says so")
+        XCTAssertEqual(
+            CardText.callsLine(inWindow: 3, window: .allTime, overall: 3, firstDay: day("2025-11-02").index,
+                               now: now.date, calendar: utc),
+            "3 calls since Nov 2, 2025", "another year is named")
+    }
+
+    func testARecordYoungerThanTheWindowIsOneNumber() {
+        let now = day("2026-12-12")
+        XCTAssertEqual(
+            CardText.callsLine(inWindow: 40, window: .thirtyDays, overall: 40, firstDay: day("2026-12-01").index,
+                               now: now.date, calendar: utc),
+            "40 calls since Dec 1")
+    }
+
+    func testNoCallsLineWithoutACount() {
+        let now = day("2026-12-12")
+        XCTAssertNil(CardText.callsLine(inWindow: nil, window: .off, overall: 5, firstDay: 1, now: now.date, calendar: utc))
+        XCTAssertNil(CardText.callsLine(inWindow: nil, window: .thirtyDays, overall: nil, firstDay: nil, now: now.date, calendar: utc),
+                     "agents that keep no record: no line, never a 0")
+        XCTAssertEqual(CardText.callsLine(inWindow: 0, window: .thirtyDays, overall: 0, firstDay: nil, now: now.date, calendar: utc),
+                       "No calls on record")
+    }
 }

@@ -18,6 +18,24 @@ enum PanelFilter: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// The order of the server list (1.19). Name is the order it always had;
+/// calls puts the least used on top, so the servers to remove are easy to
+/// spot. The raw value is what the panel remembers.
+enum PanelSort: String, CaseIterable, Identifiable, Sendable {
+    case name
+    case calls
+
+    var id: String { rawValue }
+
+    /// The menu's words.
+    var title: String {
+        switch self {
+        case .name: return "Name"
+        case .calls: return "Calls, Least First"
+        }
+    }
+}
+
 /// One titled block of rows in the server list.
 struct PanelSection: Identifiable, Hashable, Sendable {
     enum Kind: String, Sendable, Hashable {
@@ -92,11 +110,16 @@ enum PanelSections {
     /// - `filter`: `.problems` keeps only Needs you. A pinned row that needs you
     ///   shows under Needs you, so problems stay on top in every view.
     /// - `query`: narrows by server name, source labels and tool names.
+    /// - `sort`: `.calls` orders every section by `calls`, least first; a
+    ///   server with no count (nil: its agents keep no record) goes last,
+    ///   since "not counted" is not "not used". Sections stay as they are.
     static func build(
         groups: [ServerGroup],
         pinned: Set<String>,
         filter: PanelFilter,
-        query: String
+        query: String,
+        sort: PanelSort = .name,
+        calls: (ServerGroup) -> Int? = { _ in nil }
     ) -> [PanelSection] {
         let isPinned: (ServerGroup) -> Bool = { pinned.contains(HealthMonitor.normalizedName($0.name)) }
         let candidates = groups.filter { matches($0, query: query) }
@@ -112,23 +135,42 @@ enum PanelSections {
             else { rest.append(group) }
         }
 
-        needs.sort {
-            let (a, b) = (needsYouRank($0) ?? .max, needsYouRank($1) ?? .max)
-            return a != b ? a < b : byName($0, $1)
-        }
-        pins.sort(by: byName)
-        // selfManaged and paused go last: neither is being checked by mcpock, so
-        // they are the least interesting rows in the list.
-        rest.sort {
-            let (a, b) = (isQuiet($0), isQuiet($1))
-            return a != b ? !a : byName($0, $1)
+        switch sort {
+        case .name:
+            needs.sort {
+                let (a, b) = (needsYouRank($0) ?? .max, needsYouRank($1) ?? .max)
+                return a != b ? a < b : byName($0, $1)
+            }
+            pins.sort(by: byName)
+            // selfManaged and paused go last: neither is being checked by mcpock, so
+            // they are the least interesting rows in the list.
+            rest.sort {
+                let (a, b) = (isQuiet($0), isQuiet($1))
+                return a != b ? !a : byName($0, $1)
+            }
+            off.sort(by: byName)
+        case .calls:
+            // Counted once per row, not once per comparison.
+            let counts = Dictionary(candidates.map { ($0.name, calls($0)) }, uniquingKeysWith: { first, _ in first })
+            let leastFirst: (ServerGroup, ServerGroup) -> Bool = { a, b in
+                switch (counts[a.name] ?? nil, counts[b.name] ?? nil) {
+                case let (x?, y?) where x != y: return x < y
+                case (.some, nil): return true
+                case (nil, .some): return false
+                default: return byName(a, b)
+                }
+            }
+            needs.sort(by: leastFirst)
+            pins.sort(by: leastFirst)
+            rest.sort(by: leastFirst)
+            off.sort(by: leastFirst)
         }
 
         var sections = [PanelSection(kind: .needsYou, groups: needs)]
         if filter != .problems {
             sections.append(PanelSection(kind: .pinned, groups: pins))
             sections.append(PanelSection(kind: .everythingElse, groups: rest))
-            sections.append(PanelSection(kind: .turnedOff, groups: off.sorted(by: byName)))
+            sections.append(PanelSection(kind: .turnedOff, groups: off))
         }
         return sections.filter { $0.count > 0 }
     }

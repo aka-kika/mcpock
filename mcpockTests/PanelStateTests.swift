@@ -24,6 +24,25 @@ final class PanelStateTests: XCTestCase {
         PanelState(monitor: HealthMonitor(defaults: defaults), defaults: defaults)
     }
 
+    // MARK: - Sort (1.19)
+
+    func testTheSortIsByNameUntilShePicksAndIsRemembered() {
+        let state = makeState()
+        XCTAssertEqual(state.sort, .name, "today's order stays the default")
+        state.sort = .calls
+        XCTAssertEqual(defaults.string(forKey: AppPreferences.panelSortKey), "calls")
+        XCTAssertEqual(makeState().sort, .calls, "the next launch keeps her pick")
+    }
+
+    func testCallsCannotOrderTheListWhileTheyAreNotCounted() {
+        let state = makeState()
+        state.sort = .calls
+        AppPreferences.saveUsageWindow(.off, to: defaults)
+        XCTAssertFalse(state.canSortByCalls)
+        XCTAssertEqual(state.activeSort, .name, "Usage off: the list keeps its name order, her pick waits")
+        XCTAssertEqual(state.sort, .calls)
+    }
+
     func testArrowKeysStepAndStopAtTheEnds() {
         let names = ["a", "b", "c"]
         XCTAssertEqual(PanelState.nextSelection(in: names, from: "a", by: 1), "b")

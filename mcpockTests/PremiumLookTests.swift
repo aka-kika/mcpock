@@ -191,6 +191,92 @@ final class PremiumLookTests: XCTestCase {
         XCTAssertEqual(overview.inUseLine, "in 1 agent")
     }
 
+    // MARK: - The top of the panel (1.19)
+
+    func testTheTopSaysToolsOnOfAllAndCallsInTheWindow() {
+        let groups = [group("github", tools: 26), group("apple-docs", tools: 7), group("old", .off)]
+        let overview = PanelOverview.build(
+            groups: groups, agentCount: 2, hiddenTools: { $0.name == "apple-docs" ? 2 : 0 },
+            window: .thirtyDays, calls: { ["github": 9_000, "apple-docs": 972][$0.name] })
+        XCTAssertEqual(overview.toolsOn, 31)
+        XCTAssertEqual(overview.toolsOnLine, "of 33")
+        XCTAssertEqual(overview.toolsOnSpoken, "31 of 33 on")
+        XCTAssertEqual(overview.calls, 9_972, "the sum of the rows' own numbers")
+        XCTAssertEqual(overview.callsText, "9,972")
+        XCTAssertEqual(overview.callsLine, "in 30 days")
+        XCTAssertNil(overview.needYouTitle, "nothing needs her: no line at all")
+    }
+
+    func testTheTopWithAllToolsOnAndAllTime() {
+        let overview = PanelOverview.build(groups: [group("github", tools: 3)], agentCount: 1, hiddenTools: { _ in 0 },
+                                           window: .allTime, calls: { _ in 12 })
+        XCTAssertEqual(overview.toolsOn, 3)
+        XCTAssertEqual(overview.toolsOnLine, "all on")
+        XCTAssertEqual(overview.callsLine, "all time")
+    }
+
+    func testTheTopNeverShowsAFakeZeroForCalls() {
+        let off = PanelOverview.build(groups: [group("github", tools: 3)], agentCount: 1, hiddenTools: { _ in 0 },
+                                      window: .off, calls: { _ in 5 })
+        XCTAssertNil(off.calls)
+        XCTAssertEqual(off.callsText, "\u{2013}")
+        XCTAssertEqual(off.callsLine, "counting is off")
+        let none = PanelOverview.build(groups: [group("github", tools: 3)], agentCount: 1, hiddenTools: { _ in 0 },
+                                       window: .sevenDays, calls: { _ in nil })
+        XCTAssertNil(none.calls, "no row has a count: a dash, not 0")
+        XCTAssertEqual(none.callsLine, "not counted yet")
+        let zero = PanelOverview.build(groups: [group("github", tools: 3)], agentCount: 1, hiddenTools: { _ in 0 },
+                                       window: .sevenDays, calls: { _ in 0 })
+        XCTAssertEqual(zero.callsText, "0", "counted, and none: a real 0")
+        XCTAssertEqual(zero.callsLine, "in 7 days")
+    }
+
+    func testNeedYouIsALineOnlyWhenSomethingDoes() {
+        let fine = PanelOverview.build(groups: [group("github", tools: 3)], agentCount: 1) { _ in 0 }
+        XCTAssertNil(fine.needYouTitle)
+        let one = PanelOverview.build(groups: [group("a", .broken)], agentCount: 1) { _ in 0 }
+        XCTAssertEqual(one.needYouTitle, "1 needs you")
+        XCTAssertEqual(one.needLine, "1 broken")
+        let two = PanelOverview.build(groups: [group("a", .broken), group("b", .degraded, reason: "No answer in 10 s")],
+                                      agentCount: 1) { _ in 0 }
+        XCTAssertEqual(two.needYouTitle, "2 need you")
+    }
+
+    // MARK: - The Servers list's columns (1.19)
+
+    func testAServerRowHasItsCallsAndItsToolsInTwoColumns() {
+        let counts = RowCounts(tools: 54, hidden: 45, calls: 1_204, window: .thirtyDays)
+        XCTAssertEqual(counts.callsNumber, "1,204")
+        XCTAssertEqual(counts.callsUnit, "calls")
+        XCTAssertEqual(counts.toolsNumber, "9/54")
+        XCTAssertEqual(counts.toolsUnit, "tools")
+        XCTAssertEqual(counts.toolsHelp, "9 of 54 tools on, 45 hidden")
+        XCTAssertEqual(counts.callsHelp, "1,204 calls in the last 30 days")
+        let one = RowCounts(tools: 1, calls: 1, window: .allTime)
+        XCTAssertEqual(one.callsUnit, "call")
+        XCTAssertEqual(one.toolsUnit, "tool")
+        XCTAssertEqual(one.toolsNumber, "1")
+        XCTAssertEqual(one.callsHelp, "1 call on record")
+    }
+
+    func testARowWithNoRecordShowsNoNumberAndSaysWhy() {
+        let counts = RowCounts(tools: 3, calls: nil, noCallsReason: "No call count: its agents keep no record", window: .thirtyDays)
+        XCTAssertNil(counts.callsNumber, "a dash on the row, never a 0")
+        XCTAssertEqual(counts.callsHelp, "No call count: its agents keep no record")
+        XCTAssertNil(RowCounts(tools: 0).toolsNumber)
+    }
+
+    @MainActor
+    func testTheColumnsAreAsWideAsTheirWidestNumber() {
+        let rows = [RowCounts(tools: 3, calls: 12), RowCounts(tools: 54, hidden: 45, calls: 9_972), RowCounts(tools: 7, calls: nil)]
+        let columns = ServerColumns.measure(rows)
+        XCTAssertEqual(columns.callsNumber, Tokens.valueWidth(["9,972"]))
+        XCTAssertEqual(columns.toolsNumber, Tokens.valueWidth(["9/54"]))
+        XCTAssertGreaterThan(columns.toolsWidth, columns.toolsNumber)
+        XCTAssertNil(ServerColumns.measure([RowCounts(tools: 3), RowCounts(tools: 7)]).callsNumber,
+                     "no row has a count (Usage off): no calls column at all")
+    }
+
     func testOverviewNamesTwoKindsThenTheRest() {
         let needs = [
             group("a", .broken),

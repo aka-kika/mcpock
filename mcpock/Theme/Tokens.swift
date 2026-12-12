@@ -1,0 +1,92 @@
+import AppKit
+import SwiftUI
+
+/// The sizes, gaps and corners the panel and the card are drawn with
+/// (1.19, the polish round): one name per job, so the two windows can't
+/// drift. Colours stay in `ThemeColors`.
+enum Tokens {
+    // MARK: Type
+
+    /// A screen's own name: the server's name on top of its card.
+    static let typeField: CGFloat = 16
+    /// The big numbers on top of the panel.
+    static let typeNumber: CGFloat = 20
+    /// Body and row text.
+    static let typeRow: CGFloat = 12.5
+    /// A row's value on the right ("5/7 tools"), buttons.
+    static let typeValue: CGFloat = 12
+    /// Second lines and notes.
+    static let typeNote: CGFloat = 11
+    /// Section headings: semibold capitals.
+    static let typeLabel: CGFloat = 10.5
+    /// Paths.
+    static let typeCode: CGFloat = 10
+
+    // MARK: Space
+
+    /// Between two rows of a list.
+    static let rowGap: CGFloat = 2
+    /// Under a heading, before its rows.
+    static let spaceLabel: CGFloat = 10
+    /// Over and under a line, and between the card's blocks.
+    static let spaceDivider: CGFloat = 14
+    /// A row's hover fill starts this far from the window's edge.
+    static let rowInset: CGFloat = 10
+    /// Where text and icons start: every block keeps this edge, and the
+    /// lines run between it and its mirror on the right.
+    static let edge: CGFloat = 16
+    /// Inside a row: from its fill's edge to its content (`edge - rowInset`).
+    static let rowPadding: CGFloat = 6
+    static let heightRow: CGFloat = 28
+
+    // MARK: Corners and lines
+
+    static let radiusRow: CGFloat = 6
+    static let radiusCard: CGFloat = 9
+    static let hairline: CGFloat = 1
+
+    // MARK: Icons
+
+    /// What a row's icon is drawn in: a server's and an agent's alike.
+    static let iconRow: CGFloat = 14.5
+    /// The box that icon sits in, so names line up in both lists.
+    static let iconBox: CGFloat = 20
+    /// From the icon's box to the name.
+    static let iconGap: CGFloat = 10
+    /// A bare glyph button (the footer's, the sort control).
+    static let iconToggle: CGFloat = 13.5
+
+    // MARK: Hover
+
+    static let hoverIn: TimeInterval = 0.12
+    static let hoverOut: TimeInterval = 0.22
+
+    // MARK: Fonts
+
+    static let rowFont = Font.system(size: typeRow)
+    static let noteFont = Font.system(size: typeNote)
+    static let labelFont = Font.system(size: typeLabel, weight: .semibold)
+    /// Values are digits: they keep their width as they change.
+    static let valueFont = Font.system(size: typeValue).monospacedDigit()
+    /// The same font for AppKit, to measure a column before it is drawn.
+    static let valueNSFont = NSFont.monospacedDigitSystemFont(ofSize: typeValue, weight: .regular)
+
+    /// The widest of `strings` in the value font, rounded up: a column's
+    /// width, so every row's digits end on one line.
+    static func valueWidth(_ strings: [String]) -> CGFloat {
+        let attributes: [NSAttributedString.Key: Any] = [.font: valueNSFont]
+        let widest = strings.map { ($0 as NSString).size(withAttributes: attributes).width }.max() ?? 0
+        return widest.rounded(.up)
+    }
+}
+
+extension View {
+    /// Hover by the rules: colour only, quick in and slower out.
+    func tokenHover(_ isHovered: Binding<Bool>) -> some View {
+        onHover { inside in
+            withAnimation(.easeOut(duration: inside ? Tokens.hoverIn : Tokens.hoverOut)) {
+                isHovered.wrappedValue = inside
+            }
+        }
+    }
+}

@@ -425,6 +425,30 @@ final class UsageStoreTests: XCTestCase {
                        "a reader that found nothing: a real 0, never nil")
     }
 
+    /// The card's "since Jun 18" (1.19): the oldest day the server's agents
+    /// have any call on record, for any server.
+    func testFirstDayIsWhereTheAgentsRecordsStart() async {
+        let now = Date()
+        let day: TimeInterval = 86400
+        let code = [
+            UsageEvent(agent: "Code", server: "reed-md", date: now.addingTimeInterval(-3 * day)),
+            UsageEvent(agent: "Code", server: "github", date: now.addingTimeInterval(-90 * day)),
+        ]
+        let hermes = [UsageEvent(agent: "Hermes \u{00B7} scribe", server: "reed-md", date: now.addingTimeInterval(-200 * day))]
+        let store = UsageStore(readers: [FakeReader(agent: "Code", events: code), FakeReader(agent: "Hermes", events: hermes)],
+                               directory: directory, isHostingTests: true, defaults: defaults)
+        XCTAssertNil(store.firstDay(agents: ["Code"]), "nothing counted yet")
+        await store.start(knownServers: [])?.value
+
+        let today = UsageStore.dayIndex(for: now)
+        XCTAssertEqual(store.firstDay(agents: ["Code"]), UsageStore.dayIndex(for: now.addingTimeInterval(-90 * day)),
+                       "the agent's oldest call, whichever server it was for")
+        XCTAssertEqual(store.firstDay(agents: ["Code", "Hermes"]), UsageStore.dayIndex(for: now.addingTimeInterval(-200 * day)),
+                       "a profile's record counts for its agent")
+        XCTAssertNil(store.firstDay(agents: ["Cursor"]), "an agent with no call on record")
+        XCTAssertEqual(UsageStore.date(forDay: today).map { UsageStore.dayIndex(for: $0) }, today, "a day index reads back as its day")
+    }
+
     func testWindowMath() async {
         let now = Date()
         let day: TimeInterval = 86400

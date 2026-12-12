@@ -13,15 +13,15 @@ struct AskRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .top, spacing: 8) {
-                AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: 20)
+            HStack(alignment: .top, spacing: Tokens.iconGap) {
+                AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: Tokens.iconBox)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AskText.title(ask, namesServer: namesServer))
-                        .font(.system(size: 12.5))
+                        .font(Tokens.rowFont)
                         .foregroundStyle(theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(AskText.reason(ask))
-                        .font(.system(size: 11.5))
+                        .font(Tokens.noteFont)
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(AskText.when(ask, now: Date()))
@@ -37,12 +37,12 @@ struct AskRow: View {
                     answer(false)
                 }
             }
-            .padding(.leading, 28)
+            .padding(.leading, Tokens.iconBox + Tokens.iconGap)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill)
+            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
         }
         .accessibilityElement(children: .contain)
     }

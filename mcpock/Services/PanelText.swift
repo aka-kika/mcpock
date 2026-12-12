@@ -234,10 +234,52 @@ struct RowCounts: Equatable {
     var callsLine: String? {
         guard let calls else { return nil }
         let span = window.days.map { "in \($0) days" } ?? "all time"
-        return "\(calls.formatted(.number.locale(Locale(identifier: "en_US")))) call\(calls == 1 ? "" : "s") \(span)"
+        return "\(Self.grouped(calls)) call\(calls == 1 ? "" : "s") \(span)"
     }
 
     private var clampedHidden: Int { min(max(hidden, 0), tools) }
+
+    // MARK: The Servers list's columns (1.19)
+
+    /// Where a call count would be, for a server whose agents keep no record.
+    static let noCount = "\u{2013}"
+
+    /// The tools column's number: "5/7" when some are hidden, "7" when none
+    /// are; nil with nothing to count yet.
+    var toolsNumber: String? {
+        guard tools > 0 else { return nil }
+        let off = clampedHidden
+        return off > 0 ? "\(tools - off)/\(tools)" : "\(tools)"
+    }
+
+    var toolsUnit: String { tools == 1 ? "tool" : "tools" }
+
+    /// The calls column's number, "9,972"; nil with no call count.
+    var callsNumber: String? {
+        calls.map(Self.grouped)
+    }
+
+    var callsUnit: String { calls == 1 ? "call" : "calls" }
+
+    /// "9,972": the same on every Mac, whatever its region.
+    static func grouped(_ number: Int) -> String {
+        number.formatted(.number.locale(Locale(identifier: "en_US")))
+    }
+
+    /// The tooltip's first line: the tools in full words.
+    var toolsHelp: String {
+        guard tools > 0 else { return "" }
+        let off = clampedHidden
+        return off > 0 ? "\(tools - off) of \(tools) tools on, \(off) hidden" : "\(tools) tool\(tools == 1 ? "" : "s")"
+    }
+
+    /// The tooltip's second line: the calls and their window, or why there
+    /// is no count.
+    var callsHelp: String {
+        guard let calls else { return noCallsReason ?? "" }
+        let span = window.days.map { "in the last \($0) days" } ?? "on record"
+        return "\(Self.grouped(calls)) call\(calls == 1 ? "" : "s") \(span)"
+    }
 
     /// The tooltip: the same in full words.
     var help: String {

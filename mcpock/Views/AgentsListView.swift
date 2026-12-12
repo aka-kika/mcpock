@@ -30,11 +30,11 @@ struct AgentsListView: View {
         let dividerBefore = firstDimmedIndex
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 2) {
+                LazyVStack(alignment: .leading, spacing: Tokens.rowGap) {
                     ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
                         if index == dividerBefore {
-                            Rectangle().fill(theme.divider).frame(height: 1)
-                                .padding(.horizontal, 8)
+                            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
+                                .padding(.horizontal, Tokens.rowPadding)
                                 .padding(.vertical, 4)
                         }
                         AgentRowView(
@@ -55,8 +55,9 @@ struct AgentsListView: View {
                         AccountSectionsView(panel: panel, theme: theme)
                     }
                 }
-                .padding(.horizontal, 6)
-                .padding(.top, 6)
+                // The first name's ink starts a line's room under the rule.
+                .padding(.horizontal, Tokens.rowInset)
+                .padding(.top, 8)
                 .padding(.bottom, 8)
             }
             .panelScrollIndicators()
@@ -105,10 +106,11 @@ private struct AgentRowView: View {
     let toggle: () -> Void
     @State private var isHovered = false
 
-    static let badgeSize: CGFloat = 20
-    static let rowHeight: CGFloat = 36
-    /// Where the expanded content starts: past the badge.
-    static let contentIndent: CGFloat = 30
+    static let badgeSize: CGFloat = Tokens.iconBox
+    static let rowHeight: CGFloat = Tokens.heightRow
+    /// Where the expanded content starts: its rows' marks stand under the
+    /// agent's name (the row's inset, the badge, the gap, less a row's own inset).
+    static let contentIndent: CGFloat = Tokens.iconBox + Tokens.iconGap
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -117,10 +119,10 @@ private struct AgentRowView: View {
                 // a mark when one of its servers needs you, one value in
                 // words, chevron. No second line, no bar; the calls are in
                 // the tooltip and on the open agent's first line.
-                HStack(spacing: 10) {
+                HStack(spacing: Tokens.iconGap) {
                     AgentBadgeView(badge: AgentBadge.forLabel(section.agent), theme: theme, size: Self.badgeSize)
                     Text(section.displayName)
-                        .font(.system(size: 13, weight: .medium))
+                        .font(.system(size: Tokens.typeRow, weight: .medium))
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
                         // The name keeps its room beside the value (review 12 Nov).
@@ -132,40 +134,39 @@ private struct AgentRowView: View {
                     }
                     if section.servers.isEmpty {
                         Text("No servers")
-                            .font(.system(size: 11.5))
+                            .font(Tokens.valueFont)
                             .foregroundStyle(theme.textTertiary)
                     } else {
                         RowCountsLabel(counts: agentCounts, theme: theme,
                                        extraHelp: AgentSections.problemText(section))
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
+                    Image(systemName: "chevron.forward")
+                        .font(.system(size: Tokens.typeCode, weight: .semibold))
                         .foregroundStyle(theme.textTertiary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, Tokens.rowPadding)
                 .frame(height: Self.rowHeight)
                 .background {
                     // The arrow keys are on this agent (1.10.4).
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                         .fill(panel.selectedAgent == section.agent ? theme.rowSelected : .clear)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .onHover { isHovered = $0 }
+            .tokenHover($isHovered)
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .contextMenu { agentMenu }
 
             if isOpen {
                 expanded
-                    .padding(.leading, Self.contentIndent + 2)
-                    .padding(.trailing, 4)
-                    .padding(.bottom, 10)
+                    .padding(.leading, Self.contentIndent)
+                    .padding(.bottom, Tokens.spaceLabel)
             }
         }
         .background {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
+            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                 .fill(isOpen ? theme.rowHighlight : (isHovered ? theme.rowHighlight : .clear))
         }
         .opacity(isDimmed && !isOpen ? 0.45 : 1)
@@ -222,21 +223,21 @@ private struct AgentRowView: View {
     private var expanded: some View {
         let isFoldExpanded = panel.expandedFoldAgents.contains(section.agent)
         let fold = AgentSections.ServerFold.shown(section.listed, expanded: isFoldExpanded)
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: Tokens.rowGap) {
             // The agent's calls, off the row since 22 Nov.
             if let calls = agentCounts.callsLine {
                 Text(calls)
-                    .font(Theme.caption)
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textTertiary)
-                    .padding(.leading, 6)
-                    .padding(.bottom, 3)
+                    .padding(.leading, Tokens.rowPadding)
+                    .padding(.bottom, 2)
             }
             if let line = section.emptyLine {
                 Text(line)
                     .font(Theme.caption)
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 6)
+                    .padding(.leading, Tokens.rowPadding)
                     .padding(.vertical, 2)
             }
             ForEach(fold.rows) { server in
@@ -275,7 +276,7 @@ private struct AgentRowView: View {
                 }
                 // Lines up with the server names: the row's 6pt inset, the
                 // mark, then the 8pt gap.
-                .padding(.leading, 6 + HealthMark.boxSize + 8)
+                .padding(.leading, Tokens.rowPadding + HealthMark.boxSize + 8)
             }
             // With the toggle pressed only the problems are listed; say what else
             // is there. With it off every server is listed already.
@@ -283,14 +284,14 @@ private struct AgentRowView: View {
                 Text(AgentSections.restText(section))
                     .font(Theme.caption)
                     .foregroundStyle(theme.textTertiary)
-                    .padding(.leading, HealthMark.boxSize + 14)
+                    .padding(.leading, Tokens.rowPadding + HealthMark.boxSize + 8)
                     .padding(.top, 4)
                     .padding(.bottom, 2)
             }
             if !section.paths.isEmpty {
-                Rectangle().fill(theme.divider).frame(height: 1)
+                Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
                     .padding(.top, 6)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, Tokens.rowPadding)
             }
             // The config file(s), path only (round 8: no "Open config" button;
             // right-click has the shared menu, opening is its last item).
@@ -311,18 +312,18 @@ private struct AgentPathLine: View {
 
     var body: some View {
         Text(CardText.shortPath(path))
-            .font(.system(size: 10.5, design: .monospaced))
+            .font(.system(size: Tokens.typeCode, design: .monospaced))
             .foregroundStyle(theme.textTertiary)
             .lineLimit(1)
             .truncationMode(.middle)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, Tokens.rowPadding)
             .padding(.vertical, 3)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                     .fill(isHovered ? theme.rowHighlight : .clear)
             }
-            .onHover { isHovered = $0 }
+            .tokenHover($isHovered)
             .configPathActions(path)
             .accessibilityAddTraits(.isButton)
             .configPathAccessibilityActions(path)
@@ -368,7 +369,7 @@ private struct AgentServerRow: View {
                 HStack(spacing: 8) {
                     HealthMark(state: server.mark ?? server.state, theme: theme, checking: isChecking)
                     Text(server.name)
-                        .font(.system(size: 12.5))
+                        .font(Tokens.rowFont)
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
                     if isPinned {
@@ -378,29 +379,29 @@ private struct AgentServerRow: View {
                             .accessibilityLabel("Pinned")
                     }
                     Spacer(minLength: 0)
-                    RowCountsLabel(counts: counts, theme: theme, size: 11,
+                    RowCountsLabel(counts: counts, theme: theme, size: Tokens.typeNote,
                                    noTools: server.state == .broken && (group?.tools.isEmpty ?? true))
                 }
                 if let note = server.note {
                     Text(note)
-                        .font(Theme.caption)
+                        .font(Tokens.noteFont)
                         .foregroundStyle(noteColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .padding(.leading, HealthMark.boxSize + 8)
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, Tokens.rowPadding)
             .padding(.vertical, 5)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: Tokens.heightRow, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                     .fill(isSelected ? theme.rowSelected : (isHovered ? theme.rowHighlight : .clear))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .tokenHover($isHovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .contextMenu {

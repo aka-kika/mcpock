@@ -16,11 +16,11 @@ struct ServerRowActions {
     let askAgent: () -> Void
 }
 
-/// One server in the list (premium look, 22 Nov): its mono icon, which also
-/// carries the state, the name, pin, and one value on the right (the tool
-/// count in words); for a row that needs you, a short reason in the state's
-/// colour underneath. Tools and the full error moved to the detail card,
-/// so the row no longer expands.
+/// One server in the list (premium look, 22 Nov; the polish round, 1.19): its
+/// mono icon, which also carries the state, the name, pin, and on the right
+/// its calls in the Usage window and its tool count, each in its own column;
+/// for a row that needs you, a short reason in the state's colour underneath.
+/// Tools and the full error are on the detail card, so the row never expands.
 struct ServerRowView: View {
     let group: ServerGroup
     let theme: ThemeColors
@@ -30,25 +30,27 @@ struct ServerRowView: View {
     var isChecking = false
     /// An agent asks about this server (1.16): a small dot after the name.
     var asksYou = false
-    /// The row's one value, "5/7 tools" (22 Nov); the calls are in its tooltip.
+    /// The row's values: "312 calls" and "5/7 tools".
     var counts = RowCounts(tools: 0)
+    /// The list's two columns, so every row's digits end on one line.
+    var columns = ServerColumns()
     let actions: ServerRowActions
     @State private var isHovered = false
 
-    /// Where the second line starts: past the health mark and its gap.
-    static let noteIndent: CGFloat = 18 + 10
+    /// Where the second line starts: under the name, past the icon and its gap.
+    static let noteIndent: CGFloat = Tokens.iconBox + Tokens.iconGap
 
     var body: some View {
         Button(action: actions.select) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: Tokens.rowGap) {
+                HStack(spacing: Tokens.iconGap) {
                     // The icon carries the state (22 Nov): no dot on a fine server.
                     ServerIconView(icon: ServerIcons.icon(for: group), theme: theme,
                                    badge: ServerIconView.badgeState(for: HealthMark.markState(for: group)),
                                    checking: isChecking, word: HealthMark.word(for: group))
 
                     Text(group.name)
-                        .font(Theme.body)
+                        .font(Tokens.rowFont)
                         .foregroundStyle(theme.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -76,7 +78,7 @@ struct ServerRowView: View {
                     if isHovered && PanelSections.needsYou(group) {
                         Button(action: actions.checkAgain) {
                             Image(systemName: "arrow.clockwise")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: Tokens.typeNote, weight: .medium))
                                 .foregroundStyle(theme.textSecondary)
                                 .frame(width: 18, height: 18)
                                 .contentShape(Rectangle())
@@ -86,40 +88,41 @@ struct ServerRowView: View {
                         .accessibilityLabel(CardAction.checkAgain.title)
                     }
 
-                    // One value (22 Nov): the count in words. The agents and
-                    // the calls are in the tooltip and on the card.
-                    RowCountsLabel(counts: counts, theme: theme, noTools: Self.showsNoTools(group),
-                                   extraHelp: Self.usedBy(group))
+                    // Two values (1.19, Kika: "im missing where we have the
+                    // numbers of calls per server"): the calls, then the tools.
+                    ServerRowValues(counts: counts, columns: columns, theme: theme,
+                                    noTools: Self.showsNoTools(group), extraHelp: Self.usedBy(group))
                 }
+                .frame(height: Tokens.iconBox)
 
                 if let note = ShortReason.line(for: group) {
                     Text(note)
-                        .font(Theme.caption)
+                        .font(Tokens.noteFont)
                         .foregroundStyle(noteColor)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .padding(.leading, Self.noteIndent)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Tokens.rowPadding)
+            .padding(.vertical, (Self.minHeight - Tokens.iconBox) / 2)
             .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                     .fill(fill)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .tokenHover($isHovered)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityAction(named: CardAction.checkAgain.title, actions.checkAgain)
         .contextMenu { ServerContextMenu(group: group, isPinned: isPinned, actions: actions) }
     }
 
-    /// Every row is at least this tall, so one-line rows line up (22 Nov).
-    static let minHeight: CGFloat = 36
+    /// Every row is at least this tall, so one-line rows line up.
+    static let minHeight: CGFloat = Tokens.heightRow
 
     /// A broken server that never gave its tools reads "No tools" (22 Nov,
     /// Kika's pick), where a lone dim call count used to stand.
@@ -154,15 +157,106 @@ struct ServerRowView: View {
 
 }
 
-/// A row's one value (premium look, 22 Nov, Kika's picks): the count in
-/// words, "5/7 tools", "29 servers", or "No tools" for a broken server
-/// that never gave any. One view for server rows on both tabs and the
-/// agents' own rows, so the same thing always looks the same; the calls and
-/// the rest are in the tooltip.
+/// The Servers list's two value columns (1.19), measured once for the whole
+/// list: each number is set flush right in its column and each word starts
+/// on one line under the other, so 45 rows read as a table without a grid.
+struct ServerColumns: Equatable {
+    /// The calls column's number width; nil leaves the column out (Usage
+    /// off, or nothing counted yet).
+    var callsNumber: CGFloat? = nil
+    /// The tools column's number width ("28/30").
+    var toolsNumber: CGFloat = 0
+
+    static let callsUnit = Tokens.valueWidth(["calls"])
+    static let toolsUnit = Tokens.valueWidth(["tools"])
+    /// Between a number and its word.
+    static let unitGap: CGFloat = 3
+    /// Between the two columns.
+    static let gap: CGFloat = 12
+
+    /// The whole tools column, for "No tools".
+    var toolsWidth: CGFloat { toolsNumber + Self.unitGap + Self.toolsUnit }
+
+    static func measure(_ counts: [RowCounts]) -> ServerColumns {
+        let calls = counts.compactMap(\.callsNumber)
+        return ServerColumns(
+            callsNumber: calls.isEmpty ? nil : Tokens.valueWidth(calls + [RowCounts.noCount]),
+            toolsNumber: Tokens.valueWidth(counts.compactMap(\.toolsNumber))
+        )
+    }
+}
+
+/// A server row's right side: "312 calls" and "5/7 tools", each number and
+/// each word in its own fixed column. A server whose agents keep no record
+/// shows a dash where the calls would be, never a 0.
+struct ServerRowValues: View {
+    let counts: RowCounts
+    let columns: ServerColumns
+    let theme: ThemeColors
+    /// "No tools", in the broken text tone, in place of the tool count.
+    var noTools = false
+    /// A second tooltip line ("Used by Claude Code, Cursor").
+    var extraHelp: String? = nil
+
+    private var help: String {
+        var lines = [noTools ? "No tools: it never answered" : counts.toolsHelp]
+        if columns.callsNumber != nil || counts.calls != nil { lines.append(counts.callsHelp) }
+        lines.append(extraHelp ?? "")
+        return lines.filter { !$0.isEmpty }.joined(separator: "\n")
+    }
+
+    var body: some View {
+        HStack(spacing: ServerColumns.gap) {
+            if let width = columns.callsNumber {
+                cell(number: counts.callsNumber ?? RowCounts.noCount, unit: counts.callsNumber == nil ? "" : counts.callsUnit,
+                     numberWidth: width, unitWidth: ServerColumns.callsUnit,
+                     numberColor: counts.callsNumber == nil ? theme.textDim : theme.textSecondary)
+            }
+            if noTools {
+                Text("No tools")
+                    .font(Tokens.valueFont)
+                    .foregroundStyle(theme.badText)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .frame(width: columns.toolsWidth, alignment: .trailing)
+            } else {
+                cell(number: counts.toolsNumber ?? "", unit: counts.toolsNumber == nil ? "" : counts.toolsUnit,
+                     numberWidth: columns.toolsNumber, unitWidth: ServerColumns.toolsUnit,
+                     numberColor: theme.textSecondary)
+            }
+        }
+        .help(help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(help)
+    }
+
+    private func cell(number: String, unit: String, numberWidth: CGFloat, unitWidth: CGFloat,
+                      numberColor: Color) -> some View {
+        HStack(spacing: ServerColumns.unitGap) {
+            Text(number)
+                .foregroundStyle(numberColor)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(width: numberWidth, alignment: .trailing)
+            Text(unit)
+                .foregroundStyle(theme.textTertiary)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(width: unitWidth, alignment: .leading)
+        }
+        .font(Tokens.valueFont)
+    }
+}
+
+/// A row's one value on the Agents tab (premium look, 22 Nov, Kika's picks):
+/// the count in words, "5/7 tools", "29 servers", or "No tools" for a broken
+/// server that never gave any. One view for the agents' own rows and the
+/// servers inside them; the calls are in the tooltip there. The Servers list
+/// has two columns instead (`ServerRowValues`).
 struct RowCountsLabel: View {
     let counts: RowCounts
     let theme: ThemeColors
-    var size: CGFloat = 11.5
+    var size: CGFloat = Tokens.typeValue
     /// "No tools", in the broken text tone, in place of the count.
     var noTools = false
     /// A second tooltip line ("Used by Claude Code, Cursor").
@@ -176,7 +270,7 @@ struct RowCountsLabel: View {
     var body: some View {
         if let text = noTools ? "No tools" : counts.words {
             Text(text)
-                .font(.system(size: size, design: .rounded).monospacedDigit())
+                .font(.system(size: size).monospacedDigit())
                 .foregroundStyle(noTools ? theme.badText : theme.textSecondary)
                 .lineLimit(1)
                 .fixedSize()
