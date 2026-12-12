@@ -14,9 +14,18 @@
 
 <p align="center"><a href="https://mcpock.com">mcpock.com</a> · <a href="https://github.com/aka-kika/mcpock/releases/latest">latest release</a></p>
 
-A native macOS menu bar app that checks every MCP server your AI agents use and tells you which ones are broken, slow, waiting for a sign-in, or set up differently from one agent to the next. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 18 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers. You can turn a server or a single tool off per agent from one place; mcpock changes a config only when you flip a switch, and shows you the change first.
+A small Mac menu bar app for the MCP servers your AI agents use: see what is broken, turn servers on and off per agent, and hide the tools you never use, so they stop loading every time. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 18 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers: fine, broken, slow, waiting for a sign-in, or set up differently from one agent to the next. It changes a config only when you flip a switch, and shows you the change first.
 
-![mcpock's panel in dark mode (made-up demo servers). Left, the Agents tab: three numbers on top in three equal cells with a thin line between them (14 servers, 27 of 30 tools on, 337 calls in 30 days), the line "4 servers need you" under them, ending in "1 broken · 3 need you", then the Cursor agent open with its three servers, and one line for each other agent with how many of its servers are on. Middle, the card of the broken postgres server: its calls ("3 calls since Nov 22"), its error, Ask an agent and Copy errors. Right, the Servers tab: the four servers that need you first, each with its icon and a small state mark, then all servers, each with its calls and its tools in two columns ("60 calls", "6/8 tools").](docs/images/mcpock-hero-dark.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-panel-servers-dark.png">
+    <img src="docs/images/mcpock-panel-servers-light.png" width="380" align="top" alt="mcpock's panel on the Servers tab, with made-up demo servers. Three numbers on top: 14 servers in 7 agents, 27 of 30 tools on, 337 calls in 30 days. Under them the line &quot;4 servers need you&quot;, ending in &quot;1 broken · 3 need you&quot;. Then the list: under Needs you, postgres (quit on start), figma (slow), notion (needs sign-in) and stripe (set up differently in Cursor and Claude Desktop); under All servers, brave-search, context7, filesystem and github, each with its icon, its calls and its tools, such as &quot;60 calls&quot; and &quot;6/8 tools&quot;.">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-card-broken-dark.png">
+    <img src="docs/images/mcpock-card-broken-light.png" width="340" align="top" alt="The card of the broken demo server postgres: a red diamond and the word Broken, &quot;3 calls since Nov 22&quot;, a box &quot;Why it is broken&quot; with the error from Codex (connect ECONNREFUSED 127.0.0.1:5432), the next step in plain words, a link that shows the config file in Finder, and the buttons Ask an agent and Copy errors. Below: the one agent that uses it, with its config file, and Check again, Pin and Hide.">
+  </picture>
+</p>
 
 - macOS 26 or later, Apple Silicon. Lives in the menu bar only: no Dock icon, no window.
 - Swift and SwiftUI, one dependency (Sparkle, for signed updates).
@@ -47,7 +56,12 @@ The menu bar icon stays plain while all is fine; no numbers, no blinking, no not
 
 ## One line per agent
 
-![mcpock in light mode (made-up demo servers), three views side by side, each with three numbers on top in three equal cells (14 servers, 27 of 30 tools on, 337 calls in 30 days) and the line "4 servers need you" under them. The Agents tab: seven agents, each with its logo, a ring or diamond when one of its servers needs you, and a count such as "2/3 servers". The Servers tab: the four servers that need you with their reasons, then all servers, each with its calls and its tools in two columns ("60 calls", "6/8 tools"; a dash where there is no tool list). The Agents tab scrolled down: the Claude account section with three connectors (one not answering, one off in a project, one fine with "41 calls") and the Managed online section with Grok web, ChatGPT and Cursor cloud.](docs/images/mcpock-tabs-light.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-panel-agents-dark.png">
+    <img src="docs/images/mcpock-panel-agents-light.png" width="380" alt="mcpock's panel on the Agents tab, with made-up demo data. The same three numbers on top and the line &quot;4 servers need you&quot;. Then one line per agent, each with its logo: Claude Desktop, Codex / ChatGPT desktop, Cursor, Goose, Hermes, Claude Code and Grok, with a ring or a diamond where one of its servers needs you and a count such as &quot;2/3 servers&quot;. Under them the Claude account section with three connectors: Linear not answering, Canva off in a project, Gmail fine with 41 calls.">
+  </picture>
+</p>
 
 The panel opens on the **Agents** tab: one line per agent, the ones that need you first, each saying how many of its servers are on ("21/29 servers"). Open one to see its servers and its config file. Turn on **Usage counts** in Settings > General to see how many times each agent called its servers in the last 30 days, on the open agent's first line, and each tool's calls on a server's card (read from Claude Code, Grok, Cursor and Hermes history on your Mac; off on a new install, while an install from before 1.13 that never touched the setting kept counting).
 
@@ -56,7 +70,7 @@ Two more sections follow the agents, for servers that are not in a file on your 
 - **Claude account:** the claude.ai connectors of your account, as Claude Code lists them: connected, not answering, needs sign-in, or off in a project, and with Usage counts on, how many times Claude Code called each. Off until you turn on **Include claude.ai connectors** in Settings > Agents, because mcpock has to ask Claude Code, and Claude Code starts its servers to answer. It asks at most every 30 minutes.
 - **Managed online:** Grok web, ChatGPT, Cursor cloud and Gemini keep their servers on their own sites, where mcpock can't check them. Each gets a row that opens its page; type their server names in Settings > Agents if you want them listed.
 
-<p align="center"><img src="docs/images/mcpock-widgets-dark.png" width="860" alt="mcpock's four desktop widgets in dark mode: Status, a ring of all servers with the number that need you inside; Problems, the same ring beside the three servers that need you, each with its agent and its state; Agents in small and medium, a ring per agent with the agent's logo inside, green for servers that are fine, amber and red slivers for the ones that need you."></p>
+<p align="center"><img src="docs/images/mcpock-desktop-widgets-dark.png" width="524" alt="mcpock's four desktop widgets in dark mode, with demo data. Status (small): a ring of all servers with the number 4 inside, &quot;need you&quot;, and &quot;14 in use · 3 tools off&quot;. Problems (medium): the same ring beside the three servers that need you, postgres not answering, figma slow, notion needs sign-in, each with its agent. Agents (small and medium): a ring per agent with the agent's logo inside, green for servers that are fine, amber and red parts for the ones that need you, and under each how many servers it has."></p>
 
 Desktop widgets show the same at a glance: **Status** (small), **Problems** (medium) and **Agents** (small and medium). Right-click the desktop, **Edit Widgets…**, and search for mcpock.
 
@@ -68,19 +82,17 @@ When a server drops inside a Claude Code session that is still open, its row say
 
 ## You flip the switches
 
-![Dark mode. Left, the github card (demo data): its calls under the name ("60 calls in 30 days · 91 since Oct 18"), "Tools, 6/8 on", the four tools in use with their calls, and two folds, tools not used in 30 days and hidden tools. Middle, the Servers tab searched for "github", the row reading "60 calls" and "6/8 tools". Right, the card of a made-up server after one tool was turned off: Claude Code says "1 tool hidden", Cursor says "1 tool hidden through mcpock's filter", then five tools, each with its switch, and "Hidden, 1" at the end.](docs/images/mcpock-tools-dark.png)
-
 A switch beside each agent on a server's card turns that server on or off there, and a switch beside each tool hides that tool from your agents. mcpock uses each agent's own setting where it has one (Claude Code's blocked and deny lists, `enabled` and `disabled_tools` lines in Codex, Grok, Goose, Hermes (its profiles too) and OpenCode, `disabled` in Cline), shows you the change first and saves a backup of the file. Claude Desktop, Cursor, VS Code and Windsurf have no off setting, so a server you turn off there waits in mcpock's own folder and moves back when you turn it on, into the same place in the file it came from. Nothing is deleted, and one click turns it back.
+
+The switches work in 11 agents: Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Cline, Codex, Grok, Goose, Hermes and OpenCode. The other 7 that mcpock reads (Antigravity, Continue, Grok Bot, Kimi Code, MiniMax, aka and Tinycast) are read only: mcpock checks their servers and shows what is wrong, and changes nothing there.
 
 Agents can't flip a switch. They can only ask: an ask shows on the server's card with its reason and Yes and No, and only your Yes changes anything, through the same sheet. Everything else mcpock does only reads.
 
 ## Hide single tools where the agent can't
 
-![Three steps in light mode, on a made-up server. First, its card with a notice above the tools: "Cursor can't hide single tools. mcpock's filter can." and a Set up button. Second, the sheet that asks first: what changes in Cursor's file, when it counts, and Use the Filter. Third, the card afterwards: 5/6 tools on, each tool with its switch, one hidden.](docs/images/mcpock-filter-steps-light.png)
-
 Cursor, Claude Desktop, VS Code, Cline and Windsurf have no setting for hiding one tool of a server. For those, a server's card offers mcpock's **filter**: press **Set up**, read the change, confirm. That agent then starts mcpock's small helper, the helper starts the server and leaves out the tools you turn off. The server's own command, arguments and keys stay in the entry, word for word, and **Remove** on the card puts the entry back as it was.
 
-The filter is for servers that run as a command. Its entry holds the path of mcpock.app, so remove the filter before you move or delete mcpock; until then that agent can't start the server, and mcpock shows it as broken and says why.
+The filter is for servers that run as a command, not for remote ones (a URL). Its entry holds the path of mcpock.app, so remove the filter before you move or delete mcpock; until then that agent can't start the server, and mcpock shows it as broken and says why.
 
 ## Connect an agent
 
@@ -147,8 +159,6 @@ Needs macOS 26 or later on Apple Silicon. Launch it and look for its icon in the
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the module map, one refresh step by step, the rules that must not regress.
 - [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md): Sparkle, the agent logos and the server icons, with their licenses.
 - [docs/THANKS.md](docs/THANKS.md): the open-source Mac apps mcpock's interface learned from, with thanks to their authors.
-- [docs/images/1.19/](docs/images/1.19/): the panel and the card as they look since 1.19, in light and dark, as single pictures.
-- [docs/images/1.18/](docs/images/1.18/): Settings and the filter sheets (unchanged), and the panel and card as they were in 1.18.
 - [docs/release-notes/](docs/release-notes/): what changed in each version.
 
 ## Release
