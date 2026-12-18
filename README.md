@@ -14,7 +14,7 @@
 
 <p align="center"><a href="https://mcpock.com">mcpock.com</a> · <a href="https://github.com/aka-kika/mcpock/releases/latest">latest release</a></p>
 
-A small Mac menu bar app for the MCP servers your AI agents use: see what is broken, turn servers on and off per agent, and hide the tools you never use, so they stop loading every time. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 18 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers: fine, broken, slow, waiting for a sign-in, or set up differently from one agent to the next. It changes a config only when you flip a switch, and shows you the change first.
+A small Mac menu bar app for the MCP servers your AI agents use: see what is broken, turn servers on and off per agent, and hide the tools you never use, so they stop loading every time. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 19 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers: fine, broken, slow, waiting for a sign-in, or set up differently from one agent to the next. It changes a config only when you flip a switch, and shows you the change first.
 
 <p align="center">
   <picture>
@@ -84,7 +84,7 @@ When a server drops inside a Claude Code session that is still open, its row say
 
 A switch beside each agent on a server's card turns that server on or off there, and a switch beside each tool hides that tool from your agents. mcpock uses each agent's own setting where it has one (Claude Code's blocked and deny lists, `enabled` and `disabled_tools` lines in Codex, Grok, Goose, Hermes (its profiles too) and OpenCode, `disabled` in Cline), shows you the change first and saves a backup of the file. Claude Desktop, Cursor, VS Code and Windsurf have no off setting, so a server you turn off there waits in mcpock's own folder and moves back when you turn it on, into the same place in the file it came from. Nothing is deleted, and one click turns it back.
 
-The switches work in 11 agents: Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Cline, Codex, Grok, Goose, Hermes and OpenCode. The other 7 that mcpock reads (Antigravity, Continue, Grok Bot, Kimi Code, MiniMax, aka and Tinycast) are read only: mcpock checks their servers and shows what is wrong, and changes nothing there.
+The switches work in 11 agents: Claude Code, Claude Desktop, Cursor, Windsurf, VS Code, Cline, Codex, Grok, Goose, Hermes and OpenCode. The other 8 that mcpock reads (Antigravity, Continue, Grok Bot, Kimi Code, MiniMax, Muse Code, aka and Tinycast) are read only: mcpock checks their servers and shows what is wrong, and changes nothing there.
 
 Agents can't flip a switch. They can only ask: an ask shows on the server's card with its reason and Yes and No, and only your Yes changes anything, through the same sheet. Everything else mcpock does only reads.
 

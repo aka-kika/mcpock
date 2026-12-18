@@ -159,11 +159,29 @@ final class ClaudeConnectorsTests: XCTestCase {
     // MARK: - Managed online
 
     func testOnlyProductsWithAnAgentOnThisMacAreListed() {
-        XCTAssertEqual(ManagedOnline.shown(localAgents: ["Cursor", "Code", "Codex"], enabled: true).map(\.id), ["chatgpt", "cursor"])
-        XCTAssertEqual(ManagedOnline.shown(localAgents: ["Grok Bot", "Hermes \u{00B7} scribe"], enabled: true).map(\.id), ["grok"])
-        XCTAssertEqual(ManagedOnline.shown(localAgents: ["gemini"], enabled: true).map(\.id), ["gemini"])
-        XCTAssertTrue(ManagedOnline.shown(localAgents: ["Goose"], enabled: true).isEmpty)
-        XCTAssertTrue(ManagedOnline.shown(localAgents: ["Cursor"], enabled: false).isEmpty, "turned off in Settings")
+        // No app or folder on this Mac counts: only the agents named.
+        func shown(_ agents: [String], enabled: Bool = true) -> [String] {
+            ManagedOnline.shown(localAgents: agents, enabled: enabled, exists: { _ in false }).map(\.id)
+        }
+        XCTAssertEqual(shown(["Cursor", "Code", "Codex"]), ["chatgpt", "cursor"])
+        XCTAssertEqual(shown(["Grok Bot", "Hermes \u{00B7} scribe"]), ["grok"])
+        XCTAssertEqual(shown(["gemini"]), ["gemini"])
+        XCTAssertEqual(shown(["Muse Code"]), ["muse"])
+        XCTAssertTrue(shown(["Goose"]).isEmpty)
+        XCTAssertTrue(shown(["Cursor"], enabled: false).isEmpty, "turned off in Settings")
+    }
+
+    /// Muse keeps its connectors on Meta's cloud computer, and Muse Code may
+    /// have no server here: the app or the folder is enough for the row.
+    func testMuseIsListedOnceItsAppOrFolderIsHere() {
+        let home = NSHomeDirectory()
+        for marker in ["/Applications/Muse.app", home + "/Applications/Muse.app", home + "/.config/muse"] {
+            let shown = ManagedOnline.shown(localAgents: ["Goose"], enabled: true, exists: { $0 == marker })
+            XCTAssertEqual(shown.map(\.id), ["muse"], marker)
+        }
+        XCTAssertTrue(ManagedOnline.shown(localAgents: ["Goose"], enabled: false, exists: { _ in true }).isEmpty)
+        // No other product is listed for an app alone.
+        XCTAssertEqual(ManagedOnline.shown(localAgents: [], enabled: true, exists: { _ in true }).map(\.id), ["muse"])
     }
 
     func testEveryManagedAgentHasARealWebAddress() {

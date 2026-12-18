@@ -187,7 +187,7 @@ For agents with no setting for hiding single tools (Cursor, Claude Desktop, VS C
 | File | Role |
 |------|------|
 | `Services/ClaudeConnectors.swift` | The Claude account's connectors, as Claude Code lists them: `claude mcp list` parsed for the `claude.ai …` lines (name, host only, state), off by default. Asked when the panel opens and the last ask is older than 30 minutes (the time and the list are saved), on Refresh, and never while mcpock's own check runs. Never written |
-| `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Cursor cloud, Gemini): a row per product with an agent on this Mac, a link, and the server names she typed. Nothing is read or checked |
+| `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Cursor cloud, Gemini, Muse): a row per product with an agent on this Mac (or, for Muse, its app or folder), a link, and the server names she typed. Nothing is read or checked |
 | `Views/AccountSectionsView.swift` | The two sections under the agents |
 
 ### Asks from agents (1.16)
@@ -235,7 +235,7 @@ per-agent widget; it's the same rows `AgentSections.build` gives the tab.
 |------|------|
 | `mcpock-mcp/main.swift` | stdin loop: one JSON-RPC line in, at most one out |
 | `Shared/MCPockStatus.swift` | The status file's model (schema 1). Compiled into the app and the helper |
-| `Shared/MCPStatusServer.swift` | `initialize`, `ping`, `tools/list`, `tools/call`, empty resources/prompts |
+| `Shared/MCPStatusServer.swift` | `initialize`, `ping`, `tools/list`, `tools/call`, empty resources/prompts; and the same without a handshake (spec 2026-07-28): `server/discover`, requests with their version in `_meta`, results with `resultType`, the server's name and, on lists, `ttlMs` and `cacheScope` |
 | `Shared/StatusReport.swift` | The text answers of `mcpock_status`, `mcpock_problems`, `mcpock_server` and `mcpock_switches` (1.14: what is off, and where; 1.16: tool calls, asks), and `mcpock_ask`'s checks and answer, including "isn't running" and "results are old" |
 
 The helper also compiles `MCPJSONRPC.swift` and `Models.swift` from the app
@@ -307,11 +307,25 @@ resolve command (PATH, ~, env; app-bundle binary → ELECTRON_RUN_AS_NODE=1)
 On failure the reason includes the exit code and the tail of stderr, for
 example `Non-zero exit (1) — Error: MISSING_API_KEY`.
 
+**Servers with no handshake.** The MCP spec of 2026-07-28 drops `initialize`:
+every request carries its version in `_meta`, and a server answers
+`server/discover`. The probe still opens with `initialize`, which every older
+server needs. Only when that is refused does it send `server/discover`
+(3 s to answer on stdio): a result that lists a version from 2026-07-28 on, or
+one of the spec's own error codes (-32020 to -32099), is such a server, and
+`tools/list` then goes out with the version in `_meta` and no
+`notifications/initialized`. One that names another version is asked once more
+with it. Any other answer, or none, leaves the error the server gave to
+`initialize` (`MCPJSONRPC.discoverOutcome`).
+
 **HTTP probe.** `initialize` (POST) → keep `Mcp-Session-Id` → replay it and
 `MCP-Protocol-Version` on the next POSTs → `DELETE` the session. Replies can
 be JSON or SSE frames. A config typed `sse` is tried as legacy SSE first and
 falls back to streamable HTTP, because many configs label streamable servers
-`sse`.
+`sse`. A refused `initialize` (a JSON-RPC error, a 400 or a 404) is followed by
+`server/discover` as above, with the `MCP-Protocol-Version` and `Mcp-Method`
+headers the spec of 2026-07-28 wants; such a server has no session, so nothing
+is replayed or deleted.
 
 ---
 

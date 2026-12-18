@@ -27,6 +27,7 @@ enum AgentRegistry {
     static let claudeCodeLabel = "Code"
 
     static let grokBotLabel = "Grok Bot"
+    static let museCodeLabel = "Muse Code"
 
     /// Agents whose servers run on their maker's computers, not this Mac:
     /// label -> where (1.12). Their rows are listed, never started.
@@ -108,6 +109,12 @@ enum AgentRegistry {
             // 1.12: Grok Bot lists its servers in its settings; they run in xAI's
             // cloud, so they are listed and never started (`GrokBotConfig`).
             KnownAgent(label: grokBotLabel, path: home(".grokbot/settings.json"), shape: .grokBotSettings),
+            // Muse Code, Meta's terminal agent: `mcpServers` in its user
+            // settings (`muse mcp add`), checked against 1.4.28. Its project
+            // file is a `.mcp.json`, the same file Claude Code reads. The Muse
+            // app is another thing: its connectors live on Meta's cloud
+            // computer (`ManagedOnline`).
+            KnownAgent(label: museCodeLabel, path: home(".config/muse/settings.json"), shape: .json),
             // 1.10.1: Tinycast keeps its servers in its own preferences.
             KnownAgent(label: "Tinycast", path: home("Library/Preferences/com.tinycast.app.plist"),
                        shape: .tinycastDefaults),
@@ -175,6 +182,8 @@ struct AgentBadge: Hashable, Sendable {
         "mcp": "agent-mcp",
         // Round 5: aka, a desktop agent app, its tray icon (a PNG template, not an SVG).
         "aka": "agent-aka",
+        // Muse, from a later LobeHub Icons (1.107.0); see `docs/THIRD-PARTY.md`.
+        "Muse Code": "agent-muse", "Muse": "agent-muse",
     ]
 
     /// Spellings the scanner derives from folder names (`~/.gemini` gives
@@ -204,6 +213,7 @@ struct AgentBadge: Hashable, Sendable {
         "warp terminal": "agent-warp", "warpdotdev": "agent-warp",
         "intellij": "agent-jetbrains", "jetbrains ai": "agent-jetbrains",
         "modelcontextprotocol": "agent-mcp",
+        "musecode": "agent-muse", "muse-code": "agent-muse", "meta muse": "agent-muse",
     ]
 
     /// The logo asset for an agent name, or nil when it keeps its monogram.
@@ -237,6 +247,7 @@ struct AgentBadge: Hashable, Sendable {
         "Tinycast": "Tc",
         "Antigravity": "Ag",
         "Grok Bot": "GB",
+        "Muse Code": "Mu", "Muse": "Mu",
     ]
 
     /// Badge for any source label: a registry label ("Cursor"), a scanned one

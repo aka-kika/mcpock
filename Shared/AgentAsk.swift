@@ -65,6 +65,7 @@ struct AgentAsk: Codable, Equatable, Sendable {
             "cursor": "Cursor", "codex": "Codex", "codexmcpclient": "Codex", "grok": "Grok", "grokcli": "Grok",
             "goose": "Goose", "hermes": "Hermes", "opencode": "OpenCode", "vscode": "VS Code",
             "visualstudiocode": "VS Code", "windsurf": "Windsurf", "gemini": "Gemini CLI", "geminicli": "Gemini CLI",
+            "muse": "Muse Code", "musecode": "Muse Code",
         ]
         if let label = known[key] { return label }
         return raw.isEmpty ? "An agent" : raw

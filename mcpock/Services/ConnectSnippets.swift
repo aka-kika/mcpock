@@ -94,6 +94,7 @@ enum ConnectSnippets {
                destination: "~/.hermes/config.yaml, under mcp_servers:"),
         Target(name: "Kimi Code", badgeLabel: "Kimi Code", format: .json, destination: "~/.kimi-code/mcp.json"),
         Target(name: "MiniMax", badgeLabel: "MiniMax", format: .json, destination: "~/.minimax/mcp.json"),
+        Target(name: "Muse Code", badgeLabel: "Muse Code", format: .json, destination: "~/.config/muse/settings.json"),
         Target(name: "Windsurf", badgeLabel: "Windsurf", format: .json,
                destination: "~/.codeium/windsurf/mcp_config.json"),
         Target(name: "Cline", badgeLabel: "Cline", format: .json, destination: "Cline's MCP settings (cline_mcp_settings.json)"),

@@ -176,6 +176,8 @@ POSSIBILITY OF SUCH DAMAGE.
   (<https://github.com/lobehub/lobe-icons>). The npm package declares
   `"license": "MIT"` but carries no LICENSE file, so the text below comes from
   the project's repository (`LICENSE` on GitHub, fetched 2026-09-24).
+- **Added later:** Muse (shown for Muse Code), from the same package at
+  1.107.0, fetched 2026-12-18.
 
 ## Agent logo: Grok Bot
 

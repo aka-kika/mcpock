@@ -15,6 +15,9 @@ struct ManagedOnlineAgent: Identifiable, Equatable, Sendable {
     let localAgents: [String]
     /// The row's tooltip.
     let help: String
+    /// What shows the product is on this Mac when none of its agents has a
+    /// server here: its app or its own folder. Empty for most.
+    var installMarkers: [String] = []
 }
 
 enum ManagedOnline {
@@ -31,14 +34,30 @@ enum ManagedOnline {
         ManagedOnlineAgent(id: "gemini", name: "Gemini", url: "https://gemini.google.com",
                            localAgents: ["gemini", "gemini cli", "antigravity"],
                            help: "Gemini on the web keeps its connected apps in its own Settings. Opens gemini.google.com."),
+        // Muse runs on a cloud computer of Meta's: it builds a custom
+        // connector there, and nothing on this Mac lists it (looked for in
+        // the app's own folders, Muse 18.0). Muse Code, the terminal agent,
+        // keeps its servers in a file and is a row of its own.
+        ManagedOnlineAgent(id: "muse", name: "Muse", url: "https://muse.ai",
+                           localAgents: ["muse code", "muse"],
+                           help: "Muse keeps its connectors, also the custom ones, on Meta's cloud computer: "
+                               + "in Muse, Settings > Connectors. Opens muse.ai.",
+                           installMarkers: ["/Applications/Muse.app", "~/Applications/Muse.app", "~/.config/muse"]),
     ]
 
-    /// The rows to show: the products with an agent on this Mac, in the
-    /// table's order; none when she turned the section off.
-    static func shown(localAgents: [String], enabled: Bool) -> [ManagedOnlineAgent] {
+    /// The rows to show: the products with an agent on this Mac (one with a
+    /// server here, or its app or folder), in the table's order; none when
+    /// she turned the section off.
+    static func shown(
+        localAgents: [String], enabled: Bool,
+        exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+    ) -> [ManagedOnlineAgent] {
         guard enabled else { return [] }
         let found = Set(localAgents.map { AgentBadge.agentName(fromLabel: $0).lowercased() })
-        return all.filter { agent in agent.localAgents.contains(where: found.contains) }
+        return all.filter { agent in
+            agent.localAgents.contains(where: found.contains)
+                || agent.installMarkers.contains { exists(($0 as NSString).expandingTildeInPath) }
+        }
     }
 
     /// "notion, canva ,  " as she typed it: the names, trimmed, no blanks, no repeats.

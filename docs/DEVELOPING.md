@@ -44,6 +44,8 @@ answers, and the panel's wording and layout.
   thread. stdio servers get newline-delimited JSON-RPC (`initialize`,
   `tools/list`) and are then stopped along with their child processes. HTTP
   servers get the same over streamable HTTP (session id replayed) or legacy SSE.
+  A server that refuses `initialize` is asked `server/discover`, the way the
+  MCP spec of 2026-07-28 works (no handshake, the version in every request).
   Identical setups are probed once. A single timeout shows as slow, a second one
   or a hard failure as broken, and failing servers back off to hourly checks.
 - **Grouping:** instances with the same name (case and separators ignored)

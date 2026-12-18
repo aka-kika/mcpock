@@ -30,6 +30,7 @@ change asks again.
 | Hermes | `~/.hermes/config.yaml` (`mcp_servers:`) | YAML |
 | Kimi Code | `~/.kimi-code/mcp.json` | JSON |
 | MiniMax | `~/.minimax/mcp.json` | JSON |
+| Muse Code | `~/.config/muse/settings.json` (`mcpServers`) | JSON |
 | OpenCode | `~/.config/opencode/opencode.json` (`mcp`) | JSON |
 | aka | Asked from aka's local helper (`127.0.0.1:6464`) while aka runs | API |
 | Tinycast | `~/Library/Preferences/com.tinycast.app.plist` (`mcpServers`) | Settings |
@@ -57,5 +58,9 @@ so Grok Bot is listed in Settings > Agents once installed (its app or
 `~/.grokbot`), and with an empty list it reads **Not visible here**: check its
 connectors in Grok Bot's own settings. It joins the panel's Agents tab only
 when it has names to list. A remote server
-written as `serverUrl` (Antigravity, Windsurf) is read like `url`. Thirty-one agents have their real logo in the app (Grok Bot since 1.12.2); others show two
+written as `serverUrl` (Antigravity, Windsurf) is read like `url`. **Muse Code** is Meta's terminal agent; its
+project file is a `.mcp.json`, the file Claude Code reads too. The **Muse** app is another thing: it runs on
+a cloud computer of Meta's and keeps its connectors there, also the custom ones, so nothing on this Mac lists
+them. With Muse or Muse Code installed, mcpock shows a **Muse** row under *Not on this Mac* that opens muse.ai,
+with the names you type in Settings > Agents. Thirty-two agents have their real logo in the app (Grok Bot since 1.12.2); others show two
 letters.

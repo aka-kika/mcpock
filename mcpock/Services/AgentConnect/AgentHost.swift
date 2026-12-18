@@ -65,6 +65,8 @@ struct AgentHost: Identifiable, Sendable {
                   detect: [".kimi-code"], after: "Start a new Kimi Code session."),
         AgentHost(id: "minimax", name: "MiniMax", file: ".minimax/mcp.json", format: .json(top: "mcpServers", style: .standard),
                   detect: [".minimax"], after: "Start a new MiniMax session."),
+        AgentHost(id: "muse-code", name: "Muse Code", file: ".config/muse/settings.json", format: .json(top: "mcpServers", style: .standard),
+                  detect: [".config/muse", ".local/bin/muse"], after: "Start a new Muse Code session."),
     ]
 
     /// `turnedOff`: the entry is there but switched off (`"enabled": false`,
