@@ -68,7 +68,7 @@ The panel opens on the **Agents** tab: one line per agent, the ones that need yo
 Two more sections follow the agents, for servers that are not in a file on your Mac:
 
 - **Claude account:** the claude.ai connectors of your account, as Claude Code lists them: connected, not answering, needs sign-in, or off in a project, and with Usage counts on, how many times Claude Code called each. Off until you turn on **Include claude.ai connectors** in Settings > Agents, because mcpock has to ask Claude Code, and Claude Code starts its servers to answer. It asks at most every 30 minutes.
-- **Managed online:** Grok web, ChatGPT, Cursor cloud and Gemini keep their servers on their own sites, where mcpock can't check them. Each gets a row that opens its page; type their server names in Settings > Agents if you want them listed.
+- **Managed online:** Grok web, ChatGPT, Cursor cloud, Gemini and the Muse app keep their servers on their own sites, where mcpock can't read them. Each gets a row that opens its page; type their server names in Settings > Agents if you want them listed. A name with its address after it (`feed https://example.com/mcp`) gets a row of its own: Answers or Not answering.
 
 <p align="center"><img src="docs/images/mcpock-desktop-widgets-dark.png" width="524" alt="mcpock's four desktop widgets in dark mode, with made-up demo servers: Status, a ring of all servers with the number 4 that need you inside; Problems, the same ring beside the three servers that need you, postgres not answering, figma slow and notion needs sign-in; and Agents in small and medium, a ring per agent with the agent's logo inside."></p>
 
