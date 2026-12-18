@@ -200,7 +200,9 @@ enum AgentSections {
             let lost = group.droppedInSession && AgentBadge.agentName(fromLabel: agent) == AgentRegistry.claudeCodeLabel
             rank = differs || lost ? 2 : nil
             note = lost ? ShortReason.sessionDropLine(group.sessionDrops)
-                : differs ? CardText.differsLine(for: group, agent: agent) : nil
+                : differs ? CardText.differsLine(for: group, agent: agent)
+                // This agent has it only for a folder: which one (18 Dec).
+                : ShortReason.folderNote(for: sources)
         // Not checked yet is not a problem (same rule as the Servers tab's Needs
         // you): right after launch every agent would otherwise read "19 need you".
         case .paused:
@@ -210,7 +212,7 @@ enum AgentSections {
             note = waits ? ShortReason.waitingNote : nil
         case .unknown:
             rank = nil
-            note = nil
+            note = ShortReason.folderNote(for: sources)
         case .selfManaged:
             rank = nil
             note = AgentRegistry.cloudHost(forAgents: [agent]).map { "Runs in \($0)" }
@@ -219,7 +221,7 @@ enum AgentSections {
             note = group.needsAppName.map { "Needs \($0) open" }
         case .off:
             rank = nil
-            note = ShortReason.offWord
+            note = ShortReason.joined(ShortReason.offWord, ShortReason.folderNote(for: sources))
         }
         return AgentServer(name: group.name, state: state, note: note, rank: rank, mark: mark)
     }

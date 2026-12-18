@@ -34,6 +34,56 @@ final class AgentSectionsTests: XCTestCase {
         )
     }
 
+    // MARK: - A server set up for a folder says which one (18 Dec)
+
+    private func inFolder(_ source: GroupSource, _ folder: String) -> GroupSource {
+        var copy = source
+        copy.folder = folder
+        return copy
+    }
+
+    /// The Servers tab: only a server that every agent has for folders alone.
+    func testAServerOnlyInFoldersNamesThem() {
+        let shop = inFolder(src("Code", project: "shop"), "/Users/k/code/shop")
+        let site = inFolder(src("Code", project: "site"), "/Users/k/code/site")
+        let blog = inFolder(src("Cursor", project: "blog"), "/Users/k/code/blog")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop])), "In folder shop")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop, site])), "In folders shop and site")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop, site, blog])), "In 3 folders")
+        // The same folder twice (two agents) is one folder.
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop, inFolder(src("Cursor", project: "shop"), "/Users/k/code/shop")])),
+                       "In folder shop")
+        // An agent has it everywhere: no folder to name.
+        XCTAssertNil(ShortReason.line(for: group("klaviyo", [shop, src("Cursor")])))
+        XCTAssertNil(ShortReason.line(for: group("klaviyo", [src("Code")])))
+        // Beside "Off in Cursor", and never in place of a problem's line.
+        let off = inFolder(src("Cursor", .off, project: "blog"), "/Users/k/code/blog")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop, off])), "Off in Cursor (blog) \u{00B7} In folders shop and blog")
+        let broken = inFolder(src("Code", .broken, reason: "Spawn error: Command not found: uvx", project: "shop"), "/Users/k/code/shop")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [broken])), "Could not start: command not found")
+    }
+
+    /// The Agents tab: what this agent has only for a folder, whatever the others do.
+    func testAnAgentsServerNamesItsFolder() {
+        let shop = inFolder(src("Code", project: "shop"), "/Users/k/code/shop")
+        let klaviyo = group("klaviyo", [shop, src("Cursor")])
+        XCTAssertEqual(AgentSections.server(klaviyo, agent: "Code", sources: [shop]).note, "In folder shop")
+        XCTAssertNil(AgentSections.server(klaviyo, agent: "Code", sources: [shop]).rank, "a folder is not a problem")
+        XCTAssertNil(AgentSections.server(klaviyo, agent: "Cursor", sources: [src("Cursor")]).note)
+        let off = inFolder(src("Code", .off, project: "shop"), "/Users/k/code/shop")
+        XCTAssertEqual(AgentSections.server(group("klaviyo", [off]), agent: "Code", sources: [off]).note, "Off \u{00B7} In folder shop")
+    }
+
+    /// The card: the folder under an agent whose file sits somewhere else.
+    func testTheCardNamesTheFolderWhenTheFileIsElsewhere() {
+        let home = NSHomeDirectory()
+        let local = inFolder(src("Code", path: home + "/.claude.json", project: "shop"), home + "/code/shop")
+        XCTAssertEqual(CardText.folderLine(for: local), "For the folder ~/code/shop")
+        let project = inFolder(src("Code", path: home + "/code/shop/.mcp.json", project: "shop"), home + "/code/shop")
+        XCTAssertNil(CardText.folderLine(for: project), "its own path shows the folder already")
+        XCTAssertNil(CardText.folderLine(for: src("Code")))
+    }
+
     func testEverySourceLabelIsAnAgentWithItsServers() {
         let sections = AgentSections.build(groups: [
             group("waypoint", [src("Code"), src("Cursor")]),

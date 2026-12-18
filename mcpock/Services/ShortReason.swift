@@ -25,6 +25,47 @@ enum ShortReason {
     }
 
     static func line(for group: ServerGroup) -> String? {
+        let line = stateLine(for: group)
+        // A calm row also says which folder it is for (18 Dec, Kika: "can it
+        // show what folder mcp connects when its per folder?"). A row with a
+        // problem keeps its line for the problem; the card names the folder.
+        let calm: Bool
+        switch group.state {
+        case .healthy: calm = !group.attentionWhileHealthy
+        case .unknown, .off: calm = true
+        case .paused: calm = !group.waitsForFileOK
+        case .broken, .degraded, .selfManaged, .needsApp: calm = false
+        }
+        return calm ? joined(line, folderNote(for: group.sources)) : line
+    }
+
+    /// "In folder shop": for a server that is set up only for project folders
+    /// (a project's `.mcp.json`, Claude Code's list for one folder), never
+    /// for one an agent also has everywhere. Two folders are named, more are
+    /// counted. Nil when no declaration belongs to a folder.
+    static func folderNote(for sources: [GroupSource]) -> String? {
+        guard !sources.isEmpty, sources.allSatisfy({ $0.folder != nil }) else { return nil }
+        var names: [String] = []
+        var paths = Set<String>()
+        for folder in sources.compactMap(\.folder) where paths.insert(folder).inserted {
+            let name = (folder as NSString).lastPathComponent
+            names.append(name.isEmpty ? folder : name)
+        }
+        switch names.count {
+        case 0: return nil
+        case 1: return clip("In folder \(names[0])")
+        case 2: return clip("In folders \(names[0]) and \(names[1])")
+        default: return "In \(names.count) folders"
+        }
+    }
+
+    /// Two short notes on one line; either may be missing.
+    static func joined(_ first: String?, _ second: String?) -> String? {
+        let parts = [first, second].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
+    }
+
+    private static func stateLine(for group: ServerGroup) -> String? {
         switch group.state {
         case .broken, .degraded:
             if let reason = group.leadingIssue?.reason {

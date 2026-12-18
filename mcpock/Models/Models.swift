@@ -274,6 +274,10 @@ struct GroupSource: Sendable, Hashable, Identifiable {
     var canSwitch = false
     /// mcpock's tool filter here (22 Nov): not offered, offered, or set up.
     var filter: FilterState = .none
+    /// The project folder this declaration belongs to (a project's
+    /// `.mcp.json`, or Claude Code's own list for one folder); nil for a
+    /// server its agent has everywhere.
+    var folder: String? = nil
 
     enum FilterState: Sendable, Hashable {
         case none

@@ -169,6 +169,18 @@ enum CardText {
         return "\(list(odd)) \(verb) at a different \(one) than \(list(others))."
     }
 
+    /// "For the folder ~/Documents/shop" under an agent in "Used by": the
+    /// folder a declaration belongs to, when the file that holds it sits
+    /// somewhere else (Claude Code keeps a folder's own servers in
+    /// `~/.claude.json`). A project's `.mcp.json` shows its folder in its
+    /// own path already, so it gets no second line.
+    static func folderLine(for source: GroupSource) -> String? {
+        guard let folder = source.folder, !folder.isEmpty else { return nil }
+        let inside = (source.path as NSString).deletingLastPathComponent
+        if !source.path.isEmpty, ConfigScanner.canonicalPath(inside) == ConfigScanner.canonicalPath(folder) { return nil }
+        return "For the folder \(shortPath(folder))"
+    }
+
     /// The same sentence for a row she marked as intended (1.5.2), built from
     /// the notes she acknowledged. Empty when it isn't marked.
     static func onPurposeSentence(for group: ServerGroup) -> String {

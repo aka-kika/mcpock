@@ -1214,7 +1214,8 @@ final class HealthMonitor {
                     // Never a file still waiting for her OK (a Hermes profile the scan found).
                     canSwitch: !v.awaitingFileOK && ServerSwitch.mechanism(agent: v.config.source.label, configID: v.config.id,
                                                                            builtin: v.config.builtin) != nil,
-                    filter: v.config.filterFile != nil ? .on : (ToolFilter.canSetUp(v.config) ? .available : .none)
+                    filter: v.config.filterFile != nil ? .on : (ToolFilter.canSetUp(v.config) ? .available : .none),
+                    folder: v.config.projectPath.flatMap { $0.isEmpty ? nil : $0 }
                 )
             }
             // A switched-off declaration is not compared: nothing starts it.

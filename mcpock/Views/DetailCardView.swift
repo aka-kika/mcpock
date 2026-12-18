@@ -962,6 +962,14 @@ private struct UsedByRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                if let folderLine = CardText.folderLine(for: source) {
+                    Text(folderLine)
+                        .font(.system(size: 11))
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(source.folder.map { "This agent has the server only when it works in \($0)." } ?? "")
+                }
                 if let toolNote {
                     Text(toolNote)
                         .font(.system(size: 11))
