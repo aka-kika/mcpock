@@ -52,6 +52,8 @@ struct DetailCardView: View {
     @State private var showsHiddenTools = false
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
+    /// How many days the health strip shows: 7 or 30, kept between cards.
+    @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
     @State private var contentHeight: CGFloat = 0
 
     /// The card is as tall as its content, plus the sheet's pinned buttons.
@@ -164,9 +166,54 @@ struct DetailCardView: View {
                     }
             }
             askRows
+            health
             usedBy
             tools
             actions
+        }
+    }
+
+    /// How it did, day by day (1.21, Kika's pick: "bars and the line", a fine
+    /// day as a dash): only the days with trouble stand up. Not there until
+    /// the first check of this server is on record.
+    @ViewBuilder
+    private var health: some View {
+        let history = state.monitor.healthHistory
+        if history.hasRecord(for: group.name) {
+            let span = HealthHistoryText.spans.contains(healthSpan) ? healthSpan : HealthHistoryText.defaultSpan
+            let now = Date()
+            let marks = history.marks(for: group.name, span: span, now: now)
+            VStack(alignment: .leading, spacing: 6) {
+                SectionHeader(title: HealthHistoryText.title, count: nil, theme: theme) {
+                    NeutralSegments(
+                        options: HealthHistoryText.spans.map { ($0, HealthHistoryText.spanTitle($0)) },
+                        selection: Binding(get: { span }, set: { healthSpan = $0 }),
+                        theme: theme, height: 16, fontSize: Tokens.typeLabel,
+                        accessibilityLabel: "Days shown"
+                    )
+                    .tracking(0)
+                    .frame(width: 80)
+                }
+                HealthStrip(marks: marks, theme: theme, now: now)
+                    .padding(.top, 2)
+                HStack {
+                    Text(HealthHistoryText.firstDayText(marks, now: now))
+                    Spacer(minLength: 8)
+                    Text(HealthHistoryText.lastDayText)
+                }
+                .font(.system(size: Tokens.typeLabel))
+                .foregroundStyle(theme.textTertiary)
+                .accessibilityHidden(true)
+                if let lead = HealthHistoryText.lead(marks) {
+                    (Text(lead).foregroundStyle(theme.textPrimary).fontWeight(.medium)
+                        + Text(HealthHistoryText.lastProblem(marks, now: now).map { " " + $0 } ?? "")
+                            .foregroundStyle(theme.textSecondary))
+                        .font(Tokens.noteFont)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 2)
+                        .accessibilityHidden(true)
+                }
+            }
         }
     }
 
@@ -468,9 +515,21 @@ struct DetailCardView: View {
             note: state.switchNotes[source.configID],
             toolNote: toolNote(for: source),
             projectNote: state.projectOffNote(server: group.name, source: source),
+            calls: agentCalls(source),
+            window: usageWindow,
             flip: source.canSwitch && state.monitor.switchesEnabled
                 ? { state.askSwitch(group.name, source: source, turnOn: source.isOff) } : nil
         )
+    }
+
+    /// This agent's calls to the server in the Usage window (1.21): nil with
+    /// Usage off, for an agent that keeps no record, and on an agent's
+    /// second row.
+    private func agentCalls(_ source: GroupSource) -> Int? {
+        guard usageWindow != .off, let store = state.usageStore,
+              CardText.showsAgentCalls(source, in: group.sources) else { return nil }
+        let key = CardText.usageKey(for: source)
+        return store.count(agent: key.agent, server: group.name, window: usageWindow, recordedAs: key.recordedAs)
     }
 
     /// 1.5.3 ("the chips look messy"): the tools window's list style,
@@ -705,6 +764,46 @@ struct DetailCardView: View {
 
 /// The "why" and "set up differently" boxes: the state's colour at 7% fill with
 /// a 26% edge.
+/// One mark per day, oldest on the left: a dash for a fine day, a bar in the
+/// state's color for a day with trouble, a dot for a day with no check.
+/// Hover a mark for its day and what went wrong.
+struct HealthStrip: View {
+    let marks: [HealthHistory.Mark]
+    let theme: ThemeColors
+    var now = Date()
+
+    static let height: CGFloat = 18
+    static let dash: CGFloat = 3
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: marks.count > 10 ? 2.5 : 4) {
+            ForEach(marks) { mark in
+                shape(mark)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(Rectangle())
+                    .help(HealthHistoryText.help(mark, now: now))
+            }
+        }
+        .frame(height: Self.height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HealthHistoryText.spoken(marks, now: now))
+    }
+
+    @ViewBuilder
+    private func shape(_ mark: HealthHistory.Mark) -> some View {
+        switch mark.level {
+        case nil:
+            Circle().fill(theme.textTertiary.opacity(0.45)).frame(width: Self.dash, height: Self.dash)
+        case .fine?:
+            Capsule().fill(theme.textTertiary.opacity(0.55)).frame(height: Self.dash)
+        case .degraded?:
+            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(theme.statusDegraded)
+        case .broken?:
+            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(theme.statusBroken)
+        }
+    }
+}
+
 private struct ToneBox: ViewModifier {
     let tone: Color
 
@@ -950,6 +1049,9 @@ private struct UsedByRow: View {
     var toolNote: String? = nil
     /// "Off in one project: shop": a Claude Code project's own /mcp list (22 Nov).
     var projectNote: String? = nil
+    /// This agent's calls in the Usage window (1.21); nil shows nothing.
+    var calls: Int? = nil
+    var window: UsageWindow = .off
     /// Flips this agent's switch (opens the sheet); nil when mcpock has no
     /// way to switch it there.
     var flip: (() -> Void)? = nil
@@ -1001,6 +1103,14 @@ private struct UsedByRow: View {
                 }
             }
             Spacer(minLength: 4)
+            if let calls {
+                (Text(RowCounts.grouped(calls)).foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
+                    + Text(calls == 1 ? " call" : " calls").foregroundStyle(theme.textTertiary))
+                    .font(Tokens.valueFont)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help(CardText.agentCallsHelp(calls, agent: AgentBadge.displayLabel(source.label), window: window))
+            }
             if let flip {
                 MiniSwitch(isOn: !source.isOff, theme: theme, action: flip)
                     .help(source.isOff ? "Turn on in \(AgentBadge.displayLabel(source.label))"
@@ -1070,18 +1180,28 @@ struct ToolSwitchRow: View {
                 }
             }
             Spacer(minLength: 4)
-            if let calls = row.calls {
+            // Its calls, and under them its size (1.21, Kika's pick: "the
+            // number only").
+            let size = CardText.toolSize(row.tool)
+            if row.calls != nil || size != nil {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(calls == 0 && row.lastDay == nil ? "never" : UsageText.compact(calls))
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
-                    if let last = CardText.lastUsed(row.lastDay) {
+                    if let calls = row.calls {
+                        Text(calls == 0 && row.lastDay == nil ? "never" : UsageText.compact(calls))
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
+                    }
+                    if let size {
+                        Text(size)
+                            .font(.system(size: Tokens.typeCode).monospacedDigit())
+                            .foregroundStyle(theme.textTertiary)
+                    }
+                    if let last = CardText.toolLastUsedLine(row) {
                         Text(last)
                             .font(.system(size: Tokens.typeCode))
                             .foregroundStyle(theme.textTertiary)
                     }
                 }
-                .help(row.lastDay == nil ? "No call on record" : "Calls in the Usage window; last used \(CardText.lastUsed(row.lastDay) ?? "")")
+                .help(CardText.toolNumbersHelp(row))
             }
             if let flip {
                 MiniSwitch(isOn: !row.hiddenEverywhere, theme: theme, action: flip)

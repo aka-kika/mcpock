@@ -130,6 +130,8 @@ enum AppPreferences {
 
     /// The panel's attention toggle (`PanelFilter.rawValue`), remembered between
     /// opens and launches (v1.5).
+    /// How many days a card's health strip shows (1.21): 7 or 30.
+    static let healthSpanKey = "healthSpan"
     static let panelFilterKey = "panelFilter"
     /// The server list's order (1.19): `PanelSort`'s raw value.
     static let panelSortKey = "panelSort"

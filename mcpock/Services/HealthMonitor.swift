@@ -522,6 +522,66 @@ final class HealthMonitor {
         AppPreferences.saveToolBaselines(baselines, to: defaults)
     }
 
+    // MARK: - Health, day by day (1.21)
+
+    /// Each server's days (`HealthHistory`): what a card's health strip draws.
+    private(set) var healthHistory = HealthHistory()
+    /// Where the days are kept; nil (tests, the demo) keeps them in memory.
+    @ObservationIgnored private var healthHistoryURL: URL?
+    /// The saved days being read; a check waits for them before it adds its own.
+    @ObservationIgnored private var healthLoad: Task<Void, Never>?
+    @ObservationIgnored private var healthSave: Task<Void, Never>?
+
+    /// Call at launch, with the file the days are kept in. Read off the main
+    /// thread: the file holds up to 90 days for every server.
+    @discardableResult
+    func loadHealthHistory(from url: URL) -> Task<Void, Never> {
+        healthHistoryURL = url
+        let task = Task { [weak self] in
+            let saved = await Task.detached(priority: .userInitiated) { HealthHistory.read(at: url) }.value
+            guard let self else { return }
+            self.healthHistory = saved
+            self.healthLoad = nil
+        }
+        healthLoad = task
+        return task
+    }
+
+    /// Made-up days for the demo and for tests: never read from or written to a file.
+    func seedHealthHistory(_ history: HealthHistory) {
+        healthHistory = history
+    }
+
+    /// Writes down what this check found: every server, or only `only` after
+    /// a single row's Check again. A reason is the row's short line with the
+    /// server's own keys hidden, never the server's full error.
+    func recordHealth(only: String? = nil, now: Date = Date()) async {
+        await healthLoad?.value
+        var history = healthHistory
+        let byID = Dictionary(servers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let wanted = only.map(Self.normalizedName)
+        for group in groups where wanted == nil || Self.normalizedName(group.name) == wanted {
+            guard let level = HealthHistory.Level(group.state) else { continue }
+            var reason: String?
+            if level > .fine, let line = ShortReason.stateLine(for: group) {
+                let known = group.sources.flatMap { byID[$0.configID].map { SecretMask.knownSecrets(of: $0.config) } ?? [] }
+                reason = SecretMask.scrub(line, known: known)
+            }
+            history.record(name: group.name, level: level, reason: reason, now: now)
+        }
+        history.prune(now: now)
+        guard history != healthHistory else { return }
+        healthHistory = history
+        guard let url = healthHistoryURL, let data = try? history.data() else { return }
+        // One write after the other, off the main thread.
+        let earlier = healthSave
+        healthSave = Task.detached(priority: .utility) {
+            await earlier?.value
+            try? StatusWriter.ensurePrivateDirectory(url.deletingLastPathComponent())
+            try? StatusWriter.writePrivate(data, to: url)
+        }
+    }
+
     /// She read what changed (the card's OK): today's list is the one later
     /// lists are compared with.
     func acknowledgeToolChange(_ name: String, now: Date = Date()) {
@@ -1135,6 +1195,7 @@ final class HealthMonitor {
                 self.apply(result, at: index, lookup: lookup)
             }
             self.rememberNewToolLists()
+            await self.recordHealth(only: groupName)
             self.refreshHiddenTools()
             // She pressed Check again, maybe right after /mcp: a lost row must
             // not linger until the next round (review 2026-10-30, 2a27).
@@ -1455,6 +1516,7 @@ final class HealthMonitor {
         }
         if !Task.isCancelled { hasCompletedFirstPass = true }
         rememberNewToolLists()
+        if !Task.isCancelled { await recordHealth() }
         refreshHiddenTools()
         await refreshSessionDrops()
     }

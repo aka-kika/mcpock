@@ -21,8 +21,13 @@ struct OverviewView: View {
     /// Flips the attention toggle, as the footer's glyph does.
     var toggleNeeds: () -> Void = {}
 
-    /// Label, number, grey line.
-    static let numbersHeight: CGFloat = 52
+    /// Label, number, grey line, and the thin bar under them (1.21).
+    static let numbersHeight: CGFloat = 52 + barsHeight
+    /// The thin bars: a gap, then 10 pt for the tallest day.
+    static let barsHeight: CGFloat = 4 + sparkHeight
+    static let sparkHeight: CGFloat = 10
+    static let barWidth: CGFloat = 74
+    static let barThickness: CGFloat = 3
     /// The thin line between two cells.
     static let ruleHeight: CGFloat = 36
     /// The "2 need you" line, with the gap over it.
@@ -38,13 +43,19 @@ struct OverviewView: View {
             // rules lie on the cells' edges and take no room of their own,
             // so the edges stay on the grid.
             HStack(alignment: .center, spacing: 0) {
-                number("Servers", value: "\(overview.inUse)", line: overview.inUseLine)
+                number("Servers", value: "\(overview.inUse)", line: overview.inUseLine) {
+                    shareBar(overview.fineShare).help(overview.fineHelp)
+                }
                 number("Tools on", value: "\(overview.toolsOn)", line: overview.toolsOnLine,
-                       spoken: overview.toolsOnSpoken)
-                    .overlay(alignment: .leading) { rule }
+                       spoken: overview.toolsOnSpoken) {
+                    shareBar(overview.toolsOnShare).help(overview.toolsOnHelp)
+                }
+                .overlay(alignment: .leading) { rule }
                 number("Calls", value: overview.callsText, line: overview.callsLine,
-                       quiet: overview.calls == nil)
-                    .overlay(alignment: .leading) { rule }
+                       quiet: overview.calls == nil) {
+                    spark(overview.callsPerDay).help(overview.callsPerDayHelp)
+                }
+                .overlay(alignment: .leading) { rule }
             }
             .frame(height: Self.numbersHeight)
             .padding(.horizontal, Tokens.edge)
@@ -66,8 +77,40 @@ struct OverviewView: View {
             .accessibilityHidden(true)
     }
 
-    private func number(_ label: String, value: String, line: String, quiet: Bool = false,
-                        spoken: String? = nil) -> some View {
+    /// A thin bar: how much of the whole (1.21, Kika's pick: "thin bars
+    /// under the numbers"). Greys only: the state's color stays on the rows.
+    private func shareBar(_ share: Double?) -> some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(theme.divider)
+            if let share {
+                Capsule().fill(theme.textSecondary)
+                    .frame(width: max(Self.barThickness, Self.barWidth * min(max(share, 0), 1)))
+            }
+        }
+        .frame(width: Self.barWidth, height: Self.barThickness)
+        .opacity(share == nil ? 0 : 1)
+        .frame(height: Self.sparkHeight, alignment: .bottom)
+        .contentShape(Rectangle())
+    }
+
+    /// One thin bar per day, the tallest day 10 pt high, a day with no call
+    /// a 1 pt stub.
+    private func spark(_ days: [Int]) -> some View {
+        let top = max(days.max() ?? 0, 1)
+        return HStack(alignment: .bottom, spacing: days.count > 10 ? 1 : 3) {
+            ForEach(days.indices, id: \.self) { index in
+                RoundedRectangle(cornerRadius: 0.75, style: .continuous)
+                    .fill(theme.textTertiary)
+                    .frame(height: max(1, Self.sparkHeight * CGFloat(days[index]) / CGFloat(top)))
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .frame(width: Self.barWidth, height: Self.sparkHeight, alignment: .bottom)
+        .contentShape(Rectangle())
+    }
+
+    private func number<Bar: View>(_ label: String, value: String, line: String, quiet: Bool = false,
+                                   spoken: String? = nil, @ViewBuilder bar: () -> Bar) -> some View {
         VStack(alignment: .center, spacing: 0) {
             Text(label)
                 .font(Tokens.noteFont)
@@ -86,6 +129,9 @@ struct OverviewView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .frame(height: 14, alignment: .bottom)
+            bar()
+                .padding(.top, Self.barsHeight - Self.sparkHeight)
+                .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)

@@ -37,6 +37,8 @@ struct NeutralSegments<Value: Hashable>: View {
     /// panel surface and vanishes on a grouped form's section; the Settings
     /// forms pass `rowHighlight` (round 8).
     var trackFill: Color? = nil
+    /// One tooltip per option, for short titles that need a sentence ("7 d").
+    var tooltips: [String]? = nil
 
     var body: some View {
         HStack(spacing: 2) {
@@ -59,7 +61,7 @@ struct NeutralSegments<Value: Hashable>: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(symbols == nil ? "" : title)
+                .help(tooltips.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? (symbols == nil ? "" : title))
                 .accessibilityLabel(title)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
@@ -183,6 +185,26 @@ struct SectionHeader<Trailing: View>: View {
 extension SectionHeader where Trailing == EmptyView {
     init(title: String, count: Int?, theme: ThemeColors) {
         self.init(title: title, count: count, theme: theme) { EmptyView() }
+    }
+}
+
+/// The time span the calls are counted in, on the list's first heading
+/// (1.21, Kika's pick from the polish mock: "a small switch above the list").
+/// 7 days, 30 days or all time, for every count in the panel and the cards.
+/// Not there while counting is off: Settings > General turns it on.
+struct SpanControl: View {
+    @Binding var window: UsageWindow
+    let theme: ThemeColors
+
+    static let options: [(UsageWindow, String)] = [(.sevenDays, "7 d"), (.thirtyDays, "30 d"), (.allTime, "All")]
+    static let tooltips = ["Count calls in the last 7 days", "Count calls in the last 30 days", "Count every call on record"]
+    static let width: CGFloat = 96
+
+    var body: some View {
+        NeutralSegments(options: Self.options, selection: $window, theme: theme, height: 16,
+                        fontSize: Tokens.typeLabel, accessibilityLabel: "Count calls in", tooltips: Self.tooltips)
+            .tracking(0)
+            .frame(width: Self.width)
     }
 }
 

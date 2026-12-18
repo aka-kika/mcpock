@@ -322,6 +322,32 @@ enum DemoData {
         probeResultsByID[config.id] ?? ProbeResult(state: .healthy, failureReason: nil, tools: [])
     }
 
+    // MARK: - Health, day by day
+
+    /// Made-up days for the cards' health strips (1.21): 30 days for every
+    /// server, most of them fine, a few with a day that was not.
+    static func healthHistory(now: Date = Date(), calendar: Calendar = .current) -> HealthHistory {
+        let troubles: [String: [(daysAgo: Int, level: HealthHistory.Level, reason: String, minutes: Int)]] = [
+            "linear": [(15, .broken, "Could not start: command not found", 120), (6, .degraded, "Slow", 20)],
+            "github": [(22, .degraded, "Slow", 10)],
+            "notion": [(9, .degraded, "Needs sign-in", 45), (8, .degraded, "Needs sign-in", 300)],
+            "sentry": [(3, .broken, "Could not start: command not found", 600)],
+        ]
+        var history = HealthHistory()
+        for name in Set(configs.map(\.name)) {
+            for daysAgo in stride(from: 29, through: 1, by: -1) {
+                guard let noon = calendar.date(byAdding: .day, value: -daysAgo, to: now) else { continue }
+                history.record(name: name, level: .fine, reason: nil, now: noon, calendar: calendar)
+                guard let trouble = troubles[name]?.first(where: { $0.daysAgo == daysAgo }) else { continue }
+                let key = HealthMonitor.normalizedName(name)
+                let day = UsageStore.dayIndex(for: noon, calendar: calendar)
+                history.servers[key]?[day] = HealthHistory.Day(worst: trouble.level, reason: trouble.reason,
+                                                               problemSeconds: trouble.minutes * 60)
+            }
+        }
+        return history
+    }
+
     // MARK: - Usage counts
 
     /// One agent's usage events, handed out exactly once: the cursor comes

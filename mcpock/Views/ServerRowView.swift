@@ -13,7 +13,22 @@ struct ServerRowActions {
     /// "Mark as Intended" (true) / "Unmark as Intended" (false) (1.5.2).
     let setIntended: (Bool) -> Void
     /// "Ask an Agent" (1.5.3): a prompt that asks an agent to investigate and advise.
-    let askAgent: () -> Void
+    /// True when the prompt went on the clipboard.
+    let askAgent: () -> Bool
+    /// Opens the card on "Compare setups" (1.21, the row's button).
+    var compare: () -> Void = {}
+
+    /// Runs a row's next step (`RowStep`). True when it copied something.
+    @discardableResult
+    func run(_ step: RowStep) -> Bool {
+        switch step {
+        case .allowFile: allowFile()
+        case .checkAgain: checkAgain()
+        case .askAgent: return askAgent()
+        case .compare: compare()
+        }
+        return false
+    }
 }
 
 /// One server in the list (premium look, 22 Nov; the polish round, 1.19): its
@@ -72,10 +87,12 @@ struct ServerRowView: View {
 
                     Spacer(minLength: 8)
 
+                    let step = RowStep.step(for: group)
                     // A row that needs you shows Check again under the pointer:
                     // before, it lived only on the card, the right-click menu
-                    // and Cmd-R (open loop 2026-10-10, r3 50f1).
-                    if isHovered && PanelSections.needsYou(group) {
+                    // and Cmd-R (open loop 2026-10-10, r3 50f1). Not beside a
+                    // button that says the same.
+                    if isHovered && PanelSections.needsYou(group) && step != .checkAgain {
                         Button(action: actions.checkAgain) {
                             Image(systemName: "arrow.clockwise")
                                 .font(.system(size: Tokens.typeNote, weight: .medium))
@@ -88,10 +105,16 @@ struct ServerRowView: View {
                         .accessibilityLabel(CardAction.checkAgain.title)
                     }
 
-                    // Two values (1.19, Kika: "im missing where we have the
-                    // numbers of calls per server"): the calls, then the tools.
-                    ServerRowValues(counts: counts, columns: columns, theme: theme,
-                                    noTools: Self.showsNoTools(group), extraHelp: Self.usedBy(group))
+                    if let step {
+                        // Its next step, in place of the numbers (1.21,
+                        // Kika's pick: "a button on the row").
+                        RowStepButton(step: step, busy: isChecking, theme: theme) { actions.run(step) }
+                    } else {
+                        // Two values (1.19, Kika: "im missing where we have the
+                        // numbers of calls per server"): the calls, then the tools.
+                        ServerRowValues(counts: counts, columns: columns, theme: theme,
+                                        noTools: Self.showsNoTools(group), extraHelp: Self.usedBy(group))
+                    }
                 }
                 .frame(height: Tokens.iconBox)
 
@@ -155,6 +178,59 @@ struct ServerRowView: View {
         }
     }
 
+}
+
+/// A needs-you row's next step: a small neutral button, never the accent.
+/// "Ask an agent" says "Copied" for a moment after it put the prompt on the
+/// clipboard.
+struct RowStepButton: View {
+    let step: RowStep
+    /// The row is being checked: Check again waits.
+    var busy = false
+    let theme: ThemeColors
+    /// Runs the step; true when it copied something.
+    let action: () -> Bool
+    @State private var isHovered = false
+    @State private var copied = false
+    @State private var resetTask: Task<Void, Never>?
+
+    static let height: CGFloat = 20
+
+    var body: some View {
+        Button {
+            guard action() else { return }
+            copied = true
+            resetTask?.cancel()
+            resetTask = Task {
+                try? await Task.sleep(for: .seconds(1.6))
+                guard !Task.isCancelled else { return }
+                copied = false
+            }
+        } label: {
+            Text(copied ? RowStep.copiedTitle : step.title)
+                .font(.system(size: Tokens.typeNote, weight: .medium))
+                .foregroundStyle(busy ? theme.textTertiary : theme.textPrimary)
+                .lineLimit(1)
+                .padding(.horizontal, 8)
+                .frame(height: Self.height)
+                .background {
+                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
+                        .fill(isHovered && !busy ? theme.selectedFill : theme.rowHighlight)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
+                        .strokeBorder(theme.controlStroke, lineWidth: Tokens.hairline)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(busy && step == .checkAgain)
+        .tokenHover($isHovered)
+        .fixedSize()
+        .help(step.help)
+        .accessibilityLabel(step.title)
+        .onDisappear { resetTask?.cancel() }
+    }
 }
 
 /// The Servers list's two value columns (1.19), measured once for the whole
@@ -324,7 +400,7 @@ struct ServerContextMenu: View {
             }
         }
         if ServerReport.canAskAgent(group) {
-            Button(action: actions.askAgent) {
+            Button { _ = actions.askAgent() } label: {
                 Label(MenuText.askAgentTitle, systemImage: "text.bubble")
             }
         }

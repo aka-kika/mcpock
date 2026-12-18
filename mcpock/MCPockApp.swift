@@ -62,6 +62,7 @@ struct MCPockApp: App {
             monitor.switchesEnabled = false
             monitor.demoHiddenTools = DemoData.hiddenTools
             monitor.probe = { config, _ in DemoData.probeResult(for: config) }
+            monitor.seedHealthHistory(DemoData.healthHistory())
         }
         // Timer rounds re-read only the files already found; the home-folder
         // scan runs at launch and on Refresh (9180).
@@ -105,6 +106,11 @@ struct MCPockApp: App {
         // The status file agents read through mcpock-mcp (round 7). Never in
         // demo mode either: it is the real setup's own record.
         if !isHostingTests && !isDemo { monitor.statusWriter = StatusWriter() }
+        // Each server's days, for the card's health strip (1.21): the real
+        // setup's own record, beside the status file.
+        if !isHostingTests && !isDemo {
+            monitor.loadHealthHistory(from: MCPockStatus.defaultDirectory().appendingPathComponent(HealthHistory.fileName))
+        }
         // The widgets' snapshot in the App Group container (round 8). Same
         // guard: a test run or a demo run must never touch the real
         // container, same reason as the status file above. The one exception

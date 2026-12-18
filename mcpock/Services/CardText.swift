@@ -537,6 +537,61 @@ enum CardText {
         }
     }
 
+    /// The label an agent's calls are counted under, for one "Used by" row:
+    /// the base agent, and the profile's own label when it has one
+    /// ("Hermes · scribe"), as the Agents tab asks for them.
+    static func usageKey(for source: GroupSource) -> (agent: String, recordedAs: String?) {
+        (AgentBadge.agentName(fromLabel: source.agent), source.agent.contains(" \u{00B7} ") ? source.agent : nil)
+    }
+
+    /// Which "Used by" rows show the agent's calls (1.21, Kika's pick: "calls
+    /// split by agent"): the first row of each agent. An agent that has the
+    /// server in two places is counted once, so the rows add up to the
+    /// card's total.
+    static func showsAgentCalls(_ source: GroupSource, in sources: [GroupSource]) -> Bool {
+        sources.first { $0.agent == source.agent }?.configID == source.configID
+    }
+
+    /// "280 calls by Claude Code in 30 days": the tooltip on a row's number.
+    static func agentCallsHelp(_ calls: Int, agent: String, window: UsageWindow) -> String {
+        let count = "\(RowCounts.grouped(calls)) call\(calls == 1 ? "" : "s") by \(agent)"
+        switch window {
+        case .off: return count
+        case .allTime: return "\(count), all time"
+        default: return "\(count) in \(window.days ?? 0) days"
+        }
+    }
+
+    /// "310 tokens" under a tool's calls (1.21, Kika's pick: "the number
+    /// only"): roughly what this one tool takes in an agent's context. Nil
+    /// for a tool with no measured size (the demo, a test).
+    static func toolSize(_ tool: MCPToolInfo) -> String? {
+        guard tool.size > 0 else { return nil }
+        let tokens = (tool.size + ToolWatch.bytesPerToken - 1) / ToolWatch.bytesPerToken
+        return "\(ToolWatch.short(tokens)) token\(tokens == 1 ? "" : "s")"
+    }
+
+    /// The tooltip on a tool's numbers: its calls, when it was last used, its size.
+    static func toolNumbersHelp(_ row: ToolRow, now: Date = Date(), calendar: Calendar = .current) -> String {
+        var parts: [String] = []
+        if row.calls != nil {
+            parts.append(lastUsed(row.lastDay, now: now, calendar: calendar)
+                .map { "Calls in the Usage window; last used \($0)" } ?? "No call on record")
+        }
+        if let size = toolSize(row.tool) {
+            parts.append("About \(size) in an agent's context (an estimate)")
+        }
+        return parts.joined(separator: ". ")
+    }
+
+    /// Under a tool's numbers, when it was last used: only for a tool with
+    /// no call in the window, where that is the news. A used tool says it
+    /// in its tooltip.
+    static func toolLastUsedLine(_ row: ToolRow, now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard row.calls == 0 || toolSize(row.tool) == nil else { return nil }
+        return lastUsed(row.lastDay, now: now, calendar: calendar)
+    }
+
     /// "today", "yesterday", "3 days ago", "Nov 2"; nil with no call on record.
     static func lastUsed(_ day: Int?, now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard let day else { return nil }

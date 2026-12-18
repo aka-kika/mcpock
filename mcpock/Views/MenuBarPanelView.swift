@@ -15,6 +15,14 @@ struct MenuBarPanelView: View {
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
+    /// The span switch on the list's heading: saves her pick, and the counts follow at once.
+    private var usageWindowBinding: Binding<UsageWindow> {
+        Binding(get: { usageWindow }, set: { window in
+            guard window != usageWindow else { return }
+            usageWindowRaw = window.rawValue
+            panel.usageStore?.usageWindowChanged(knownServers: MCPockApp.knownServerNames(monitor))
+        })
+    }
     @Environment(\.inGlassPanel) private var inGlassPanel
     @Environment(\.colorScheme) private var systemColorScheme
     @FocusState private var searchFocused: Bool
@@ -145,7 +153,8 @@ struct MenuBarPanelView: View {
             checking: isChecking,
             connectors: panel.includesConnectors ? panel.connectors : [],
             window: usageWindow,
-            calls: { panel.serverCalls($0, window: usageWindow) }
+            calls: { panel.serverCalls($0, window: usageWindow) },
+            daily: { groups, days in panel.usageStore?.daily(servers: groups.map(\.name), days: days) }
         )
     }
 
@@ -257,6 +266,11 @@ struct MenuBarPanelView: View {
                             } else {
                                 SectionHeader(title: section.title, count: section.count, theme: theme) {
                                     if section.kind == sortHeader {
+                                        // The time span of the calls, beside the sort (1.21).
+                                        if panel.canSortByCalls {
+                                            SpanControl(window: usageWindowBinding, theme: theme)
+                                                .padding(.trailing, 2)
+                                        }
                                         SortControl(sort: $panel.sort, active: panel.activeSort,
                                                     canSortByCalls: panel.canSortByCalls, theme: theme)
                                     }

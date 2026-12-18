@@ -33,6 +33,14 @@ struct PanelOverview: Equatable, Sendable {
     /// No server needs her, and `needYou` counts the account's connectors
     /// instead: the line names connectors, never servers (review 12 Dec, A3).
     var needsAreConnectors = false
+    /// Servers in use that do not need her: the thin bar under Servers (1.21).
+    var fine: Int = 0
+    /// Calls per day in the Usage window (the last 30 days for all time),
+    /// oldest first: the thin bars under Calls. Empty with no count.
+    var callsPerDay: [Int] = []
+
+    /// How many days the thin bars under Calls show.
+    static func barDays(_ window: UsageWindow) -> Int { window.days ?? 30 }
 
     static func build(
         groups: [ServerGroup],
@@ -41,7 +49,8 @@ struct PanelOverview: Equatable, Sendable {
         checking: Bool = false,
         connectors: [ClaudeConnector] = [],
         window: UsageWindow = .off,
-        calls: (ServerGroup) -> Int? = { _ in nil }
+        calls: (ServerGroup) -> Int? = { _ in nil },
+        daily: ([ServerGroup], Int) -> [Int]? = { _, _ in nil }
     ) -> PanelOverview {
         let on = groups.filter { !$0.isOffEverywhere }
         let hidden = on.map(hiddenTools).filter { $0 > 0 }
@@ -57,7 +66,8 @@ struct PanelOverview: Equatable, Sendable {
         // the two numbers beside it count (review 12 Dec, A2: a server turned
         // off everywhere added its old calls here only). Nil when no row has
         // a count (never a 0 made of nothing).
-        let counted = window == .off ? [] : on.compactMap(calls)
+        let countedServers = window == .off ? [] : on.filter { calls($0) != nil }
+        let counted = countedServers.compactMap(calls)
 
         return PanelOverview(
             inUse: on.count,
@@ -76,7 +86,9 @@ struct PanelOverview: Equatable, Sendable {
             checkingLine: checkingLine,
             calls: counted.isEmpty ? nil : counted.reduce(0, +),
             window: window,
-            needsAreConnectors: needs.isEmpty && connectors.contains(where: \.needsYou)
+            needsAreConnectors: needs.isEmpty && connectors.contains(where: \.needsYou),
+            fine: on.filter { !PanelSections.needsYou($0) }.count,
+            callsPerDay: countedServers.isEmpty ? [] : daily(countedServers, barDays(window)) ?? []
         )
     }
 
@@ -176,6 +188,35 @@ struct PanelOverview: Equatable, Sendable {
         case .allTime: return calls == nil ? "not counted yet" : "all time"
         case .sevenDays, .thirtyDays: return calls == nil ? "not counted yet" : "in \(window.days ?? 0) days"
         }
+    }
+
+    // MARK: The thin bars under the numbers (1.21)
+
+    /// The part of the servers in use that is fine, 0 to 1; nil with no server.
+    var fineShare: Double? {
+        inUse > 0 ? Double(min(fine, inUse)) / Double(inUse) : nil
+    }
+
+    /// The part of the tools that is on, 0 to 1; nil before any tool is known.
+    var toolsOnShare: Double? {
+        toolsTotal > 0 ? Double(toolsOn) / Double(toolsTotal) : nil
+    }
+
+    var fineHelp: String {
+        guard inUse > 0 else { return "" }
+        if fine >= inUse { return inUse == 1 ? "The server is fine" : "All \(inUse) servers are fine" }
+        return "\(fine) of \(inUse) servers are fine"
+    }
+
+    var toolsOnHelp: String {
+        guard toolsTotal > 0 else { return "" }
+        return toolsOff > 0 ? "\(toolsOn) of \(toolsTotal) tools are on" : "All \(toolsTotal) tools are on"
+    }
+
+    var callsPerDayHelp: String {
+        guard !callsPerDay.isEmpty else { return "" }
+        return window == .allTime ? "Calls per day, the last \(callsPerDay.count) days"
+            : "Calls per day in the last \(callsPerDay.count) days"
     }
 
     /// "2 servers need you", "1 server needs you": the line that is there

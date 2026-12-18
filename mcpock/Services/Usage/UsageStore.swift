@@ -183,6 +183,23 @@ final class UsageStore {
         return total
     }
 
+    /// Calls per day across `servers`, every agent's records together: the
+    /// last `days` days, oldest first, today last (1.21, the thin bars under
+    /// the Calls number). Nil until real counts exist.
+    func daily(servers: [String], days: Int, now: Date = Date()) -> [Int]? {
+        guard hasCounts, days > 0 else { return nil }
+        let wanted = Set(servers.map(HealthMonitor.normalizedName))
+        let today = Self.dayIndex(for: now)
+        var out = [Int](repeating: 0, count: days)
+        for (key, perDay) in buckets where wanted.contains(key.server) {
+            for (day, calls) in perDay {
+                let slot = day - (today - (days - 1))
+                if slot >= 0, slot < days { out[slot] += calls }
+            }
+        }
+        return out
+    }
+
     /// The day of `server`'s first call on record, across every agent's
     /// records: the same records `count(server:agents:window:)` adds up, so a
     /// card's "91 since Oct 18" pairs a count with its own first day (review

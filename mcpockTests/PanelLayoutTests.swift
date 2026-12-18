@@ -54,11 +54,13 @@ final class PanelLayoutTests: XCTestCase {
         )
     }
 
-    /// The tabs, the three numbers (1.19: no boxes), the thin footer and two
-    /// rules are all the chrome there is while the search is closed.
+    /// The tabs, the three numbers (1.19: no boxes) with their thin bars
+    /// (1.21: 14 pt more), the thin footer and two rules are all the chrome
+    /// there is while the search is closed.
     func testClosedChromeIsTabsNumbersFooterAndRules() {
-        XCTAssertEqual(MenuBarPanelView.chromeHeight(searchOpen: false), 38 + 80 + 30 + 2)
-        XCTAssertEqual(MenuBarPanelView.listHeight(searchOpen: false), 410)
+        XCTAssertEqual(MenuBarPanelView.chromeHeight(searchOpen: false), 38 + 94 + 30 + 2)
+        XCTAssertEqual(MenuBarPanelView.listHeight(searchOpen: false), 396)
+        XCTAssertEqual(OverviewView.barsHeight, 14)
     }
 
     /// The numbers' block: a line's room over it, label, number, grey line,

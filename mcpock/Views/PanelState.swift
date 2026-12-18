@@ -836,8 +836,16 @@ final class PanelState {
             allowFile: { [weak self] in self?.allowFile(name) },
             togglePin: { [weak self] in self?.togglePin(name) },
             setIntended: { [weak self] marked in self?.setMarkedAsIntended(marked, name: name) },
-            askAgent: { [weak self] in self?.askAgent(name) }
+            askAgent: { [weak self] in self?.askAgent(name) ?? false },
+            compare: { [weak self] in self?.compare(name) }
         )
+    }
+
+    /// The row's Compare button: its card, on the two setups side by side.
+    func compare(_ name: String) {
+        selectedName = name
+        openCard()
+        isComparing = true
     }
 
     // MARK: - Row actions
