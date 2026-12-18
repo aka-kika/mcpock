@@ -47,8 +47,12 @@ enum Tokens {
 
     // MARK: Icons
 
-    /// What a row's icon is drawn in: a server's and an agent's alike.
+    /// What an agent's logo is drawn in.
     static let iconRow: CGFloat = 14.5
+    /// What a server's icon is drawn in: the size of the name beside it
+    /// (18 Dec, Kika: "can you make the servers icons bit smaller? feels too
+    /// big"). Its box stays `iconBox`, so names still line up.
+    static let iconServer: CGFloat = 12.5
     /// The box that icon sits in, so names line up in both lists.
     static let iconBox: CGFloat = 20
     /// From the icon's box to the name.

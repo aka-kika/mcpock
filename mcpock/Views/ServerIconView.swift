@@ -8,8 +8,13 @@ import SwiftUI
 ///
 /// 1.19 (Kika: "the icons need to be smaller. now they are huge"; the Agents
 /// list "has it right"): every glyph, whatever its kind, is drawn in the same
-/// 14.5 pt box an agent's logo is, inside the same 20 pt frame, so both
-/// lists have one icon size and one distance from icon to name.
+/// same small box, inside the 20 pt frame an agent's logo has, so both
+/// lists have one distance from icon to name.
+///
+/// 18 Dec (Kika: "can you make the servers icons bit smaller? feels too
+/// big"): that box is `Tokens.iconServer`, the size of the name beside it.
+/// A server's glyph fills its box edge to edge, so at an agent logo's 14.5
+/// it read heavier than the logos do.
 struct ServerIconView: View {
     let icon: ServerIcon
     let theme: ThemeColors
@@ -22,7 +27,7 @@ struct ServerIconView: View {
     /// The frame: the same as an agent's badge in the Agents list.
     var size: CGFloat = Tokens.iconBox
     /// What the glyph is drawn in.
-    var glyphSize: CGFloat = Tokens.iconRow
+    var glyphSize: CGFloat = Tokens.iconServer
 
     /// The fallback: the menu bar's own glyph (`StatusIconView`), the three
     /// stacked server units.

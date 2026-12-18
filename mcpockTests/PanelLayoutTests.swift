@@ -67,11 +67,15 @@ final class PanelLayoutTests: XCTestCase {
         XCTAssertEqual(OverviewView.height(needsYou: false), Tokens.spaceDivider * 2 + OverviewView.numbersHeight)
     }
 
-    /// One icon size and one distance to the name in both lists (1.19,
+    /// One icon box and one distance to the name in both lists (1.19,
     /// Kika: "in agents the icons ratio with the text font size is great").
-    func testServerAndAgentIconsShareOneSize() {
+    /// A server's glyph is drawn as tall as its name (18 Dec, Kika: "can you
+    /// make the servers icons bit smaller? feels too big").
+    func testServerAndAgentIconsShareOneBox() {
         XCTAssertEqual(Tokens.iconBox, 20)
         XCTAssertEqual(Tokens.iconRow, 14.5)
+        XCTAssertEqual(Tokens.iconServer, Tokens.typeRow)
+        XCTAssertLessThan(Tokens.iconServer, Tokens.iconRow)
         XCTAssertEqual(Tokens.iconBox * AgentBadgeView.logoScale, Tokens.iconRow, accuracy: 0.11)
         XCTAssertEqual(ServerRowView.noteIndent, Tokens.iconBox + Tokens.iconGap)
         XCTAssertEqual(ServerRowView.minHeight, Tokens.heightRow)
