@@ -301,6 +301,7 @@ struct MenuBarPanelView: View {
                                     }
                                     ChangedRow(row: change, group: group, theme: theme,
                                                select: group.map { group in { panel.rowClicked(group.name) } })
+                                        .id(Self.changedRowID(change.id))
                                 }
                             }
                         }
@@ -319,9 +320,23 @@ struct MenuBarPanelView: View {
                     guard let name, let id = Self.rowID(forName: name, in: sections) else { return }
                     withAnimation(.easeInOut(duration: 0.12)) { proxy.scrollTo(id) }
                 }
+                // The fold is the last line of the list: opened, its rows
+                // would sit under the footer, so bring them into view.
+                .onChange(of: panel.showsChanged) { _, open in
+                    guard open, let last = panel.changedRows().last else { return }
+                    Task { @MainActor in
+                        withAnimation(.easeInOut(duration: 0.16)) {
+                            proxy.scrollTo(Self.changedRowID(last.id), anchor: .bottom)
+                        }
+                    }
+                }
             }
         }
     }
+
+    /// A row under "Changed this week": its own id, apart from the server's
+    /// row in the list over it.
+    static func changedRowID(_ name: String) -> String { "changed|\(name)" }
 
     /// A row's identity, section included (the stale-row fix). The two nested
     /// `ForEach`s (sections, then groups) flatten into one list of rows inside
