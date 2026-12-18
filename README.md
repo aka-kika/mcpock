@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/mcpock-app-icon-light.png" width="128" alt="mcpock icon: three stacked server units, each with a slot and a small light, on a soft grey tile"></p>
+<p align="center"><img src="docs/images/mcpock-app-icon-light.png" width="128" alt="mcpock icon"></p>
 
 # mcpock
 
@@ -38,7 +38,7 @@ When you use more than one agent, the same MCP server ends up in several config 
 
 It starts each local server (or calls a remote one), does the MCP handshake, asks for its tool list, then stops it. It does this every 15 minutes by default (1 minute to 4 hours, or only when you click Refresh), and checks a server again within seconds when you save its config.
 
-Three numbers sit on top of both tabs, each in the middle of its own third of the panel: **Servers**, **Tools on** (how many of all, "27 of 30 total") and **Calls** (with Usage counts on, the calls of the last 30 days). When something needs you, one line under them says so ("4 servers need you", and what kind: "1 broken · 3 need you"); click it to list only those. On the **Servers** tab every server has its own icon: a mono mark for well-known servers, mcpock's plain server mark for the rest. A server that is fine shows the icon alone. Any other state is a small mark on the icon's corner, a shape and not only a colour:
+Three numbers sit on top of both tabs, each in the middle of its own third of the panel: **Servers**, **Tools on** (how many of all, "27 of 30 total") and **Calls** (with Usage counts on, the calls of the last 30 days), each with a thin bar under it: how many servers are fine, how many tools are on, calls per day. When something needs you, one line under them says so ("4 servers need you", and what kind: "1 broken · 3 need you"); click it to list only those. On the **Servers** tab every server has its own icon: a mono mark for well-known servers, a plain two-bar server mark for the rest. A server that is fine shows the icon alone. Any other state is a small mark on the icon's corner, a shape and not only a colour:
 
 | Mark on the icon | Means |
 |------------------|-------|
@@ -48,11 +48,11 @@ Three numbers sit on top of both tabs, each in the middle of its own third of th
 | Diamond (red) | Broken: could not start, quit on start, or refused the handshake |
 | Dash (grey) | Turned off or paused by you, runs inside its own app, signed in by the agent, a `${VAR}` it cannot fill, or its Mac app is closed |
 
-Each row ends in its tools: "7 tools", or "5/7 tools" when some are turned off, or "No tools" for a broken server that never listed any. With Usage counts on, its calls stand beside them ("60 calls"; a dash when there is no count), and the arrows at the top of the list sort it by calls, least used first, to show what you could remove or replace. The list starts with *Needs you*, then your pinned servers, then *All servers*; the ones you turned off everywhere fold away at the end. To give a server your own icon, see the [FAQ](docs/FAQ.md).
+Each row ends in its tools: "7 tools", or "5/7 tools" when some are turned off, or "No tools" for a broken server that never listed any. With Usage counts on, its calls stand beside them ("60 calls"; a dash when there is no count), and the arrows at the top of the list sort it by calls, least used first, to show what you could remove or replace; **7 d**, **30 d** and **All** beside them set the time span. A row that needs you ends in its next step as a button (**Allow**, **Check again**, **Ask an agent** or **Compare**). The list starts with *Needs you*, then your pinned servers, then *All servers*; the ones you turned off everywhere fold away at the end, and under them **Changed this week** lists the servers that were added to an agent, removed from one, or changed their tools in the last 7 days. To give a server your own icon, see the [FAQ](docs/FAQ.md).
 
-Click a row for its card: the full error with **Copy errors** and **Ask an agent**, which agents use the server and where their configs live, its tools, its calls in your time span and since the first one on record ("60 calls in 30 days · 91 since Oct 18"), and **Check again**, **Pin** and **Hide**.
+Click a row for its card: the full error with **Copy errors** and **Ask an agent**, which agents use the server and where their configs live, its tools with each one's calls and size, its calls in your time span and since the first one on record ("60 calls in 30 days · 91 since Oct 18"), and **Check again**, **Pin** and **Hide**. **Health** on the card shows the last 7 or 30 days, one mark a day (a dash for a fine day, a bar for a day with trouble), and says it in words: "Fine 28 of 30 days. Last problem 15 Dec: could not start, about 2 h."
 
-The menu bar icon stays plain while all is fine; no numbers, no blinking, no notifications. Control-Option-M opens the panel from any app, and the arrow keys, Return, Cmd-F and Cmd-R work as you would expect.
+The menu bar icon stays plain while all is fine; no blinking, no notifications. A number beside it is your choice in Settings > General: how many servers need you, or how many are fine ("4/6"). Control-Option-M opens the panel from any app, and the arrow keys, Return, Cmd-F and Cmd-R work as you would expect.
 
 ## One line per agent
 
@@ -136,6 +136,7 @@ The first four only read. Secrets are masked. If mcpock isn't running, hasn't ch
 - It writes to an agent's config in three cases only, each after showing you the change and saving a backup: a server on or off, a tool hidden or shown, the tool filter set up or removed.
 - Anything that looks like an API key is masked wherever mcpock shows or stores it. The status file for agents holds env and header names, never their values.
 - Usage counts keep only the agent, the server name, the tool name and the day: never a message, an argument, a result or a file path.
+- A server's health by day is kept on this Mac for 90 days: a state, a short reason with keys hidden, and roughly how long.
 - Why no App Store: its sandbox would stop mcpock from starting servers and reading configs in your home folder.
 
 Every detail: [docs/PRIVACY.md](docs/PRIVACY.md).
