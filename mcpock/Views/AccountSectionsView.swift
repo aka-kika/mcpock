@@ -188,7 +188,9 @@ private struct ManagedServerRow: View {
                     .fixedSize()
             }
         }
-        .padding(.horizontal, Tokens.rowPadding)
+        // Under its agent's name, like a server in an open agent.
+        .padding(.leading, Tokens.rowPadding + Tokens.iconBox + Tokens.iconGap)
+        .padding(.trailing, Tokens.rowPadding)
         .frame(height: Tokens.heightRow)
         .help(help)
         .accessibilityElement(children: .ignore)
