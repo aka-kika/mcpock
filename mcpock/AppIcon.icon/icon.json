@@ -1,99 +1,7 @@
 {
   "groups": [
     {
-      "name": "lights",
-      "specular": false,
-      "shadow": {
-        "kind": "none",
-        "opacity": 0
-      },
-      "layers": [
-        {
-          "image-name": "lights.png",
-          "name": "lights",
-          "opacity": 1,
-          "blend-mode": "normal",
-          "glass": false,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          },
-          "fill-specializations": [
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:0.12000,0.12000,0.12000,1.00000"
-              }
-            }
-          ]
-        },
-        {
-          "image-name": "glow.png",
-          "name": "glow",
-          "opacity": 1,
-          "blend-mode": "normal",
-          "glass": false,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          },
-          "fill-specializations": [
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:0.00000,0.00000,0.00000,0.00000"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "slots",
-      "specular": false,
-      "shadow": {
-        "kind": "none",
-        "opacity": 0
-      },
-      "layers": [
-        {
-          "image-name": "slots.png",
-          "name": "slots",
-          "opacity": 1,
-          "blend-mode": "normal",
-          "glass": false,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          },
-          "fill-specializations": [
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.09020,0.09412,0.10980,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:0.12000,0.12000,0.12000,1.00000"
-              }
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "name": "units",
+      "name": "hatch",
       "specular": true,
       "shadow": {
         "kind": "neutral",
@@ -101,8 +9,8 @@
       },
       "layers": [
         {
-          "image-name": "units.png",
-          "name": "units",
+          "image-name": "hatch.png",
+          "name": "hatch",
           "opacity": 1,
           "blend-mode": "normal",
           "glass": true,
@@ -112,15 +20,7 @@
               0,
               0
             ]
-          },
-          "fill-specializations": [
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:0.78000,0.78000,0.78000,1.00000"
-              }
-            }
-          ]
+          }
         }
       ]
     }
@@ -135,17 +35,17 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.96471,0.96471,0.97255,1.00000",
-          "srgb:0.73725,0.74902,0.79216,1.00000"
+          "srgb:0.14902,0.14902,0.15686,1.00000",
+          "srgb:0.07059,0.07059,0.07843,1.00000"
         ],
         "orientation": {
           "start": {
             "x": 0.5,
-            "y": 0.0
+            "y": 0
           },
           "stop": {
             "x": 0.5,
-            "y": 1.0
+            "y": 1
           }
         }
       }
@@ -154,17 +54,17 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.23137,0.23922,0.28235,1.00000",
-          "srgb:0.10588,0.10980,0.13333,1.00000"
+          "srgb:0.14902,0.14902,0.15686,1.00000",
+          "srgb:0.07059,0.07059,0.07843,1.00000"
         ],
         "orientation": {
           "start": {
             "x": 0.5,
-            "y": 0.0
+            "y": 0
           },
           "stop": {
             "x": 0.5,
-            "y": 1.0
+            "y": 1
           }
         }
       }
@@ -172,7 +72,7 @@
     {
       "appearance": "tinted",
       "value": {
-        "solid": "srgb:0.16471,0.16471,0.16471,1.00000"
+        "solid": "srgb:0.10196,0.10196,0.10196,1.00000"
       }
     }
   ]
