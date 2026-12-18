@@ -74,6 +74,22 @@ final class AgentSectionsTests: XCTestCase {
         XCTAssertEqual(AgentSections.server(group("klaviyo", [off]), agent: "Code", sources: [off]).note, "Off \u{00B7} In folder shop")
     }
 
+    /// A row draws the folder as a folder icon and the bare name (18 Dec,
+    /// Kika: "maybe a folder icon. now its just more text"); the sentence
+    /// stays for the tooltip and VoiceOver.
+    func testARowDrawsTheFolderAsAnIconAndAName() {
+        XCTAssertEqual(ShortReason.parts(of: "In folder shop"), .init(text: nil, folders: "shop"))
+        XCTAssertEqual(ShortReason.parts(of: "In folders shop and site"), .init(text: nil, folders: "shop, site"))
+        XCTAssertEqual(ShortReason.parts(of: "In 3 folders"), .init(text: nil, folders: "3 folders"))
+        XCTAssertEqual(ShortReason.parts(of: "Off \u{00B7} In folder shop"), .init(text: "Off", folders: "shop"))
+        XCTAssertEqual(ShortReason.parts(of: "1 new tool \u{00B7} In folder shop"), .init(text: "1 new tool", folders: "shop"))
+        XCTAssertEqual(ShortReason.parts(of: "Could not start"), .init(text: "Could not start", folders: nil))
+        XCTAssertEqual(ShortReason.parts(of: "Off in Cursor (blog)"), .init(text: "Off in Cursor (blog)", folders: nil))
+        // What the rows are given is cut the same way.
+        let shop = inFolder(src("Code", project: "shop"), "/Users/k/code/shop")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop])).map(ShortReason.parts(of:))?.folders, "shop")
+    }
+
     /// The card: the folder under an agent whose file sits somewhere else.
     func testTheCardNamesTheFolderWhenTheFileIsElsewhere() {
         let home = NSHomeDirectory()

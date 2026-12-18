@@ -59,16 +59,56 @@ enum ShortReason {
         }
         switch names.count {
         case 0: return nil
-        case 1: return clip("In folder \(names[0])")
-        case 2: return clip("In folders \(names[0]) and \(names[1])")
+        case 1: return clip(folderPrefix + names[0])
+        case 2: return clip(foldersPrefix + names[0] + foldersJoin + names[1])
         default: return "In \(names.count) folders"
         }
+    }
+
+    private static let folderPrefix = "In folder "
+    private static let foldersPrefix = "In folders "
+    private static let foldersJoin = " and "
+    static let noteSeparator = " \u{00B7} "
+
+    /// A note line as a row draws it (18 Dec, Kika, on "In folder ISRAEL":
+    /// "can you make it more clean, maybe a folder icon. now its just more
+    /// text"): the folder part is a small folder icon and the bare name, the
+    /// rest stays words. The whole sentence stays the tooltip and what
+    /// VoiceOver reads.
+    struct NoteParts: Equatable {
+        /// What comes before the folder: "Off", "2 new tools"; nil for none.
+        let text: String?
+        /// "shop", "shop, site", "3 folders"; nil when the line names no folder.
+        let folders: String?
+    }
+
+    static func parts(of line: String) -> NoteParts {
+        var pieces = line.components(separatedBy: noteSeparator)
+        guard let last = pieces.last, let folders = folderWords(last) else {
+            return NoteParts(text: line, folders: nil)
+        }
+        pieces.removeLast()
+        return NoteParts(text: pieces.isEmpty ? nil : pieces.joined(separator: noteSeparator), folders: folders)
+    }
+
+    /// "In folder shop" -> "shop"; "In folders shop and site" -> "shop, site";
+    /// "In 3 folders" -> "3 folders"; anything else is not a folder note.
+    private static func folderWords(_ piece: String) -> String? {
+        if piece.hasPrefix(foldersPrefix) {
+            return String(piece.dropFirst(foldersPrefix.count)).replacingOccurrences(of: foldersJoin, with: ", ")
+        }
+        if piece.hasPrefix(folderPrefix) { return String(piece.dropFirst(folderPrefix.count)) }
+        let words = piece.split(separator: " ")
+        if words.count == 3, words[0] == "In", words[2] == "folders", Int(words[1]) != nil {
+            return "\(words[1]) folders"
+        }
+        return nil
     }
 
     /// Two short notes on one line; either may be missing.
     static func joined(_ first: String?, _ second: String?) -> String? {
         let parts = [first, second].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
+        return parts.isEmpty ? nil : parts.joined(separator: noteSeparator)
     }
 
     /// The line for the row's state alone, without the calm notes `line` adds.

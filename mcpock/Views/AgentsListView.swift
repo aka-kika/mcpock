@@ -385,11 +385,7 @@ private struct AgentServerRow: View {
                                    noTools: server.state == .broken && (group?.tools.isEmpty ?? true))
                 }
                 if let note = server.note {
-                    Text(note)
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(noteColor)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    NoteLine(note: note, color: noteColor)
                         .padding(.leading, HealthMark.boxSize + 8)
                 }
             }

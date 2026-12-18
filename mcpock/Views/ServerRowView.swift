@@ -119,11 +119,7 @@ struct ServerRowView: View {
                 .frame(height: Tokens.iconBox)
 
                 if let note = ShortReason.line(for: group) {
-                    Text(note)
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(noteColor)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    NoteLine(note: note, color: noteColor)
                         .padding(.leading, Self.noteIndent)
                 }
             }
@@ -404,5 +400,32 @@ struct ServerContextMenu: View {
                 Label(MenuText.askAgentTitle, systemImage: "text.bubble")
             }
         }
+    }
+}
+
+/// The small line under a row's name. A folder in it is a folder icon and
+/// the bare name ("[folder] shop"), no longer the words "In folder shop"
+/// (18 Dec, Kika: "maybe a folder icon. now its just more text"). The whole
+/// sentence is the tooltip and what VoiceOver reads.
+struct NoteLine: View {
+    let note: String
+    let color: Color
+
+    var body: some View {
+        let parts = ShortReason.parts(of: note)
+        Group {
+            if let folders = parts.folders {
+                let lead = parts.text.map { $0 + ShortReason.noteSeparator } ?? ""
+                Text("\(Text(verbatim: lead))\(Image(systemName: "folder")) \(Text(verbatim: folders))")
+                    .help(note)
+            } else {
+                Text(verbatim: note)
+            }
+        }
+        .font(Tokens.noteFont)
+        .foregroundStyle(color)
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .accessibilityLabel(note)
     }
 }
