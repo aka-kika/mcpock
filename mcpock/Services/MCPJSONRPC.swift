@@ -182,7 +182,8 @@ enum MCPJSONRPC {
         return toolsArray.compactMap { tool in
             guard let name = tool["name"] as? String else { return nil }
             let description = tool["description"] as? String ?? ""
-            return MCPToolInfo(name: name, description: description)
+            return MCPToolInfo(name: name, description: description,
+                               digest: ToolWatch.digest(ofTool: tool), size: ToolWatch.size(ofTool: tool))
         }
     }
 

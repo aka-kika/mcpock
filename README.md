@@ -123,7 +123,7 @@ Then ask your agent to "check my mcpock". The tools it gets:
 |------|---------|
 | `mcpock_status` | Counts: how many servers are fine, broken, slow, need a sign-in or are set up differently, and when mcpock last checked |
 | `mcpock_problems` | Every server that needs attention, with the reason, the agents and the config files involved |
-| `mcpock_server` | Everything about one server, by name, with each tool's calls and last use (when Usage counts are on) |
+| `mcpock_server` | Everything about one server, by name, with each tool's calls and last use (when Usage counts are on), roughly how big its tool list is, and whether its tools changed since you last looked |
 | `mcpock_switches` | Which servers are turned off, and in which agents, which tools are hidden, and what became of each ask |
 | `mcpock_ask` | Asks you to hide or show a tool, or turn a server off or on, with a reason. Changes nothing by itself |
 

@@ -322,7 +322,7 @@ struct MenuBarPanelView: View {
         return RowCounts(tools: group.tools.count, hidden: monitor.hiddenToolCount(groupName: group.name),
                          calls: calls,
                          noCallsReason: calls == nil && usageWindow != .off ? "No call count: its agents keep no record" : nil,
-                         window: usageWindow)
+                         window: usageWindow, tokens: monitor.toolTokens(groupName: group.name))
     }
 
     private func row(_ group: ServerGroup, counts: RowCounts, columns: ServerColumns) -> some View {

@@ -90,6 +90,19 @@ enum AppPreferences {
     /// fingerprints and still reads (`Differs.split`).
     static let differsAcknowledgedKey = "differsAcknowledged"
 
+    /// Each server's tool list as she last looked at it (`ToolWatch`), by
+    /// normalized name: tool names and short hashes, never a description.
+    static let toolBaselinesKey = "toolBaselines"
+
+    static func loadToolBaselines(from defaults: UserDefaults = store) -> [String: ToolBaseline] {
+        guard let data = defaults.data(forKey: toolBaselinesKey) else { return [:] }
+        return (try? JSONDecoder().decode([String: ToolBaseline].self, from: data)) ?? [:]
+    }
+
+    static func saveToolBaselines(_ baselines: [String: ToolBaseline], to defaults: UserDefaults = store) {
+        defaults.set(try? JSONEncoder().encode(baselines), forKey: toolBaselinesKey)
+    }
+
     static func loadDiffersAcknowledged(from defaults: UserDefaults = store) -> [String: [String]] {
         switch defaults.object(forKey: differsAcknowledgedKey) {
         case let text as String:

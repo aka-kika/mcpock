@@ -201,8 +201,8 @@ enum AgentSections {
             rank = differs || lost ? 2 : nil
             note = lost ? ShortReason.sessionDropLine(group.sessionDrops)
                 : differs ? CardText.differsLine(for: group, agent: agent)
-                // This agent has it only for a folder: which one (18 Dec).
-                : ShortReason.folderNote(for: sources)
+                // Its tool list changed; this agent has it only for a folder: which one (18 Dec).
+                : ShortReason.joined(group.toolChange?.shortLine, ShortReason.folderNote(for: sources))
         // Not checked yet is not a problem (same rule as the Servers tab's Needs
         // you): right after launch every agent would otherwise read "19 need you".
         case .paused:

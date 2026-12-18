@@ -24,8 +24,14 @@ enum ShortReason {
         return "Lost in \(n) open Claude Code session\(n == 1 ? "" : "s"): run /mcp there"
     }
 
-    static func line(for group: ServerGroup) -> String? {
-        let line = stateLine(for: group)
+    /// `toolNote: false` leaves "2 new tools" out (the status file names the
+    /// tools in a field of their own).
+    static func line(for group: ServerGroup, toolNote: Bool = true) -> String? {
+        var line = stateLine(for: group)
+        // A fine row says when its tool list changed (18 Dec): calm, the card lists what.
+        if toolNote, group.state == .healthy, !group.attentionWhileHealthy {
+            line = joined(line, group.toolChange?.shortLine)
+        }
         // A calm row also says which folder it is for (18 Dec, Kika: "can it
         // show what folder mcp connects when its per folder?"). A row with a
         // problem keeps its line for the problem; the card names the folder.
@@ -65,7 +71,8 @@ enum ShortReason {
         return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
     }
 
-    private static func stateLine(for group: ServerGroup) -> String? {
+    /// The line for the row's state alone, without the calm notes `line` adds.
+    static func stateLine(for group: ServerGroup) -> String? {
         switch group.state {
         case .broken, .degraded:
             if let reason = group.leadingIssue?.reason {

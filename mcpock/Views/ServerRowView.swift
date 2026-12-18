@@ -202,6 +202,7 @@ struct ServerRowValues: View {
     private var help: String {
         var lines = [noTools ? "No tools: it never answered" : (counts.toolsNumber == nil ? "No tool list yet" : counts.toolsHelp)]
         if columns.calls != nil || counts.calls != nil { lines.append(counts.callsHelp) }
+        if !noTools { lines.append(counts.sizeHelp) }
         lines.append(extraHelp ?? "")
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }

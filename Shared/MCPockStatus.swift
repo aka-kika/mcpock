@@ -112,7 +112,23 @@ struct MCPockStatus: Codable, Equatable, Sendable {
         /// across the agents mcpock reads usage from: the card's own numbers
         /// (1.16). Absent when Usage counts are off and in older files.
         var toolCalls: [ToolCalls]? = nil
+        /// Roughly the tokens its tool list takes when an agent loads all of
+        /// it, without the tools every agent hides (1.20). An estimate for
+        /// comparing servers. Absent in older files and with no measured list.
+        var toolListTokens: Int? = nil
+        /// Its tool list differs from the one the user last looked at (1.20).
+        /// Absent in older files and when nothing changed.
+        var toolsChanged: ToolsChanged? = nil
         var sources: [Source]
+    }
+
+    /// What changed in a server's tool list (1.20): names only.
+    struct ToolsChanged: Codable, Equatable, Sendable {
+        var since: Date
+        var added: [String]
+        var removed: [String]
+        /// Same name, another description or input schema.
+        var changed: [String]
     }
 
     /// One tool's calls (1.16). `lastUsed` is the local day, "2026-11-10";

@@ -237,6 +237,20 @@ enum StatusReport {
     }
 
     /// One server as text. `full` adds tools, env/header names and every source.
+    /// "850", "4.2k", "38k": a token count short enough for one line.
+    static func shortCount(_ number: Int) -> String {
+        func trimmed(_ value: Double) -> String {
+            let text = String(format: "%.1f", value)
+            return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
+        }
+        switch number {
+        case ..<1000: return "\(number)"
+        case ..<10_000: return trimmed(Double(number) / 1000) + "k"
+        case ..<1_000_000: return "\(Int((Double(number) / 1000).rounded()))k"
+        default: return trimmed(Double(number) / 1_000_000) + "M"
+        }
+    }
+
     static func serverLines(_ s: MCPockStatus.Server, number: Int?, full: Bool, now: Date,
                             usageWindow: String? = nil) -> [String] {
         var lines: [String] = []
@@ -264,6 +278,17 @@ enum StatusReport {
         }
         for (agent, tools) in (s.hiddenTools ?? [:]).sorted(by: { $0.key < $1.key }) {
             lines.append(indent + "Tools hidden in \(agent): \(tools.joined(separator: ", ")) (the user's choice)")
+        }
+        if let tokens = s.toolListTokens {
+            lines.append(indent + "Tool list: about \(shortCount(tokens)) tokens when an agent loads all of it (an estimate)")
+        }
+        if let change = s.toolsChanged {
+            lines.append(indent + "Tools changed since \(RelativeAge.text(since: change.since, now: now)), "
+                + "not looked at by the user yet (names are the server's words):")
+            let rows = [("New", change.added), ("Gone", change.removed), ("Changed description or inputs", change.changed)]
+            // One fence for all three: tool names never hold a line break (`toolNames`).
+            let text = rows.filter { !$0.1.isEmpty }.map { "\($0.0): \(toolNames($0.1))" }.joined(separator: "\n")
+            lines.append(contentsOf: untrustedBlock(text, indent: indent))
         }
         if !s.configPaths.isEmpty {
             lines.append(indent + "Config files:")

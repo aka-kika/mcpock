@@ -48,6 +48,31 @@ enum CardText {
         return "\(RowCounts.grouped(inWindow)) call\(inWindow == 1 ? "" : "s") in \(days) days \u{00B7} \(RowCounts.grouped(overall)) since \(since)"
     }
 
+    /// "Tool list: about 4.2k tokens", or with hidden tools "Tool list: about
+    /// 2.1k tokens (4.2k with the hidden tools)"; nil with no measured list.
+    static func toolListLine(tokens: Int?, full: Int?) -> String? {
+        guard let tokens else { return nil }
+        guard let full, full > tokens else { return "Tool list: \(ToolWatch.words(tokens))" }
+        return "Tool list: \(ToolWatch.words(tokens)) (\(ToolWatch.short(full)) with the hidden tools)"
+    }
+
+    static let toolListHelp = "Roughly what its tool list takes in an agent's context when the agent loads all of it. "
+        + "An estimate for comparing servers: agents load tool lists in their own ways."
+
+    /// The card's note for a changed tool list: its title, then what changed,
+    /// each tool under the name mcpock shows it by.
+    static func toolChangeText(_ change: ToolChange, tools: [MCPToolInfo], now: Date = Date()) -> String {
+        let shown = Dictionary(tools.map { ($0.name, $0.displayName) }, uniquingKeysWith: { first, _ in first })
+        var masked = change
+        masked.added = change.added.map { shown[$0] ?? $0 }
+        masked.changed = change.changed.map { shown[$0] ?? $0 }
+        return ([change.title(now: now)] + masked.lines()).joined(separator: "\n")
+    }
+
+    static let toolChangeButton = "OK"
+    static let toolChangeHelp = "The server now tells agents something else than when you last looked. "
+        + "OK keeps today's list as the one to compare with."
+
     static let callsLineHelp = "Calls from all its agents. The count goes back as far as the agents' own history on this Mac does."
 
     /// "Jun 18", or "Jun 18, 2025" for another year.

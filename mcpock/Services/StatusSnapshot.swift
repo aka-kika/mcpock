@@ -12,6 +12,7 @@ enum StatusSnapshot {
         isPinned: (String) -> Bool,
         acknowledged: [String: [String]] = [:],
         sessionDrops: [String: [SessionDrop]] = [:],
+        toolBaselines: [String: ToolBaseline] = [:],
         checking: Bool,
         firstCheckDone: Bool,
         interval: ProbeInterval,
@@ -30,7 +31,8 @@ enum StatusSnapshot {
     ) -> MCPockStatus {
         // The panel's own groups (review 2026-10-30, db82): without the drops
         // the files said "fine" for a server the panel says was lost.
-        let groups = HealthMonitor.groupByName(servers, acknowledged: acknowledged, sessionDrops: sessionDrops)
+        let groups = HealthMonitor.groupByName(servers, acknowledged: acknowledged, sessionDrops: sessionDrops,
+                                               toolBaselines: toolBaselines)
         let byID = Dictionary(servers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let hiddenNames = Set(groups.filter { HealthMonitor.staysHidden($0, isHidden: isHidden($0.name)) }.map(\.name))
         let staysHidden = { (group: ServerGroup) in hiddenNames.contains(group.name) }
@@ -38,7 +40,19 @@ enum StatusSnapshot {
 
         let entries = groups.map { group in
             var entry = server(group, byID: byID, hidden: staysHidden(group), pinned: isPinned(group.name))
-            entry.hiddenTools = hiddenTools.flatMap { Self.hiddenByAgent(group, $0(group)) }
+            let hiddenHere = hiddenTools?(group)
+            entry.hiddenTools = hiddenHere.flatMap { Self.hiddenByAgent(group, $0) }
+            // Hidden by every agent that can hide tools: no agent loads those.
+            let hiding = hiddenHere.map { Array($0.values) } ?? []
+            entry.toolListTokens = ToolWatch.tokens(group.tools, without: hiding.isEmpty ? [] : Set(
+                group.tools.map(\.name).filter { name in hiding.allSatisfy { $0.contains(name) } }))
+            if let change = group.toolChange {
+                // A name that holds a key of this server is never written out.
+                let known = group.sources.flatMap { byID[$0.configID].map { SecretMask.knownSecrets(of: $0.config) } ?? [] }
+                let mask = { (names: [String]) in names.map { SecretMask.hideKnown($0, known: known) } }
+                entry.toolsChanged = MCPockStatus.ToolsChanged(since: change.since, added: mask(change.added),
+                                                              removed: mask(change.removed), changed: mask(change.changed))
+            }
             if usageWindow != .off, let usage = toolUsage?(group) {
                 entry.toolCalls = Self.toolCalls(tools: group.tools.map(\.name), usage: usage, now: now)
             }
@@ -215,7 +229,7 @@ enum StatusSnapshot {
             status: status,
             needsAttention: ["broken", "slow", "needs sign-in", "set up differently", badConfigStatus, lostStatus].contains(status),
             // "Off in Cursor" is not a reason: it travels as `offIn`.
-            reason: ShortReason.line(for: group).flatMap { $0 == ShortReason.offNote(for: group) ? nil : $0 }
+            reason: ShortReason.line(for: group, toolNote: false).flatMap { $0 == ShortReason.offNote(for: group) ? nil : $0 }
                 .map { SecretMask.scrub($0, known: allKnown) },
             nextStep: NextStep.line(for: group),
             hidden: hidden,

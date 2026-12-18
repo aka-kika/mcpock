@@ -223,6 +223,14 @@ struct RowCounts: Equatable {
     /// The Usage window, for the tooltip.
     var window: UsageWindow = .default
     var unit: Unit = .tools
+    /// Roughly the tokens its tool list takes in an agent (`ToolWatch`), for
+    /// the tooltip; nil with no measured list.
+    var tokens: Int? = nil
+
+    /// The tooltip's line for the tool list's size.
+    var sizeHelp: String {
+        tokens.map { "Tool list: \(ToolWatch.words($0)) in an agent" } ?? ""
+    }
 
     /// What a row shows since the premium look (22 Nov, Kika's picks): one
     /// value, "5/7 tools" when some are hidden or off (a slash since 22 Nov, Kika: "13/17 tools"), "7 tools"

@@ -132,6 +132,8 @@ targets:
       # Reused from the app: JSON-RPC framing (and the types it throws).
       - path: mcpock/Services/MCPJSONRPC.swift
       - path: mcpock/Models/Models.swift
+      # A tool's hash and size, read while its list is parsed (1.20).
+      - path: mcpock/Services/ToolWatch.swift
       # ProbeError masks a server's reply with it (r3 d791).
       - path: mcpock/Services/SecretMask.swift
     settings:

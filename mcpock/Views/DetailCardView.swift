@@ -112,6 +112,12 @@ struct DetailCardView: View {
                         Text(calls)
                             .help(CardText.callsLineHelp)
                     }
+                    // What its tool list takes in an agent (18 Dec), beside its calls.
+                    if let size = CardText.toolListLine(tokens: state.monitor.toolTokens(groupName: group.name),
+                                                        full: ToolWatch.tokens(group.tools)) {
+                        Text(size)
+                            .help(CardText.toolListHelp)
+                    }
                 }
                 .font(Tokens.noteFont)
                 .foregroundStyle(theme.textSecondary)
@@ -491,6 +497,14 @@ struct DetailCardView: View {
                 .compactMap { $0 }.joined(separator: " \u{00B7} "), count: nil, theme: theme)
             // For agents that can't hide single tools (22 Nov, Kika's pick):
             // one line and a button, right where she turns tools off.
+            // Its tool list changed since she last looked (18 Dec): what, and one OK.
+            if let change = group.toolChange {
+                FilterNotice(text: CardText.toolChangeText(change, tools: group.tools), button: CardText.toolChangeButton,
+                             prominent: false, theme: theme, symbol: "arrow.triangle.2.circlepath") {
+                    state.monitor.acknowledgeToolChange(group.name)
+                }
+                .help(CardText.toolChangeHelp)
+            }
             if state.monitor.switchesEnabled, let notice = CardText.filterNotice(for: group) {
                 FilterNotice(text: notice, button: "Set up", prominent: true, theme: theme) {
                     state.askFilter(group.name, setUp: true)
@@ -886,11 +900,12 @@ private struct FilterNotice: View {
     /// The offer is a filled button; the way back is a plain one.
     let prominent: Bool
     let theme: ThemeColors
+    var symbol = "line.3.horizontal.decrease"
     let action: () -> Void
 
     var body: some View {
         HStack(spacing: Tokens.iconGap) {
-            Image(systemName: "line.3.horizontal.decrease")
+            Image(systemName: symbol)
                 .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textSecondary)
                 .frame(width: 24, height: 24)

@@ -237,6 +237,7 @@ struct MCPStatusServer {
              description: "Everything mcpock knows about one MCP server: state, every declaration with its config "
                 + "file, command or URL (secrets masked), env and header names, errors and tools, and each tool's "
                 + "calls in the time span mcpock counts (30 days unless the user kept another) with its last use (when Usage counts are on in mcpock). "
+                + "Also roughly how many tokens its tool list takes, and whether its tools changed since the user last looked. "
                 + "Also the tools the user hid in each agent: look here when a tool you expect from a server is "
                 + "not in your tool list, before you conclude it does not exist.",
              properties: ["name": ["type": "string", "description": "The server's name as mcpock shows it, e.g. \"firecrawl\"."]],

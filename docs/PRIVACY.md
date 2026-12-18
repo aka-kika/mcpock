@@ -61,6 +61,10 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   cloud and Gemini open the vendor's page in your browser. mcpock does not
   sign in to them, read them or check them; the server names shown there are
   the ones you typed in Settings.
+- **Tool lists are compared by fingerprint.** To say when a server's tools
+  changed, mcpock keeps each tool's name and a short hash of what the server
+  says about it, in its own preferences. No description and no input is
+  kept, and nothing leaves this Mac.
 - **Secrets are masked.** The status file for agents holds env and header
   **names**, never their values. Anything that looks like an API key in
   command lines, URLs, server replies and error texts is masked wherever

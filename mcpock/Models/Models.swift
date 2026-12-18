@@ -78,6 +78,12 @@ struct MCPToolInfo: Identifiable, Sendable, Hashable {
     /// The name with a known secret masked, when it holds one (second look
     /// 12 Dec, Muse 2); nil for every ordinary name.
     var maskedName: String? = nil
+    /// A short hash of the tool as the server sent it (description, input
+    /// schema and the rest), for `ToolWatch`: "" when it was not read from a
+    /// server (a test, the demo).
+    var digest: String = ""
+    /// The bytes of the tool as an agent receives it; 0 when not read from a server.
+    var size: Int = 0
 
     /// The name as mcpock shows and writes it out.
     var displayName: String { maskedName ?? name }
@@ -88,7 +94,7 @@ struct MCPToolInfo: Identifiable, Sendable, Hashable {
     func masking(known: [String]) -> MCPToolInfo {
         let shown = SecretMask.hideKnown(name, known: known)
         return MCPToolInfo(name: name, description: SecretMask.scrub(description, known: known),
-                           maskedName: shown == name ? nil : shown)
+                           maskedName: shown == name ? nil : shown, digest: digest, size: size)
     }
 
     var firstLineDescription: String {
@@ -331,6 +337,9 @@ struct ServerGroup: Identifiable, Sendable, Hashable {
     var needsAppName: String? = nil
     /// Open Claude Code sessions that lost this server (1.12), newest first.
     var sessionDrops: [SessionDrop] = []
+    /// Its tool list differs from the one she last looked at (`ToolWatch`):
+    /// a calm note, never a problem. Nil when nothing changed.
+    var toolChange: ToolChange? = nil
 
     var id: String { name }
 

@@ -91,6 +91,7 @@ final class HealthMonitor {
             isPinned: { [pinnedNames] in pinnedNames.contains(Self.normalizedName($0)) },
             acknowledged: differsAcknowledged,
             sessionDrops: sessionDrops,
+            toolBaselines: toolBaselines,
             checking: isRefreshing,
             firstCheckDone: hasCompletedFirstPass,
             interval: AppPreferences.loadProbeInterval(from: defaults),
@@ -133,6 +134,12 @@ final class HealthMonitor {
     /// the launch targets she acknowledged. Never pruned: an entry whose setups
     /// changed simply stops matching (`Differs.acknowledgementMatches`).
     private(set) var differsAcknowledged: [String: [String]] {
+        didSet { groupsCache = nil }
+    }
+
+    /// Each server's tool list as she last looked at it, by normalized name
+    /// (`ToolWatch`): what a later list is compared with.
+    private(set) var toolBaselines: [String: ToolBaseline] {
         didSet { groupsCache = nil }
     }
 
@@ -287,8 +294,9 @@ final class HealthMonitor {
         let servers = self.servers
         let acknowledged = differsAcknowledged
         let drops = sessionDrops
+        let baselines = toolBaselines
         if let groupsCache { return groupsCache }
-        let built = Self.groupByName(servers, acknowledged: acknowledged, sessionDrops: drops)
+        let built = Self.groupByName(servers, acknowledged: acknowledged, sessionDrops: drops, toolBaselines: baselines)
         groupsCache = built
         return built
     }
@@ -499,6 +507,42 @@ final class HealthMonitor {
         return hiddenToolsTask
     }
 
+    // MARK: - Tool lists that changed (18 Dec)
+
+    /// A server seen for the first time: its tool list becomes what later
+    /// lists are compared with. Never replaces a list she has not looked at.
+    private func rememberNewToolLists(now: Date = Date()) {
+        var baselines = toolBaselines
+        for group in groups where !group.tools.isEmpty && group.sources.contains(where: { $0.state == .healthy }) {
+            let key = Self.normalizedName(group.name)
+            if baselines[key] == nil { baselines[key] = ToolWatch.baseline(group.tools, now: now) }
+        }
+        guard baselines != toolBaselines else { return }
+        toolBaselines = baselines
+        AppPreferences.saveToolBaselines(baselines, to: defaults)
+    }
+
+    /// She read what changed (the card's OK): today's list is the one later
+    /// lists are compared with.
+    func acknowledgeToolChange(_ name: String, now: Date = Date()) {
+        guard let group = groups.first(where: { Self.normalizedName($0.name) == Self.normalizedName(name) }),
+              group.toolChange != nil else { return }
+        toolBaselines[Self.normalizedName(name)] = ToolWatch.baseline(group.tools, now: now)
+        AppPreferences.saveToolBaselines(toolBaselines, to: defaults)
+        statusDidChange()
+    }
+
+    /// The tokens a row's tool list takes for an agent that loads all of it,
+    /// without the tools every agent that can hide tools hides; nil with no
+    /// measured list (`ToolWatch.tokens`).
+    func toolTokens(groupName: String) -> Int? {
+        guard let group = groups.first(where: { Self.normalizedName($0.name) == Self.normalizedName(groupName) })
+        else { return nil }
+        let hiding = group.sources.compactMap { hiddenToolsByConfig[$0.configID] }
+        let hidden = hiding.isEmpty ? [] : Set(group.tools.map(\.name).filter { name in hiding.allSatisfy { $0.contains(name) } })
+        return ToolWatch.tokens(group.tools, without: hidden)
+    }
+
     /// How many of a row's tools are hidden: by every one of `configIDs`
     /// that can hide tools (nil: all of the row's declarations), the card's
     /// "Hidden" fold. Zero when none of them can hide tools.
@@ -650,6 +694,7 @@ final class HealthMonitor {
             && (isUpdate ?? Self.ranBefore())
         pinnedNames = AppPreferences.loadPinnedServers(from: defaults)
         differsAcknowledged = AppPreferences.loadDiffersAcknowledged(from: defaults)
+        toolBaselines = AppPreferences.loadToolBaselines(from: defaults)
         learnedHostPorts = AppPreferences.loadHostAppPorts(from: defaults)
     }
 
@@ -1089,6 +1134,7 @@ final class HealthMonitor {
                 guard let (result, lookup) = results[self.servers[index].id] else { continue }
                 self.apply(result, at: index, lookup: lookup)
             }
+            self.rememberNewToolLists()
             self.refreshHiddenTools()
             // She pressed Check again, maybe right after /mcp: a lost row must
             // not linger until the next round (review 2026-10-30, 2a27).
@@ -1166,7 +1212,8 @@ final class HealthMonitor {
     nonisolated static func groupByName(
         _ snapshots: [ServerSnapshot],
         acknowledged: [String: [String]] = [:],
-        sessionDrops: [String: [SessionDrop]] = [:]
+        sessionDrops: [String: [SessionDrop]] = [:],
+        toolBaselines: [String: ToolBaseline] = [:]
     ) -> [ServerGroup] {
         let grouped = Dictionary(grouping: snapshots, by: { Self.normalizedName($0.config.name) })
         let groups = grouped.map { key, variants -> ServerGroup in
@@ -1237,7 +1284,11 @@ final class HealthMonitor {
                     : nil,
                 needsAppName: state == .needsApp ? variants.compactMap(\.hostApp).first?.name : nil,
                 sessionDrops: variants.contains { $0.config.source.label == AgentRegistry.claudeCodeLabel }
-                    ? sessionDrops[key] ?? [] : []
+                    ? sessionDrops[key] ?? [] : [],
+                // Only against a list a check just read: a broken server's
+                // old list says nothing new.
+                toolChange: variants.contains(where: { $0.state == .healthy }) && !tools.isEmpty
+                    ? toolBaselines[key].flatMap { ToolWatch.change(baseline: $0, tools: tools) } : nil
             )
         }
         // Broken first, then by name — the only sort the display needs.
@@ -1403,6 +1454,7 @@ final class HealthMonitor {
             }
         }
         if !Task.isCancelled { hasCompletedFirstPass = true }
+        rememberNewToolLists()
         refreshHiddenTools()
         await refreshSessionDrops()
     }
