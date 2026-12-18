@@ -90,7 +90,7 @@ Agents can't flip a switch. They can only ask: an ask shows on the server's card
 
 ## Hide single tools where the agent can't
 
-Cursor, Claude Desktop, VS Code, Cline and Windsurf have no setting for hiding one tool of a server. For those, a server's card offers mcpock's **filter**: press **Set up**, read the change, confirm. That agent then starts mcpock's small helper, the helper starts the server and leaves out the tools you turn off. The server's own command, arguments and keys stay in the entry, word for word, and **Remove** on the card puts the entry back as it was.
+Cursor, Claude Desktop, VS Code, Cline and Windsurf have no setting for hiding one tool of a server. For those, a server's card offers mcpock's **filter**: press **Set up**, read the change, confirm. That agent then starts mcpock's small helper, the helper starts the server and leaves out the tools you turn off. The server's own command, arguments and keys stay in the entry, word for word, and **Remove** on the card puts the entry back as it was. The agent is told which tools are hidden (one short note with their names), so it never takes a hidden tool for a missing one and can ask you to show it.
 
 The filter is for servers that run as a command, not for remote ones (a URL). Its entry holds the path of mcpock.app, so remove the filter before you move or delete mcpock; until then that agent can't start the server, and mcpock shows it as broken and says why.
 

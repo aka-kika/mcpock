@@ -35,7 +35,10 @@ struct MCPStatusServer {
         off, or hides single tools, there; do not edit a config unless the user says yes. To suggest hiding or \
         showing a tool, or turning a server off or on, call mcpock_ask with a short reason: it changes nothing, \
         mcpock asks the user, and only their Yes runs the switch. Then tell the user you asked and that they \
-        answer in mcpock. Read the answer later with mcpock_switches. The other tools only read.
+        answer in mcpock. Read the answer later with mcpock_switches. The other tools only read. \
+        A tool you expect from an MCP server and cannot find may be hidden, not missing: the user hides single \
+        tools per agent. Before you say a tool does not exist, call mcpock_server with that server's name: it \
+        lists the tools hidden in each agent. If you need one, tell the user and ask with mcpock_ask.
         """
 
     /// Who is asking: the MCP client's own name, from `initialize` or from
@@ -233,7 +236,9 @@ struct MCPStatusServer {
              title: "mcpock server details",
              description: "Everything mcpock knows about one MCP server: state, every declaration with its config "
                 + "file, command or URL (secrets masked), env and header names, errors and tools, and each tool's "
-                + "calls in the time span mcpock counts (30 days unless the user kept another) with its last use (when Usage counts are on in mcpock).",
+                + "calls in the time span mcpock counts (30 days unless the user kept another) with its last use (when Usage counts are on in mcpock). "
+                + "Also the tools the user hid in each agent: look here when a tool you expect from a server is "
+                + "not in your tool list, before you conclude it does not exist.",
              properties: ["name": ["type": "string", "description": "The server's name as mcpock shows it, e.g. \"firecrawl\"."]],
              required: ["name"]),
         tool("mcpock_switches",

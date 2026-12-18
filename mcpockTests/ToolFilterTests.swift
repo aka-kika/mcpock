@@ -75,6 +75,68 @@ final class ToolFilterTests: XCTestCase {
         XCTAssertFalse(out.contains("\n"), "one line, as MCP's stdio wants")
     }
 
+    // MARK: - The agent is told what is hidden (18 Dec)
+
+    /// A call to a hidden tool says the tool exists and how it comes back.
+    func testTheRefusalSaysTheToolExists() {
+        let text = ToolFilterCore.refusalText(tool: "delete_repository")
+        XCTAssertTrue(text.hasPrefix("The tool delete_repository is turned off in mcpock."))
+        XCTAssertTrue(text.contains("It exists"))
+        XCTAssertTrue(text.contains("the user"))
+    }
+
+    /// The server's first answer names the hidden tools after its own instructions.
+    func testTheFirstAnswerNamesTheHiddenTools() throws {
+        let hello = #"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":true}},"serverInfo":{"name":"github","version":"1.0"},"instructions":"Use search first."}}"#
+        let out = ToolFilterCore.fromServer(hello, hidden: ["fork_repository", "delete_repository"])
+        XCTAssertFalse(out.contains("\n"), "one line, as MCP's stdio wants")
+        let result = try XCTUnwrap((ServerSwitch.jsonObject(out) as? [String: Any])?["result"] as? [String: Any])
+        let instructions = try XCTUnwrap(result["instructions"] as? String)
+        XCTAssertTrue(instructions.hasPrefix("Use search first.\n\nNote from mcpock: 2 tools of this server are turned off"))
+        XCTAssertTrue(instructions.contains("delete_repository, fork_repository"), "sorted")
+        XCTAssertTrue(instructions.contains("They exist"))
+        XCTAssertEqual(result["protocolVersion"] as? String, "2025-06-18", "everything else in the answer stays")
+        XCTAssertEqual((result["serverInfo"] as? [String: Any])?["name"] as? String, "github")
+
+        // A server with no instructions of its own gets the note alone.
+        let bare = hello.replacingOccurrences(of: #","instructions":"Use search first.""#, with: "")
+        let alone = try XCTUnwrap(((ServerSwitch.jsonObject(ToolFilterCore.fromServer(bare, hidden: ["x"])) as? [String: Any])?["result"]
+            as? [String: Any])?["instructions"] as? String)
+        XCTAssertTrue(alone.hasPrefix("Note from mcpock: 1 tool of this server is turned off"))
+
+        // A server with no handshake says it in its answer to server/discover.
+        let discover = #"{"jsonrpc":"2.0","id":3,"result":{"resultType":"complete","supportedVersions":["2026-07-28"],"capabilities":{"tools":{}}}}"#
+        XCTAssertTrue(ToolFilterCore.fromServer(discover, hidden: ["x"]).contains("Note from mcpock"))
+
+        // Nothing hidden: the first answer is not touched, nor parsed.
+        XCTAssertEqual(ToolFilterCore.fromServer(hello, hidden: []), hello)
+    }
+
+    /// Only the server's first answer gets the note: a tool's own result that
+    /// happens to hold the same words comes back byte for byte.
+    func testOnlyTheFirstAnswerGetsTheNote() {
+        let untouched = [
+            #"{"jsonrpc":"2.0","id":9,"result":{"content":[{"type":"text","text":"\"serverInfo\" and \"supportedVersions\" in a result"}]}}"#,
+            #"{"jsonrpc":"2.0","id":9,"result":{"serverInfo":"a word","protocolVersion":"x","capabilities":{}}}"#,
+            #"{"jsonrpc":"2.0","id":9,"result":{"serverInfo":{"name":"n"},"protocolVersion":"x"}}"#,
+            #"{"jsonrpc":"2.0","id":9,"result":{"supportedVersions":["2026-07-28"]}}"#,
+            #"{"jsonrpc":"2.0","id":9,"error":{"code":-32601,"message":"no \"serverInfo\" here"}}"#,
+        ]
+        for line in untouched {
+            XCTAssertEqual(ToolFilterCore.fromServer(line, hidden: ["x"]), line)
+        }
+    }
+
+    /// A long list of hidden tools is cut and counted, never dropped.
+    func testALongListIsCountedNotDropped() {
+        let many = Set((1...400).map { "tool_number_\($0)" })
+        let note = ToolFilterCore.hiddenNote(many)
+        XCTAssertTrue(note.contains("400 tools of this server are turned off"))
+        XCTAssertTrue(note.contains(" more. "), "the rest are counted")
+        XCTAssertLessThan(note.count, ToolFilterCore.noteNamesLimit + 400)
+        XCTAssertTrue(ToolFilterCore.hiddenNote(["only_one"]).contains("only_one. They exist"))
+    }
+
     func testEverythingElseComesBackByteForByte() {
         let untouched = [
             toolList.replacingOccurrences(of: "delete_repository", with: "other_tool"),
@@ -97,7 +159,7 @@ final class ToolFilterTests: XCTestCase {
         }
         let message = try XCTUnwrap(ServerSwitch.jsonObject(reply) as? [String: Any])
         XCTAssertEqual(message["id"] as? String, "x4", "the same id, a string as it came")
-        XCTAssertEqual((message["error"] as? [String: Any])?["message"] as? String, "The tool delete_repository is turned off in mcpock.")
+        XCTAssertEqual((message["error"] as? [String: Any])?["message"] as? String, ToolFilterCore.refusalText(tool: "delete_repository"))
         XCTAssertNil(message["result"])
         // A numeric id stays a number.
         guard case .answer(let numbered) = ToolFilterCore.fromClient(call.replacingOccurrences(of: "\"x4\"", with: "7"),
@@ -129,7 +191,7 @@ final class ToolFilterTests: XCTestCase {
         XCTAssertEqual(replies.compactMap { $0["id"] as? Int }, [1, 3])
         XCTAssertEqual(replies.compactMap { $0["id"] as? String }, ["s2"])
         for one in replies {
-            XCTAssertEqual((one["error"] as? [String: Any])?["message"] as? String, "The tool delete_repository is turned off in mcpock.",
+            XCTAssertEqual((one["error"] as? [String: Any])?["message"] as? String, ToolFilterCore.refusalText(tool: "delete_repository"),
                            "today every member is refused, the ones that asked for something else too")
             XCTAssertNil(one["result"])
         }

@@ -27,7 +27,9 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   server's own command and arguments inside it, word for word; its keys stay
   where they are. The helper starts the server, passes every message both ways
   unchanged, leaves the tools you turned off out of the server's tool list,
-  and refuses a call to one of them. It keeps no log and opens no connection
+  and refuses a call to one of them. It adds one note to the server's first
+  answer, naming the tools you hid, so the agent knows they exist and can ask
+  you for one. It keeps no log and opens no connection
   of its own. The list of hidden tools is a small file in
   `~/Library/Application Support/mcpock/filter/`; tool switches for a
   filtered server write only that file. **Remove** on the card puts the entry

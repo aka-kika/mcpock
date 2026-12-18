@@ -4,9 +4,11 @@ import Foundation
 /// cannot hide single tools on their own (Cursor, Claude Desktop, VS Code,
 /// Cline, Windsurf). The agent starts mcpock's helper in `filter` mode, the
 /// helper starts the real server and passes every message through, word for
-/// word, except two: the server's tool list loses the tools she turned off,
-/// and a call to one of them is answered "turned off" without reaching the
-/// server.
+/// word, except three: the server's tool list loses the tools she turned
+/// off, a call to one of them is answered "hidden" without reaching the
+/// server, and the server's first answer gets one note that names the hidden
+/// tools, so the agent knows they exist (18 Dec, Kika: "so it dont think it
+/// dont exist").
 ///
 /// This file is the part both sides share: how the helper is invoked, the
 /// small file that names the hidden tools, and what happens to one message.
@@ -132,25 +134,70 @@ enum ToolFilterCore {
     /// The filter's own answer to a request; nil for a notification (no id).
     private static func refusal(of message: [String: Any], tool: String) -> [String: Any]? {
         guard let id = message["id"], !(id is NSNull) else { return nil }
-        return ["jsonrpc": "2.0", "id": id,
-                "error": ["code": -32602, "message": "The tool \(tool) is turned off in mcpock."]]
+        return ["jsonrpc": "2.0", "id": id, "error": ["code": -32602, "message": refusalText(tool: tool)]]
     }
 
-    /// A line from the server. A tool list loses the hidden tools, also
-    /// inside a batch; everything else comes back exactly as it was sent,
-    /// byte for byte.
+    /// What an agent reads when it calls a hidden tool: that the tool is
+    /// there, who hid it, and how it comes back.
+    static func refusalText(tool: String) -> String {
+        "The tool \(tool) is turned off in mcpock. It exists: the user hid it from this agent. "
+            + "If you need it, tell the user, who can show it again in mcpock (the server's card, Tools)."
+    }
+
+    /// The longest list of names the note carries; the rest are counted.
+    static let noteNamesLimit = 1500
+
+    /// The note for the agent, added to the server's own instructions.
+    static func hiddenNote(_ hidden: Set<String>) -> String {
+        var names: [String] = []
+        var length = 0
+        for name in hidden.sorted() {
+            guard length + name.count + 2 <= noteNamesLimit || names.isEmpty else { break }
+            names.append(name)
+            length += name.count + 2
+        }
+        let more = hidden.count - names.count
+        let list = names.joined(separator: ", ") + (more > 0 ? " and \(more) more" : "")
+        let count = hidden.count == 1 ? "1 tool of this server is" : "\(hidden.count) tools of this server are"
+        return "Note from mcpock: \(count) turned off for this agent and missing from its tool list: \(list). "
+            + "They exist: the user hid them. If you need one, tell the user, who can show it again in mcpock "
+            + "(the server's card, Tools)."
+    }
+
+    /// The server's first answer (to `initialize`, or to `server/discover`
+    /// for a server with no handshake) with the note at the end of its
+    /// instructions; nil for any other message.
+    private static func withNote(_ message: [String: Any], hidden: Set<String>) -> [String: Any]? {
+        guard var result = message["result"] as? [String: Any], result["capabilities"] is [String: Any] else { return nil }
+        let isHello = result["protocolVersion"] is String && result["serverInfo"] is [String: Any]
+        let isDiscover = result["supportedVersions"] is [Any]
+        guard isHello || isDiscover else { return nil }
+        let own = (result["instructions"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        result["instructions"] = own.isEmpty ? hiddenNote(hidden) : own + "\n\n" + hiddenNote(hidden)
+        var copy = message
+        copy["result"] = result
+        return copy
+    }
+
+    /// A line from the server. A tool list loses the hidden tools, and the
+    /// server's first answer gains the note that names them, also inside a
+    /// batch; everything else comes back exactly as it was sent, byte for byte.
     static func fromServer(_ line: String, hidden: Set<String>) -> String {
-        guard !hidden.isEmpty, line.contains("\"tools\""),
+        guard !hidden.isEmpty,
+              line.contains("\"tools\"") || line.contains("\"serverInfo\"") || line.contains("\"supportedVersions\""),
               let json = try? JSONSerialization.jsonObject(with: Data(line.utf8))
         else { return line }
+        func rewritten(_ message: [String: Any]) -> [String: Any]? {
+            withoutHidden(message, hidden: hidden) ?? withNote(message, hidden: hidden)
+        }
         if let message = json as? [String: Any] {
-            guard let filtered = withoutHidden(message, hidden: hidden) else { return line }
+            guard let filtered = rewritten(message) else { return line }
             return encoded(filtered) ?? line
         }
         guard let batch = json as? [Any] else { return line }
         var changed = false
         let result: [Any] = batch.map { item in
-            guard let message = item as? [String: Any], let filtered = withoutHidden(message, hidden: hidden) else { return item }
+            guard let message = item as? [String: Any], let filtered = rewritten(message) else { return item }
             changed = true
             return filtered
         }

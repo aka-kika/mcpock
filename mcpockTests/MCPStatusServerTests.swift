@@ -168,6 +168,9 @@ final class MCPStatusServerTests: XCTestCase {
         XCTAssertTrue(text.contains("only when the user flips a switch"), text)
         XCTAssertTrue(text.contains("The other tools only read"), text)
         XCTAssertFalse(text.contains("never edits configs"), text)
+        // 18 Dec: a tool that is not listed may be hidden, and the agent can find out.
+        XCTAssertTrue(text.contains("may be hidden, not missing"), text)
+        XCTAssertTrue(text.contains("call mcpock_server"), text)
     }
 
     /// 1.14: on and off per agent, read-only. An older status file (no off
