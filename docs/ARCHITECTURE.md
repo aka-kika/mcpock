@@ -187,7 +187,7 @@ For agents with no setting for hiding single tools (Cursor, Claude Desktop, VS C
 | File | Role |
 |------|------|
 | `Services/ClaudeConnectors.swift` | The Claude account's connectors, as Claude Code lists them: `claude mcp list` parsed for the `claude.ai …` lines (name, host only, state), off by default. Asked when the panel opens and the last ask is older than 30 minutes (the time and the list are saved), on Refresh, and never while mcpock's own check runs. Never written |
-| `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Cursor cloud, Gemini, Muse): a row per product with an agent on this Mac (or, for Muse, its app or folder), a link, and the server names she typed. Nothing is read or checked |
+| `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Cursor cloud, Gemini, Muse): a row per product with an agent on this Mac (or, for Muse, its app or folder), a link, and the server names she typed. Nothing is read. A name typed with its address (`bridge https://…`) is a row of its own, asked like any remote server with no key (`ManagedOnline.check`): it answers, or not; a 401 or 403 counts as answering. Asked when the panel opens (every 30 minutes at most) and on Refresh; only the host is shown |
 | `Views/AccountSectionsView.swift` | The two sections under the agents |
 
 ### Asks from agents (1.16)

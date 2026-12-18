@@ -5,6 +5,8 @@ import SwiftUI
 /// "Managed online", one row per agent whose servers live on the vendor's
 /// site. Neither is checked by mcpock, so neither row opens a card: a
 /// connector says what Claude Code said, a managed agent opens its page.
+/// The one thing mcpock asks itself is an address she typed beside a name:
+/// whether it answers.
 struct AccountSectionsView: View {
     @Bindable var panel: PanelState
     let theme: ThemeColors
@@ -51,7 +53,16 @@ struct AccountSectionsView: View {
             if !managed.isEmpty {
                 header("Managed online", count: managed.count)
                 ForEach(managed) { agent in
-                    ManagedOnlineRow(agent: agent, names: panel.managedOnlineNames(for: agent), theme: theme)
+                    // A name with an address is a row of its own, under its
+                    // agent, with what the address answered.
+                    let servers = panel.managedOnlineServers(for: agent)
+                    ManagedOnlineRow(agent: agent, names: servers.filter { $0.url == nil }.map(\.name), theme: theme)
+                    ForEach(servers.filter { $0.url != nil }) { server in
+                        ManagedServerRow(server: server, agent: agent.name,
+                                         check: server.url.flatMap { panel.managedOnlineChecks[$0] },
+                                         checking: server.url.map(panel.managedOnlineChecking.contains) ?? false,
+                                         theme: theme)
+                    }
                 }
             }
         }
@@ -123,6 +134,55 @@ private struct ConnectorRow: View {
                 Text(callsWord)
                     .font(Tokens.valueFont)
                     .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .padding(.horizontal, Tokens.rowPadding)
+        .frame(height: Tokens.heightRow)
+        .help(help)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(help)
+    }
+}
+
+/// "● bridge  example.ts.net            Answers": a server she named with
+/// its address, under its agent. Only the host shows: the rest of an address
+/// can carry a key.
+private struct ManagedServerRow: View {
+    let server: ManagedOnlineServer
+    let agent: String
+    let check: ManagedOnlineCheck?
+    let checking: Bool
+    let theme: ThemeColors
+
+    private var help: String {
+        check?.help(server: server, agent: agent)
+            ?? "\(server.name), a server \(agent) reaches\(server.host.map { " at \($0)" } ?? ""). Not asked yet."
+    }
+
+    var body: some View {
+        HStack(spacing: Tokens.iconGap) {
+            HealthMark(state: check?.mark ?? .unknown, theme: theme, checking: checking && check == nil,
+                       word: check?.word ?? "Not asked yet")
+                .frame(width: Tokens.iconBox)
+            Text(server.name)
+                .font(Tokens.rowFont)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+                .layoutPriority(1)
+            if let host = server.host {
+                Text(host)
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textDim)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 8)
+            if let check {
+                Text(check.word)
+                    .font(Tokens.valueFont)
+                    .foregroundStyle(check.isProblem ? theme.badText : theme.textSecondary)
                     .lineLimit(1)
                     .fixedSize()
             }

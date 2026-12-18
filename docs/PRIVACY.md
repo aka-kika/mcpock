@@ -70,7 +70,9 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   they are masked only where they look like a key or sit in a URL or a
   `password: ...` pair.
 - **Network stays narrow.** mcpock's own connections are to the remote MCP
-  servers in your configs, to aka on your own Mac if you use it, and
+  servers in your configs, to an address you typed yourself beside a server's
+  name under "agents managed online" (Settings > Agents; asked with no key,
+  only to see that it answers), to aka on your own Mac if you use it, and
   to mcpock.com to check for app updates (Settings > About). With connectors
   turned on, the `claude` command it runs talks to claude.ai itself. No
   accounts, no analytics, nothing else phones home.

@@ -62,5 +62,7 @@ written as `serverUrl` (Antigravity, Windsurf) is read like `url`. **Muse Code**
 project file is a `.mcp.json`, the file Claude Code reads too. The **Muse** app is another thing: it runs on
 a cloud computer of Meta's and keeps its connectors there, also the custom ones, so nothing on this Mac lists
 them. With Muse or Muse Code installed, mcpock shows a **Muse** row under *Not on this Mac* that opens muse.ai,
-with the names you type in Settings > Agents. Thirty-two agents have their real logo in the app (Grok Bot since 1.12.2); others show two
+with the names you type in Settings > Agents. A name typed with its address (`bridge https://example.com/mcp`,
+for any agent in that list) gets its own row: mcpock asks the address with no key and shows **Answers** or
+**Not answering**. A server that asks for a key counts as answering, since the key stays with the agent. Thirty-two agents have their real logo in the app (Grok Bot since 1.12.2); others show two
 letters.

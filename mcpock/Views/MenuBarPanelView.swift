@@ -486,6 +486,7 @@ struct MenuBarPanelView: View {
                 Task { @MainActor in
                     await check.value
                     panel.refreshConnectorsIfDue(force: true)
+                    panel.refreshManagedOnlineIfDue(force: true)
                 }
             }
             FooterGlyphButton(systemImage: "gearshape", title: "Settings, updates and Quit", theme: theme) {

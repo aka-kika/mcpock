@@ -385,6 +385,7 @@ final class PanelState {
         Task { await monitor.refreshSessionDrops() }
         // The account's connectors, when she asked for them and the list is old.
         refreshConnectorsIfDue()
+        refreshManagedOnlineIfDue()
         refreshClaudeProjectOff()
         userPickedFilter = false
         didJumpToNeedsYou = false
@@ -428,6 +429,9 @@ final class PanelState {
     struct StandIns {
         let connectors: () async -> ClaudeConnectors.LoadResult
         let projectOff: () -> [String: [String]]
+        /// The check of an address typed for an agent managed online: never
+        /// the real network outside a normal run.
+        var managedOnline: @Sendable (ManagedOnlineServer) async -> ManagedOnlineCheck? = { _ in nil }
     }
 
     nonisolated static func standIns(isDemo: Bool, isHostingTests: Bool) -> StandIns? {
@@ -440,6 +444,7 @@ final class PanelState {
         guard let standIns else { return }
         loadConnectors = standIns.connectors
         loadClaudeProjectOff = standIns.projectOff
+        checkManagedOnline = standIns.managedOnline
     }
 
     func refreshClaudeProjectOff() {
@@ -558,11 +563,71 @@ final class PanelState {
     /// The agents managed online to list: products with an agent on this Mac.
     var managedOnline: [ManagedOnlineAgent] {
         ManagedOnline.shown(localAgents: allAgentSections.map(\.agent),
-                            enabled: AppPreferences.loadShowManagedOnline(from: defaults))
+                            enabled: AppPreferences.loadShowManagedOnline(from: defaults),
+                            exists: managedOnlineMarkerExists)
     }
+
+    /// Whether a product's app or folder is on this Mac (`installMarkers`).
+    @ObservationIgnored var managedOnlineMarkerExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
 
     func managedOnlineNames(for agent: ManagedOnlineAgent) -> [String] {
         ManagedOnline.names(AppPreferences.loadManagedOnlineNames(from: defaults)[agent.id] ?? "")
+    }
+
+    /// What she typed for an agent: names, some with an address.
+    func managedOnlineServers(for agent: ManagedOnlineAgent) -> [ManagedOnlineServer] {
+        ManagedOnline.servers(AppPreferences.loadManagedOnlineNames(from: defaults)[agent.id] ?? "")
+    }
+
+    // MARK: - Addresses typed for agents managed online
+
+    /// What each typed address answered, by the address as typed. Kept only
+    /// while mcpock runs.
+    private(set) var managedOnlineChecks: [String: ManagedOnlineCheck] = [:]
+    /// The addresses being asked right now.
+    private(set) var managedOnlineChecking: Set<String> = []
+    @ObservationIgnored private var managedOnlineCheckedAt: Date?
+    @ObservationIgnored private var managedOnlineTask: Task<Void, Never>?
+    @ObservationIgnored var checkManagedOnline: @Sendable (ManagedOnlineServer) async -> ManagedOnlineCheck? = {
+        await ManagedOnline.check($0)
+    }
+
+    /// How old the answers may get before the panel asks again on opening.
+    static let managedOnlineRefreshEvery: TimeInterval = 30 * 60
+
+    /// Asks the addresses she typed for the agents shown: when one has no
+    /// answer yet, when the answers are older than `managedOnlineRefreshEvery`,
+    /// or at once with `force` (the footer's Refresh). An address she removed
+    /// is forgotten. Nothing is asked with the section turned off.
+    func refreshManagedOnlineIfDue(force: Bool = false, now: Date = Date()) {
+        let servers = managedOnline.flatMap(managedOnlineServers(for:)).filter { $0.url != nil }
+        let wanted = Set(servers.compactMap(\.url))
+        if managedOnlineChecks.keys.contains(where: { !wanted.contains($0) }) {
+            managedOnlineChecks = managedOnlineChecks.filter { wanted.contains($0.key) }
+        }
+        guard !servers.isEmpty, managedOnlineTask == nil else { return }
+        let stale = managedOnlineCheckedAt.map { now.timeIntervalSince($0) >= Self.managedOnlineRefreshEvery || now < $0 } ?? true
+        let due = force || stale ? servers : servers.filter { managedOnlineChecks[$0.url ?? ""] == nil }
+        guard !due.isEmpty else { return }
+        managedOnlineChecking = Set(due.compactMap(\.url))
+        managedOnlineTask = Task { @MainActor [weak self] in
+            guard let check = self?.checkManagedOnline else { return }
+            await withTaskGroup(of: (String, ManagedOnlineCheck?).self) { group in
+                for server in due {
+                    guard let url = server.url else { continue }
+                    group.addTask { (url, await check(server)) }
+                }
+                for await (url, answer) in group {
+                    guard let self else { continue }
+                    self.managedOnlineChecking.remove(url)
+                    if let answer { self.managedOnlineChecks[url] = answer }
+                }
+            }
+            guard let self else { return }
+            self.managedOnlineChecking = []
+            self.managedOnlineTask = nil
+            if force || stale { self.managedOnlineCheckedAt = Date() }
+        }
     }
 
     func panelClosed() {

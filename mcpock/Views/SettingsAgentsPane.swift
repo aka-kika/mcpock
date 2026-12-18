@@ -107,7 +107,9 @@ struct SettingsAgentsPane: View {
         + "(claude mcp list), at most every 30 minutes; Claude Code starts its servers to answer. "
         + ClaudeConnectors.footnote
     static let managedOnlineHelp = "One row for each agent that keeps its servers on its website: a link to that page. "
-        + "mcpock can't read or check them. Type their names if you want them listed."
+        + "mcpock can't read them. Type their names if you want them listed. "
+        + "Put a server's address after its name (bridge https://example.com/mcp) and mcpock checks that it answers; "
+        + "no key is needed and none is sent."
 
     /// Servers that are not in a file on this Mac (22 Nov).
     @ViewBuilder
@@ -141,7 +143,7 @@ struct SettingsAgentsPane: View {
                             managedNames[agent.id] = value
                             AppPreferences.saveManagedOnlineNames(managedNames)
                         }
-                    ), prompt: Text("Server names, with commas"))
+                    ), prompt: Text("Server names, with commas; a name can have its address"))
                 }
             }
         } header: {

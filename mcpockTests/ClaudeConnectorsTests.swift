@@ -199,6 +199,116 @@ final class ClaudeConnectorsTests: XCTestCase {
         XCTAssertTrue(ManagedOnline.names("  ").isEmpty)
     }
 
+    /// A name may come with its address; an address alone is named after its host.
+    func testTypedNamesMayCarryAnAddress() {
+        let servers = ManagedOnline.servers(
+            "notion, bridge https://mac.example.ts.net:8445/k/secret/mcp\nhttps://mcp.example.com/mcp, "
+            + "local = http://127.0.0.1:4342/mcp, Notion, ftp://files.example.com, : ")
+        XCTAssertEqual(servers.map(\.name), ["notion", "bridge", "mcp.example.com", "local", "ftp://files.example.com"])
+        XCTAssertEqual(servers.map(\.url), [
+            nil, "https://mac.example.ts.net:8445/k/secret/mcp", "https://mcp.example.com/mcp",
+            "http://127.0.0.1:4342/mcp", nil,
+        ])
+        // Only the host is ever shown: the path can carry a key.
+        XCTAssertEqual(servers[1].host, "mac.example.ts.net")
+        XCTAssertEqual(ManagedOnline.names("bridge https://example.com/mcp, canva"), ["bridge", "canva"])
+    }
+
+    /// A server that asks for a key answers: the key stays with the agent.
+    func testWhatATypedAddressAnswered() {
+        let server = ManagedOnlineServer(name: "bridge", url: "https://mac.example.ts.net/k/secret/mcp")
+        let fine = ManagedOnlineCheck(ProbeResult(state: .healthy, failureReason: nil, tools: nil))
+        XCTAssertEqual(fine.state, .answers)
+        XCTAssertEqual(fine.mark, .healthy)
+        XCTAssertEqual(fine.word, "Answers")
+
+        let locked = ManagedOnlineCheck(ProbeResult(
+            state: .broken, failureReason: "Needs authentication (HTTP 401)", tools: nil, needsAttention: true))
+        XCTAssertEqual(locked.state, .asksForKey)
+        XCTAssertEqual(locked.mark, .healthy)
+        XCTAssertFalse(locked.isProblem)
+        XCTAssertTrue(locked.help(server: server, agent: "Muse").contains("asks for a key, which stays with Muse"))
+
+        let gone = ManagedOnlineCheck(ProbeResult(state: .broken, failureReason: "Could not connect to the server.", tools: nil))
+        XCTAssertEqual(gone.state, .notAnswering)
+        XCTAssertEqual(gone.mark, .broken)
+        XCTAssertEqual(gone.word, "Not answering")
+        let help = gone.help(server: server, agent: "Muse")
+        XCTAssertTrue(help.contains("Could not connect to the server."))
+        XCTAssertTrue(help.contains("mac.example.ts.net"))
+        XCTAssertFalse(help.contains("secret"), "the path never shows")
+    }
+
+    private final class Asked: @unchecked Sendable {
+        private let lock = NSLock()
+        private var urls: [String] = []
+        func add(_ url: String) { lock.lock(); urls.append(url); lock.unlock() }
+        var all: [String] { lock.lock(); defer { lock.unlock() }; return urls }
+    }
+
+    /// The panel asks a typed address once, again on Refresh, and forgets one she removed.
+    func testThePanelAsksTypedAddresses() async throws {
+        let (panel, defaults) = makePanel()
+        panel.managedOnlineMarkerExists = { $0 == "/Applications/Muse.app" }
+        XCTAssertEqual(panel.managedOnline.map(\.id), ["muse"])
+        let asked = Asked()
+        panel.checkManagedOnline = { server in
+            asked.add(server.url ?? "")
+            return ManagedOnlineCheck(state: server.name == "bridge" ? .asksForKey : .notAnswering, reason: "HTTP 500")
+        }
+
+        // Names with no address: nothing to ask.
+        AppPreferences.saveManagedOnlineNames(["muse": "notion"], to: defaults)
+        panel.refreshManagedOnlineIfDue()
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertTrue(asked.all.isEmpty)
+
+        AppPreferences.saveManagedOnlineNames(
+            ["muse": "notion, bridge https://a.example/mcp, old https://b.example/mcp", "chatgpt": "x https://c.example/mcp"],
+            to: defaults)
+        XCTAssertEqual(panel.managedOnlineServers(for: ManagedOnline.all.first { $0.id == "muse" }!).map(\.name),
+                       ["notion", "bridge", "old"])
+        panel.refreshManagedOnlineIfDue()
+        XCTAssertEqual(panel.managedOnlineChecking, ["https://a.example/mcp", "https://b.example/mcp"])
+        for _ in 0..<100 where panel.managedOnlineChecks.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(panel.managedOnlineChecks["https://a.example/mcp"]?.state, .asksForKey)
+        XCTAssertEqual(panel.managedOnlineChecks["https://b.example/mcp"]?.state, .notAnswering)
+        XCTAssertEqual(Set(asked.all), ["https://a.example/mcp", "https://b.example/mcp"],
+                       "an agent that is not shown has nothing asked")
+        for _ in 0..<100 where !panel.managedOnlineChecking.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+
+        panel.refreshManagedOnlineIfDue()
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(asked.all.count, 2, "fresh answers are not asked for again")
+
+        panel.refreshManagedOnlineIfDue(force: true)
+        for _ in 0..<100 where asked.all.count < 4 { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(asked.all.count, 4, "her Refresh asks again")
+        for _ in 0..<100 where !panel.managedOnlineChecking.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+
+        // One removed, one new: only the new one is asked, the old answer goes.
+        AppPreferences.saveManagedOnlineNames(["muse": "bridge https://a.example/mcp, new https://d.example/mcp"], to: defaults)
+        panel.refreshManagedOnlineIfDue()
+        for _ in 0..<100 where panel.managedOnlineChecks["https://d.example/mcp"] == nil { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(Set(panel.managedOnlineChecks.keys), ["https://a.example/mcp", "https://d.example/mcp"])
+        XCTAssertEqual(asked.all.count, 5)
+
+        // The section turned off: nothing is asked.
+        defaults.set(false, forKey: AppPreferences.showManagedOnlineKey)
+        panel.refreshManagedOnlineIfDue(force: true)
+        try await Task.sleep(for: .milliseconds(30))
+        XCTAssertEqual(asked.all.count, 5)
+    }
+
+    /// Outside a normal run (the demo, the tests) no typed address is asked for real.
+    func testStandInsNeverAskATypedAddress() async {
+        for standIns in [PanelState.standIns(isDemo: true, isHostingTests: false),
+                         PanelState.standIns(isDemo: false, isHostingTests: true)] {
+            let answer = await standIns?.managedOnline(ManagedOnlineServer(name: "x", url: "https://example.com/mcp"))
+            XCTAssertNil(answer)
+        }
+    }
+
     func testTypedNamesAreSavedPerAgentAndBlanksDropped() {
         let (_, defaults) = makePanel()
         AppPreferences.saveManagedOnlineNames(["chatgpt": "notion, canva", "grok": "  "], to: defaults)
