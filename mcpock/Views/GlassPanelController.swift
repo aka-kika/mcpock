@@ -125,6 +125,7 @@ final class GlassPanelController: NSObject {
     private func observeIcon() {
         withObservationTracking {
             _ = monitor.aggregate
+            _ = monitor.menuBarText
             _ = state.asks?.hasWaiting
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -138,8 +139,9 @@ final class GlassPanelController: NSObject {
         guard let button = statusItem?.button else { return }
         let aggregate = monitor.aggregate
         let asksYou = state.asks?.hasWaiting ?? false
-        button.image = StatusIconView.image(for: StatusBadgeKind.forAggregate(aggregate), asksYou: asksYou)
-        button.setAccessibilityLabel(StatusIconView.accessibilityLabel(for: aggregate, asksYou: asksYou))
+        button.image = StatusIconView.image(for: StatusBadgeKind.forAggregate(aggregate), asksYou: asksYou,
+                                            text: monitor.menuBarText)
+        button.setAccessibilityLabel(StatusIconView.accessibilityLabel(for: aggregate, asksYou: asksYou) + monitor.menuBarSpoken)
     }
 
     // MARK: - Open and close

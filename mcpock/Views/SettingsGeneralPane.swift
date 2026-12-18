@@ -14,6 +14,8 @@ struct SettingsGeneralPane: View {
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
     @AppStorage(AppPreferences.probeIntervalKey, store: AppPreferences.store) private var probeIntervalRaw = ProbeInterval.default.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
+    @AppStorage(AppPreferences.menuBarShowsKey, store: AppPreferences.store) private var menuBarShowsRaw = MenuBarShows.default.rawValue
+    private var menuBarShows: MenuBarShows { MenuBarShows(rawValue: menuBarShowsRaw) ?? .default }
     @AppStorage(AppPreferences.openPanelHotKeyKey, store: AppPreferences.store) private var openPanelHotKey = AppPreferences.defaultOpenPanelHotKey
     /// The saved shortcut's data; empty means ⌃⌥M (`PanelShortcut.standard`).
     @AppStorage(AppPreferences.panelShortcutKey, store: AppPreferences.store) private var panelShortcutData = Data()
@@ -88,6 +90,27 @@ struct SettingsGeneralPane: View {
                         trackFill: theme.rowHighlight
                     )
                     // 240, not 200: four stops now (Glass, 1.8).
+                    .frame(width: 240)
+                }
+                // What the menu bar item shows, with a sample of it (1.21,
+                // Kika's pick). One row: the pane opens without scrolling.
+                HStack {
+                    Text(MenuBarShows.settingTitle)
+                    Spacer(minLength: 12)
+                    Image(nsImage: StatusIconView.image(for: .ring, text: menuBarShows.sampleText))
+                        .padding(.horizontal, 8)
+                        .frame(height: 22)
+                        .background { Capsule().fill(theme.rowHighlight) }
+                        .help(MenuBarShows.sampleHelp)
+                        .accessibilityHidden(true)
+                    NeutralSegments(
+                        options: MenuBarShows.allCases.map { ($0.rawValue, $0.title) },
+                        selection: $menuBarShowsRaw,
+                        theme: theme,
+                        accessibilityLabel: MenuBarShows.settingTitle,
+                        trackFill: theme.rowHighlight,
+                        tooltips: MenuBarShows.allCases.map(\.detail)
+                    )
                     .frame(width: 240)
                 }
                 Toggle(isOn: Binding(
@@ -170,6 +193,9 @@ struct SettingsGeneralPane: View {
         }
         .onChange(of: probeIntervalRaw) { _, _ in
             monitor?.probeIntervalChanged()
+        }
+        .onChange(of: menuBarShowsRaw) { _, _ in
+            monitor?.menuBarShowsChanged()
         }
         .onChange(of: usageWindowRaw) { _, _ in
             guard let monitor else { return }

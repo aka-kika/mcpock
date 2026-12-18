@@ -1,0 +1,75 @@
+import Foundation
+
+/// What the menu bar item shows beside mcpock's icon (1.21, Kika's pick from
+/// the polish mock, 18 Dec: "a setting for what the menu bar icon shows, with
+/// a preview"). The icon and its small mark stay as they were in every case;
+/// the number is in the bar's own text colour, never a status colour.
+enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
+    /// The icon alone: a mark on it when a server needs her (as before).
+    case icon
+    /// The icon, and how many servers need her; no number when none does.
+    case needsYou
+    /// The icon, and the servers that are fine of all in use: "4/6", always.
+    case fine
+
+    static let `default` = MenuBarShows.icon
+
+    var id: String { rawValue }
+
+    /// The segment's word in Settings.
+    var title: String {
+        switch self {
+        case .icon: return "Icon"
+        case .needsYou: return "Needs you"
+        case .fine: return "Fine"
+        }
+    }
+
+    /// The segment's tooltip: the whole sentence.
+    var detail: String {
+        switch self {
+        case .icon: return "The icon only, with a small mark on it when a server needs you"
+        case .needsYou: return "The icon and how many servers need you. No number when none does"
+        case .fine: return "The icon and how many servers are fine, of all in use. Always shown"
+        }
+    }
+
+    /// The text beside the icon for the rows the panel lists, or nil for none.
+    /// The counts are the panel's own: what needs her is the Needs you
+    /// section's count, and a server turned off everywhere is not in use.
+    func text(for groups: [ServerGroup]) -> String? {
+        let inUse = groups.filter { !$0.isOffEverywhere }
+        let needs = groups.filter(PanelSections.needsYou).count
+        switch self {
+        case .icon:
+            return nil
+        case .needsYou:
+            return needs > 0 ? "\(needs)" : nil
+        case .fine:
+            guard !inUse.isEmpty else { return nil }
+            return "\(inUse.filter { !PanelSections.needsYou($0) }.count)/\(inUse.count)"
+        }
+    }
+
+    /// The preview in Settings: a made-up Mac where 2 of 6 servers need her.
+    var sampleText: String? {
+        switch self {
+        case .icon: return nil
+        case .needsYou: return "2"
+        case .fine: return "4/6"
+        }
+    }
+
+    static let sampleHelp = "A sample: 2 of 6 servers need you"
+    static let settingTitle = "Menu bar"
+
+    /// VoiceOver, after the icon's own label: ", 2 need you", ", 4 of 6 fine".
+    func spoken(for groups: [ServerGroup]) -> String {
+        guard let text = text(for: groups) else { return "" }
+        switch self {
+        case .icon: return ""
+        case .needsYou: return ", \(text) need\(text == "1" ? "s" : "") you"
+        case .fine: return ", \(text.replacingOccurrences(of: "/", with: " of ")) fine"
+        }
+    }
+}

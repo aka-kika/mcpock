@@ -286,6 +286,24 @@ struct MenuBarPanelView: View {
                                 }
                             }
                         }
+                        // What was added, removed or changed in the last 7
+                        // days, behind one line (1.21, Kika's pick).
+                        let changed = panel.changedRows()
+                        if !changed.isEmpty {
+                            ChangedFold(count: changed.count, isOpen: panel.showsChanged, theme: theme,
+                                        afterFold: sections.last?.kind == .turnedOff && !panel.turnedOffIsOpen) {
+                                panel.showsChanged.toggle()
+                            }
+                            if panel.showsChanged {
+                                ForEach(changed) { change in
+                                    let group = monitor.visibleGroups.first {
+                                        HealthMonitor.normalizedName($0.name) == change.id
+                                    }
+                                    ChangedRow(row: change, group: group, theme: theme,
+                                               select: group.map { group in { panel.rowClicked(group.name) } })
+                                }
+                            }
+                        }
                     }
                     .padding(.horizontal, Tokens.rowInset)
                     .padding(.bottom, 8)
@@ -592,6 +610,106 @@ struct MenuBarPanelView: View {
 
 /// "Turned off · 2" with a chevron: the last line of the server list. A click
 /// opens the servers switched off in every agent that has them (1.14).
+/// "Changed this week · 3": the fold at the very end of the list (1.21).
+/// Drawn like the Turned off fold over it; right under that fold it needs no
+/// second rule.
+struct ChangedFold: View {
+    let count: Int
+    let isOpen: Bool
+    let theme: ThemeColors
+    /// It stands right under the closed Turned off fold: one rule is enough.
+    var afterFold = false
+    let toggle: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack {
+                Text(ChangeLogText.title(count: count))
+                    .font(Tokens.rowFont)
+                    .foregroundStyle(theme.textSecondary)
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: Tokens.typeCode, weight: .semibold))
+                    .foregroundStyle(theme.textTertiary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .padding(.horizontal, Tokens.rowPadding)
+            .frame(height: Tokens.heightRow)
+            .background {
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tokenHover($isHovered)
+        .padding(.top, afterFold ? 0 : Tokens.spaceDivider * 2 - Tokens.rowGap)
+        .overlay(alignment: .top) {
+            if !afterFold {
+                Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
+                    .padding(.horizontal, Tokens.rowPadding)
+                    .padding(.top, Tokens.spaceDivider - Tokens.rowGap)
+            }
+        }
+        .help(isOpen ? ChangeLogText.closeHelp : ChangeLogText.openHelp)
+        .accessibilityLabel("Changed this week, \(count) server\(count == 1 ? "" : "s")")
+        .accessibilityValue(isOpen ? "open" : "closed")
+    }
+}
+
+/// One server under "Changed this week": its icon and name, what happened
+/// under the name, the day on the right. A click opens its card; a server
+/// no agent has any more is dimmed and opens nothing.
+struct ChangedRow: View {
+    let row: ChangeLog.Row
+    /// The server's row in the list; nil when it is gone or hidden.
+    let group: ServerGroup?
+    let theme: ThemeColors
+    let select: (() -> Void)?
+    @State private var isHovered = false
+
+    var body: some View {
+        Button { select?() } label: {
+            VStack(alignment: .leading, spacing: Tokens.rowGap) {
+                HStack(spacing: Tokens.iconGap) {
+                    ServerIconView(icon: group.map(ServerIcons.icon(for:)) ?? ServerIcons.icon(name: row.server, targets: []),
+                                   theme: theme)
+                    Text(row.server)
+                        .font(Tokens.rowFont)
+                        .foregroundStyle(group == nil ? theme.textSecondary : theme.textPrimary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Spacer(minLength: 8)
+                    Text(row.day)
+                        .font(Tokens.valueFont)
+                        .foregroundStyle(theme.textTertiary)
+                        .lineLimit(1)
+                }
+                .frame(height: Tokens.iconBox)
+                Text(row.text)
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.leading, ServerRowView.noteIndent)
+            }
+            .padding(.horizontal, Tokens.rowPadding)
+            .padding(.vertical, (ServerRowView.minHeight - Tokens.iconBox) / 2)
+            .frame(maxWidth: .infinity, minHeight: ServerRowView.minHeight, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
+                    .fill(isHovered && select != nil ? theme.rowHighlight : .clear)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tokenHover($isHovered)
+        .help(select == nil ? ChangeLogText.goneHelp : "")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ChangeLogText.spoken(row))
+    }
+}
+
 struct TurnedOffFold: View {
     let count: Int
     let isOpen: Bool

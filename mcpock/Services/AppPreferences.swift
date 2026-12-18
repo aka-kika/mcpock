@@ -103,6 +103,19 @@ enum AppPreferences {
         defaults.set(try? JSONEncoder().encode(baselines), forKey: toolBaselinesKey)
     }
 
+    /// What changed lately (`ChangeLog`): which agent has which server, and
+    /// the last 30 days of additions, removals and tool changes.
+    static let changeLogKey = "changeLog"
+
+    static func loadChangeLog(from defaults: UserDefaults = store) -> ChangeLog {
+        guard let data = defaults.data(forKey: changeLogKey) else { return ChangeLog() }
+        return (try? JSONDecoder().decode(ChangeLog.self, from: data)) ?? ChangeLog()
+    }
+
+    static func saveChangeLog(_ log: ChangeLog, to defaults: UserDefaults = store) {
+        defaults.set(try? JSONEncoder().encode(log), forKey: changeLogKey)
+    }
+
     static func loadDiffersAcknowledged(from defaults: UserDefaults = store) -> [String: [String]] {
         switch defaults.object(forKey: differsAcknowledgedKey) {
         case let text as String:
@@ -130,6 +143,13 @@ enum AppPreferences {
 
     /// The panel's attention toggle (`PanelFilter.rawValue`), remembered between
     /// opens and launches (v1.5).
+    /// What the menu bar item shows beside the icon (1.21): `MenuBarShows`.
+    static let menuBarShowsKey = "menuBarShows"
+
+    static func loadMenuBarShows(from defaults: UserDefaults = store) -> MenuBarShows {
+        defaults.string(forKey: menuBarShowsKey).flatMap(MenuBarShows.init(rawValue:)) ?? .default
+    }
+
     /// How many days a card's health strip shows (1.21): 7 or 30.
     static let healthSpanKey = "healthSpan"
     static let panelFilterKey = "panelFilter"

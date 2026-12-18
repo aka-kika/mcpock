@@ -126,6 +126,17 @@ final class PanelState {
         return SwitchPlan(server: plan.server, turnOn: plan.turnOn, changes: plan.changes.filter { !unticked.contains($0.path) },
                           skipped: plan.skipped, problems: plan.problems, tools: plan.tools)
     }
+    /// The "Changed this week" fold at the end of the server list is open (1.21).
+    var showsChanged = false
+    /// The fold's rows: the last 7 days, newest first. Empty while she
+    /// searches or looks only at what needs her: the fold is not a result.
+    func changedRows(now: Date = Date()) -> [ChangeLog.Row] {
+        guard filter == .all, query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        // A server she hid stays out of here too.
+        let listed = Set(monitor.groups.map { HealthMonitor.normalizedName($0.name) })
+        let shown = Set(monitor.visibleGroups.map { HealthMonitor.normalizedName($0.name) })
+        return monitor.changeLog.week(now: now).filter { !listed.contains($0.id) || shown.contains($0.id) }
+    }
     /// The Turned off fold at the end of the server list is open.
     var showsTurnedOff = false {
         didSet { if showsTurnedOff != oldValue { dropRowsNoLongerListed() } }

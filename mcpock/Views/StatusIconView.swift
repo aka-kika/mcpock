@@ -23,8 +23,9 @@ enum StatusBadgeKind: Equatable, Sendable {
     }
 }
 
-/// The menu-bar icon: mcpock's own glyph (three stacked server units, each
-/// with a slot and a light; 22 Nov), plus a small badge at its bottom-right
+/// The menu-bar icon: mcpock's own glyph (two stacked server units, each
+/// with a slot and a light; 1.21, like the app icon's two bars. Three units
+/// until then), plus a small badge at its bottom-right
 /// corner when something needs attention. The glyph is drawn on a half-point
 /// grid for an 18 pt box, so every edge lands on a whole pixel. The badge sits in a knockout (a hole
 /// punched through the glyph) so it reads cleanly over the glyph's strokes
@@ -44,6 +45,10 @@ struct StatusIconView: View {
     let aggregate: AggregateState
     /// An agent's ask waits for her answer (1.16): a small dot at the top right.
     var asksYou = false
+    /// A number beside the icon (1.21, `MenuBarShows`): "2", "4/6"; nil for none.
+    var text: String? = nil
+    /// The number for VoiceOver, added to the icon's label.
+    var spoken = ""
 
     static let ringSize: CGFloat = 7
     static let ringStroke: CGFloat = 2
@@ -51,7 +56,7 @@ struct StatusIconView: View {
     /// Clear space between the badge and the glyph.
     static let knockout: CGFloat = 1.5
     /// The glyph's asset (a one-colour template) and the box it is drawn for.
-    /// Also the icon of a server that has none of its own (`ServerIconView`).
+    /// A server with no logo has its own two-bar glyph (`ServerIconView`).
     static let glyphAsset = "mcpock-glyph"
     static let glyphSize = NSSize(width: 18, height: 18)
     /// The image's size: room for the glyph plus the badge hanging off its corner.
@@ -59,7 +64,7 @@ struct StatusIconView: View {
     /// The badge's centre, in top-left coordinates on the canvas: on the
     /// bottom unit's right end, where its light is, so the badge takes the
     /// light's place.
-    static let badgeCenter = NSPoint(x: 17.5, y: 14)
+    static let badgeCenter = NSPoint(x: 17.5, y: 13.5)
     /// The ask dot (1.16): top right, the glyph's own colour, no new colour.
     static let askCenter = NSPoint(x: 18.5, y: 3.5)
     static let askSize: CGFloat = 5.5
@@ -67,8 +72,8 @@ struct StatusIconView: View {
     private var kind: StatusBadgeKind { StatusBadgeKind.forAggregate(aggregate) }
 
     var body: some View {
-        Image(nsImage: Self.image(for: kind, asksYou: asksYou))
-            .accessibilityLabel(Self.accessibilityLabel(for: aggregate, asksYou: asksYou))
+        Image(nsImage: Self.image(for: kind, asksYou: asksYou, text: text))
+            .accessibilityLabel(Self.accessibilityLabel(for: aggregate, asksYou: asksYou) + spoken)
     }
 
     /// The glyph as its own image, a copy (the caller may flag it as a
@@ -82,12 +87,26 @@ struct StatusIconView: View {
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .medium))
     }
 
-    static func image(for kind: StatusBadgeKind, asksYou: Bool = false) -> NSImage {
-        if kind == .none, !asksYou, let plain = glyph() {
+    /// The number's font: the menu bar's own size, digits of one width.
+    static let textFont = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+    /// Between the icon (or its badge) and the number.
+    static let textGap: CGFloat = 3
+
+    /// The image's size with a number beside the icon.
+    static func size(text: String?, badged: Bool) -> NSSize {
+        guard let text, !text.isEmpty else { return canvas }
+        let width = (text as NSString).size(withAttributes: [.font: textFont]).width.rounded(.up)
+        return NSSize(width: (badged ? canvas.width : glyphSize.width) + textGap + width, height: canvas.height)
+    }
+
+    static func image(for kind: StatusBadgeKind, asksYou: Bool = false, text: String? = nil) -> NSImage {
+        let text = text.flatMap { $0.isEmpty ? nil : $0 }
+        if kind == .none, !asksYou, text == nil, let plain = glyph() {
             plain.isTemplate = true
             return plain
         }
-        let image = NSImage(size: canvas, flipped: true) { rect in
+        let badged = kind != .none || asksYou
+        let image = NSImage(size: size(text: text, badged: badged), flipped: true) { rect in
             let dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             let theme = ThemeColors.resolve(dark ? .dark : .light)
             guard let context = NSGraphicsContext.current else { return false }
@@ -127,6 +146,14 @@ struct StatusIconView: View {
                 badgePath(.diamond, grow: 0).fill()
             case .none:
                 break
+            }
+
+            // The number, in the bar's own text colour: never a status colour.
+            if let text {
+                let attributes: [NSAttributedString.Key: Any] = [.font: textFont, .foregroundColor: NSColor.labelColor]
+                let size = (text as NSString).size(withAttributes: attributes)
+                let x = (badged ? canvas.width : glyphSize.width) + textGap
+                (text as NSString).draw(at: NSPoint(x: x, y: ((rect.height - size.height) / 2).rounded()), withAttributes: attributes)
             }
             return true
         }

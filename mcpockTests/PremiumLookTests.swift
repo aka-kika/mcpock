@@ -131,8 +131,11 @@ final class PremiumLookTests: XCTestCase {
         }
     }
 
-    func testTheFallbackIsTheMenuBarGlyph() {
-        XCTAssertEqual(ServerIconView.fallbackAsset, StatusIconView.glyphAsset)
+    /// 1.21 (Kika, 18 Dec): a server with no logo has the two-bar server
+    /// glyph from the mocks, no longer the menu bar's own.
+    func testTheFallbackIsTheTwoBarServerGlyph() {
+        XCTAssertEqual(ServerIconView.fallbackAsset, "server-glyph")
+        XCTAssertNotNil(NSImage(named: ServerIconView.fallbackAsset), "the server glyph is in the app's assets")
         XCTAssertNotNil(NSImage(named: StatusIconView.glyphAsset), "the glyph is in the app's assets")
         XCTAssertNotNil(NSImage(named: WhatsNew.iconAsset), "and the icon's own picture, for About and What's New")
     }
