@@ -9,9 +9,22 @@ import Foundation
 /// Lives in `Shared/` (compiled into the app too) so `MCPStatusServerTests`
 /// drives it without spawning the helper; `main.swift` is only the stdin loop.
 struct MCPStatusServer {
-    /// Protocol versions this server can speak; it answers with the client's
-    /// if listed, else the newest. The tools use nothing version-specific.
-    static let supportedVersions = ["2025-06-18", "2025-03-26", MCPJSONRPC.protocolVersion]
+    /// Protocol versions with an `initialize` handshake that this server can
+    /// speak; it answers with the client's if listed, else the newest. The
+    /// tools use nothing version-specific.
+    static let handshakeVersions = ["2025-11-25", "2025-06-18", "2025-03-26", MCPJSONRPC.protocolVersion]
+    /// Versions with no handshake (spec 2026-07-28): the client sends its
+    /// version in every request's `_meta` and may ask `server/discover`.
+    static let noHandshakeVersions = [MCPJSONRPC.modernVersion]
+    /// Everything this server speaks, newest first. A client picks its way by
+    /// how it opens: `initialize`, or a request that carries its version.
+    static let supportedVersions = noHandshakeVersions + handshakeVersions
+    static let versionKey = "io.modelcontextprotocol/protocolVersion"
+    static let clientInfoKey = "io.modelcontextprotocol/clientInfo"
+    static let serverInfoKey = "io.modelcontextprotocol/serverInfo"
+    /// How long a client may keep the tool list and the discover answer: they
+    /// only change with a new mcpock, which is a new process.
+    static let cacheMilliseconds = 3_600_000
     static let serverName = "mcpock"
 
     static let instructions = """
@@ -25,7 +38,8 @@ struct MCPStatusServer {
         answer in mcpock. Read the answer later with mcpock_switches. The other tools only read.
         """
 
-    /// Who is asking: the MCP client's own name from `initialize`.
+    /// Who is asking: the MCP client's own name, from `initialize` or from
+    /// the `_meta` of a request with no handshake.
     final class Session: @unchecked Sendable {
         var client: String?
     }
@@ -57,12 +71,19 @@ struct MCPStatusServer {
         guard let id, !(id is NSNull) else { return nil }
         let params = message["params"] as? [String: Any] ?? [:]
 
+        // A request that names its version, or asks `server/discover`, comes
+        // from a client with no handshake (spec 2026-07-28).
+        let meta = params["_meta"] as? [String: Any] ?? [:]
+        if meta[Self.versionKey] != nil || method == "server/discover" {
+            return handleWithoutHandshake(method: method, params: params, meta: meta, id: id)
+        }
+
         switch method {
         case "initialize":
             session.client = (params["clientInfo"] as? [String: Any])?["name"] as? String
             let asked = params["protocolVersion"] as? String
-            let version = asked.flatMap { Self.supportedVersions.contains($0) ? $0 : nil }
-                ?? Self.supportedVersions[0]
+            let version = asked.flatMap { Self.handshakeVersions.contains($0) ? $0 : nil }
+                ?? Self.handshakeVersions[0]
             return encode(result: [
                 "protocolVersion": version,
                 "capabilities": ["tools": ["listChanged": false]],
@@ -87,6 +108,62 @@ struct MCPStatusServer {
         default:
             return encode(error: -32601, message: "Method not found: \(method)", id: id)
         }
+    }
+
+    /// One request from a client with no handshake. The same tools and the
+    /// same words as after `initialize`; what differs is the wrapping the
+    /// spec of 2026-07-28 asks for: every result says it is complete and who
+    /// sent it, and the lists say how long they may be kept. `ping` and
+    /// `initialize` are not methods of that spec.
+    private func handleWithoutHandshake(
+        method: String, params: [String: Any], meta: [String: Any], id: Any
+    ) -> String? {
+        guard let asked = meta[Self.versionKey] as? String else {
+            return encode(error: -32602, message: "Missing \(Self.versionKey) in _meta", id: id)
+        }
+        guard Self.noHandshakeVersions.contains(asked) else {
+            return encode(error: -32022, message: "Unsupported protocol version", id: id,
+                          data: ["supported": Self.supportedVersions, "requested": asked])
+        }
+        if let name = (meta[Self.clientInfoKey] as? [String: Any])?["name"] as? String {
+            session.client = name
+        }
+        switch method {
+        case "server/discover":
+            return encode(result: complete([
+                "supportedVersions": Self.supportedVersions,
+                "capabilities": ["tools": [String: Any]()],
+                "instructions": Self.instructions,
+            ], cached: true), id: id)
+        case "tools/list":
+            return encode(result: complete(["tools": Self.tools], cached: true), id: id)
+        case "tools/call":
+            let name = params["name"] as? String ?? ""
+            let arguments = params["arguments"] as? [String: Any] ?? [:]
+            guard let text = callTool(name, arguments: arguments) else {
+                return encode(error: -32602, message: "Unknown tool: \(name)", id: id)
+            }
+            return encode(result: complete(["content": [["type": "text", "text": text]], "isError": false]), id: id)
+        case "resources/list":
+            return encode(result: complete(["resources": [Any]()], cached: true), id: id)
+        case "prompts/list":
+            return encode(result: complete(["prompts": [Any]()], cached: true), id: id)
+        default:
+            return encode(error: -32601, message: "Method not found: \(method)", id: id)
+        }
+    }
+
+    /// A result as the spec of 2026-07-28 wants it: complete, signed with
+    /// this server's name, and with the caching hints a list must carry.
+    private func complete(_ fields: [String: Any], cached: Bool = false) -> [String: Any] {
+        var result = fields
+        result["resultType"] = "complete"
+        result["_meta"] = [Self.serverInfoKey: ["name": Self.serverName, "title": "mcpock", "version": version]]
+        if cached {
+            result["ttlMs"] = Self.cacheMilliseconds
+            result["cacheScope"] = "public"
+        }
+        return result
     }
 
     /// The tool's text, or nil for a name this server doesn't have.
@@ -210,8 +287,10 @@ struct MCPStatusServer {
         line(["jsonrpc": "2.0", "id": id, "result": result])
     }
 
-    private func encode(error code: Int, message: String, id: Any) -> String {
-        line(["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]])
+    private func encode(error code: Int, message: String, id: Any, data: [String: Any]? = nil) -> String {
+        var error: [String: Any] = ["code": code, "message": message]
+        if let data { error["data"] = data }
+        return line(["jsonrpc": "2.0", "id": id, "error": error])
     }
 
     /// The answer to a message over the size cap: JSON-RPC "Invalid Request", id unknown (r3 b1c9).

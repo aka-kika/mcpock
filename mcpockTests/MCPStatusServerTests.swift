@@ -315,7 +315,83 @@ final class MCPStatusServerTests: XCTestCase {
         XCTAssertEqual((garbage["error"] as? [String: Any])?["code"] as? Int, -32700)
         let oldVersion = try reply(s, #"{"jsonrpc":"2.0","id":6,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}"#)
         XCTAssertEqual((oldVersion["result"] as? [String: Any])?["protocolVersion"] as? String,
-                       MCPStatusServer.supportedVersions[0])
+                       MCPStatusServer.handshakeVersions[0])
+    }
+
+    // MARK: - No handshake (MCP spec 2026-07-28)
+
+    private static let modernMeta = #""_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","#
+        + #""io.modelcontextprotocol/clientInfo":{"name":"new-agent","version":"1"},"#
+        + #""io.modelcontextprotocol/clientCapabilities":{}}"#
+
+    /// A client of the new spec never sends `initialize`: it may ask
+    /// `server/discover`, and every request carries its version.
+    func testAnswersAClientWithNoHandshake() throws {
+        let s = server(at: try fixtureFile())
+        let meta = Self.modernMeta
+
+        let discover = try reply(s, #"{"jsonrpc":"2.0","id":"d1","method":"server/discover","params":{\#(meta)}}"#)
+        XCTAssertEqual(discover["id"] as? String, "d1")
+        let found = try XCTUnwrap(discover["result"] as? [String: Any])
+        XCTAssertEqual(found["resultType"] as? String, "complete")
+        XCTAssertEqual(found["supportedVersions"] as? [String],
+                       ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"])
+        XCTAssertNotNil((found["capabilities"] as? [String: Any])?["tools"])
+        XCTAssertEqual(found["instructions"] as? String, MCPStatusServer.instructions)
+        XCTAssertEqual(found["cacheScope"] as? String, "public")
+        XCTAssertGreaterThan(found["ttlMs"] as? Int ?? -1, 0)
+        let sender = (found["_meta"] as? [String: Any])?["io.modelcontextprotocol/serverInfo"] as? [String: Any]
+        XCTAssertEqual(sender?["name"] as? String, "mcpock")
+        XCTAssertEqual(s.session.client, "new-agent")
+
+        let list = try reply(s, #"{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{\#(meta)}}"#)
+        let listed = try XCTUnwrap(list["result"] as? [String: Any])
+        XCTAssertEqual(listed["resultType"] as? String, "complete")
+        XCTAssertEqual((listed["tools"] as? [[String: Any]])?.count, MCPStatusServer.tools.count)
+        XCTAssertNotNil(listed["ttlMs"])
+        XCTAssertEqual(listed["cacheScope"] as? String, "public")
+
+        let call = try reply(s, #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"mcpock_problems","arguments":{},\#(meta)}}"#)
+        let called = try XCTUnwrap(call["result"] as? [String: Any])
+        XCTAssertEqual(called["resultType"] as? String, "complete")
+        XCTAssertNil(called["ttlMs"], "a tool's answer is never kept")
+        let content = try XCTUnwrap(called["content"] as? [[String: Any]])
+        XCTAssertTrue((content.first?["text"] as? String)?.hasPrefix("3 MCP servers need attention") ?? false)
+    }
+
+    func testRefusalsForAClientWithNoHandshake() throws {
+        let s = server(at: try fixtureFile())
+        let later = Self.modernMeta.replacingOccurrences(of: "2026-07-28", with: "2031-01-01")
+        let unsupported = try reply(s, #"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{\#(later)}}"#)
+        let error = try XCTUnwrap(unsupported["error"] as? [String: Any])
+        XCTAssertEqual(error["code"] as? Int, -32022)
+        let data = try XCTUnwrap(error["data"] as? [String: Any])
+        XCTAssertEqual(data["supported"] as? [String], MCPStatusServer.supportedVersions)
+        XCTAssertEqual(data["requested"] as? String, "2031-01-01")
+
+        // `server/discover` with no version is malformed, not an old client.
+        let bare = try reply(s, #"{"jsonrpc":"2.0","id":2,"method":"server/discover"}"#)
+        XCTAssertEqual((bare["error"] as? [String: Any])?["code"] as? Int, -32602)
+
+        // `ping` left the spec; with a handshake it is still answered.
+        let ping = try reply(s, #"{"jsonrpc":"2.0","id":3,"method":"ping","params":{\#(Self.modernMeta)}}"#)
+        XCTAssertEqual((ping["error"] as? [String: Any])?["code"] as? Int, -32601)
+        let oldPing = try reply(s, #"{"jsonrpc":"2.0","id":4,"method":"ping"}"#)
+        XCTAssertNotNil(oldPing["result"])
+    }
+
+    /// The old way still gets the old answers: no new fields.
+    func testHandshakeAnswersAreUnchanged() throws {
+        let s = server(at: try fixtureFile())
+        let hello = try reply(s, #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"old-agent"}}}"#)
+        XCTAssertEqual((hello["result"] as? [String: Any])?["protocolVersion"] as? String, "2025-11-25")
+        XCTAssertEqual(s.session.client, "old-agent")
+        let list = try reply(s, #"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#)
+        let listed = try XCTUnwrap(list["result"] as? [String: Any])
+        XCTAssertEqual(Set(listed.keys), ["tools"])
+        // A client that names a no-handshake version in `initialize` gets the newest handshake one.
+        let mixed = try reply(s, #"{"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"2026-07-28"}}"#)
+        XCTAssertEqual((mixed["result"] as? [String: Any])?["protocolVersion"] as? String, "2025-11-25")
     }
 
     // MARK: - Stdin reading with a size cap (r3 b1c9)
