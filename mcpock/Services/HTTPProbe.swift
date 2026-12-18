@@ -86,32 +86,51 @@ enum HTTPProbe {
 
         let result: ProbeResult
         do {
-            let (initResponse, sessionId, version) = try await initialize(
-                url: url, headers: config.headers, deadline: deadline)
-            try MCPJSONRPC.validateInitializeResponse(initResponse)
+            // The handshake every older server needs. One that refuses it may
+            // have no handshake at all (spec 2026-07-28): then it is asked
+            // `server/discover`, and only an older server keeps its error.
+            var handshake: (json: [String: Any], sessionId: String?, version: String)?
+            var modern: String?
+            do {
+                let opened = try await initialize(url: url, headers: config.headers, deadline: deadline)
+                try MCPJSONRPC.validateInitializeResponse(opened.json)
+                handshake = opened
+            } catch let refusal where mayHaveNoHandshake(refusal) {
+                guard let version = try await discover(url: url, headers: config.headers, deadline: deadline)
+                else { throw refusal }
+                modern = version
+            }
 
-            // Streamable-HTTP servers assign an Mcp-Session-Id on initialize and reject
-            // follow-up requests that omit it. Replay it plus the negotiated protocol version.
             var headers = config.headers
-            if headers["MCP-Protocol-Version"] == nil {
-                headers["MCP-Protocol-Version"] = version
-            }
-            if let sessionId {
-                headers["Mcp-Session-Id"] = sessionId
-                sessionHeaders = headers
-            }
+            if let handshake {
+                // Streamable-HTTP servers assign an Mcp-Session-Id on initialize and reject
+                // follow-up requests that omit it. Replay it plus the negotiated protocol version.
+                if headers["MCP-Protocol-Version"] == nil {
+                    headers["MCP-Protocol-Version"] = handshake.version
+                }
+                if let sessionId = handshake.sessionId {
+                    headers["Mcp-Session-Id"] = sessionId
+                    sessionHeaders = headers
+                }
 
-            // Best-effort initialized notification (some servers require it)
-            if let notifyBody = try? MCPJSONRPC.encode(MCPJSONRPC.initializedNotification()) {
-                _ = try? await postJSON(
-                    url: url, body: notifyBody, headers: headers, deadline: deadline, expectResponse: false,
-                    timeout: notificationTimeout
-                )
+                // Best-effort initialized notification (some servers require it)
+                if let notifyBody = try? MCPJSONRPC.encode(MCPJSONRPC.initializedNotification()) {
+                    _ = try? await postJSON(
+                        url: url, body: notifyBody, headers: headers, deadline: deadline, expectResponse: false,
+                        timeout: notificationTimeout
+                    )
+                }
             }
 
             var tools: [MCPToolInfo]?
             if fetchTools {
-                let toolsBody = try MCPJSONRPC.encode(MCPJSONRPC.toolsListRequest(id: 2))
+                let toolsBody: Data
+                if let modern {
+                    toolsBody = try MCPJSONRPC.encode(MCPJSONRPC.toolsListRequest(id: 2, modernVersion: modern))
+                    headers = modernHeaders(config.headers, version: modern, method: "tools/list")
+                } else {
+                    toolsBody = try MCPJSONRPC.encode(MCPJSONRPC.toolsListRequest(id: 2))
+                }
                 let (toolsResponse, _) = try await postJSON(url: url, body: toolsBody, headers: headers, deadline: deadline)
                 tools = try MCPJSONRPC.parseTools(from: toolsResponse)
             }
@@ -178,6 +197,65 @@ enum HTTPProbe {
             return (second.json, second.sessionId, MCPJSONRPC.negotiatedVersion(second.json, sent: retry))
         }
         return (first.json, first.sessionId, MCPJSONRPC.negotiatedVersion(first.json, sent: MCPJSONRPC.protocolVersion))
+    }
+
+    /// True for a refused `initialize` that a server with no handshake would
+    /// give: a JSON-RPC error, or the 400 (headers missing) or 404 (method not
+    /// found) the spec of 2026-07-28 tells it to answer. A sign-in page, a
+    /// timeout or a server error is none of these.
+    static func mayHaveNoHandshake(_ error: Error) -> Bool {
+        switch error as? ProbeError {
+        case .handshakeRejected: return true
+        case .httpError(let status, _): return status == 400 || status == 404
+        default: return false
+        }
+    }
+
+    /// The headers the spec of 2026-07-28 wants on every POST: the version,
+    /// which must match the body's, and the method. They win over a config's
+    /// own, or the server answers 400.
+    static func modernHeaders(_ headers: [String: String], version: String, method: String) -> [String: String] {
+        var out = headers.filter {
+            let name = $0.key.lowercased()
+            return name != "mcp-protocol-version" && name != "mcp-method"
+        }
+        out["MCP-Protocol-Version"] = version
+        out["Mcp-Method"] = method
+        return out
+    }
+
+    /// Asks a server that refused `initialize` the way the spec of 2026-07-28
+    /// does. Returns the version to go on with, or nil for a server that is
+    /// not of that kind (any other answer, or none): the caller then reports
+    /// the `initialize` error it already has. A no-handshake server that names
+    /// another version, in a 200 or in the body of a 400, is asked once more.
+    private static func discover(
+        url: URL, headers: [String: String], deadline: ContinuousClock.Instant
+    ) async throws -> String? {
+        var version = MCPJSONRPC.modernVersion
+        for _ in 0..<2 {
+            let answer: [String: Any]
+            do {
+                let body = try MCPJSONRPC.encode(MCPJSONRPC.discoverRequest(version: version))
+                answer = try await postJSON(
+                    url: url, body: body,
+                    headers: modernHeaders(headers, version: version, method: "server/discover"),
+                    deadline: deadline
+                ).json
+            } catch ProbeError.httpError(_, let text) {
+                guard let json = try? MCPJSONRPC.parseJSONObject(Data(text.utf8)) else { return nil }
+                answer = json
+            } catch {
+                return nil
+            }
+            switch MCPJSONRPC.discoverOutcome(answer, sent: version) {
+            case .modern(let agreed): return agreed
+            case .retry(let other): version = other
+            case .refused(let message): throw ProbeError.handshakeRejected(message)
+            case .legacy: return nil
+            }
+        }
+        return nil
     }
 
     /// A request's timeout: what is left of the probe's budget, at most `cap`.

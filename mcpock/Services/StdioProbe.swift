@@ -38,7 +38,8 @@ enum StdioProbe {
         )
     }
 
-    /// One try: spawn → initialize → (optional tools/list) → terminate.
+    /// One try: spawn → initialize (or `server/discover` when that is refused)
+    /// → (optional tools/list) → terminate.
     private static func attempt(
         config: ServerConfig,
         fetchTools: Bool,
@@ -75,16 +76,29 @@ enum StdioProbe {
                 try process.write(MCPJSONRPC.encodeLine(MCPJSONRPC.initializeRequest(id: 1, protocolVersion: retry)))
                 initResponse = try await readResponse(from: process, id: 1, deadline: deadline, limit: timeout)
             }
-            try MCPJSONRPC.validateInitializeResponse(initResponse)
+            // A server that refuses `initialize` may be one with no handshake
+            // (spec 2026-07-28): ask it `server/discover` before calling it
+            // broken. An older server keeps the error it gave.
+            var modern: String?
+            if initResponse["error"] != nil {
+                modern = try await discover(process, deadline: deadline, limit: timeout)
+            }
+            if modern == nil {
+                try MCPJSONRPC.validateInitializeResponse(initResponse)
+            }
             initialized = true
 
-            // notifications/initialized
-            let notified = try MCPJSONRPC.encodeLine(MCPJSONRPC.initializedNotification())
-            try process.write(notified)
+            // notifications/initialized: only after a handshake.
+            if modern == nil {
+                let notified = try MCPJSONRPC.encodeLine(MCPJSONRPC.initializedNotification())
+                try process.write(notified)
+            }
 
             var tools: [MCPToolInfo]?
             if fetchTools {
-                let toolsMsg = try MCPJSONRPC.encodeLine(MCPJSONRPC.toolsListRequest(id: 2))
+                let request = modern.map { MCPJSONRPC.toolsListRequest(id: 2, modernVersion: $0) }
+                    ?? MCPJSONRPC.toolsListRequest(id: 2)
+                let toolsMsg = try MCPJSONRPC.encodeLine(request)
                 try process.write(toolsMsg)
                 let toolsResponse = try await readResponse(from: process, id: 2, deadline: deadline, limit: timeout)
                 tools = try MCPJSONRPC.parseTools(from: toolsResponse)
@@ -106,6 +120,35 @@ enum StdioProbe {
                 transientFailure: transient
             )
         }
+    }
+
+    /// How long a server that refused `initialize` gets to answer
+    /// `server/discover`. It is already running, so a real answer is quick; an
+    /// older server may say nothing at all, and must not hold the check up.
+    static let discoverWait: Duration = .seconds(3)
+
+    /// Asks a server that refused `initialize` the way the spec of 2026-07-28
+    /// does. Returns the version to go on with, or nil for a server that is
+    /// not of that kind (it answered with some other error, or not in time):
+    /// the caller then reports the `initialize` error it already has. A
+    /// no-handshake server that names another version is asked once more.
+    private static func discover(
+        _ process: ProcessRunner, deadline: ContinuousClock.Instant, limit: Duration
+    ) async throws -> String? {
+        var version = MCPJSONRPC.modernVersion
+        for _ in 0..<2 {
+            try process.write(MCPJSONRPC.encodeLine(MCPJSONRPC.discoverRequest(version: version)))
+            let wait = min(deadline, ContinuousClock.now + discoverWait)
+            guard let response = try? await readResponse(
+                from: process, id: MCPJSONRPC.discoverID, deadline: wait, limit: limit) else { return nil }
+            switch MCPJSONRPC.discoverOutcome(response, sent: version) {
+            case .modern(let agreed): return agreed
+            case .retry(let other): version = other
+            case .refused(let message): throw ProbeError.handshakeRejected(message)
+            case .legacy: return nil
+            }
+        }
+        return nil
     }
 
     /// Read messages until the response to request `id` arrives, skipping any

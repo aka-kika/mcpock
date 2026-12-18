@@ -41,6 +41,91 @@ enum MCPJSONRPC {
         ]
     }
 
+    // MARK: - No handshake (spec 2026-07-28)
+
+    /// The first protocol version with no `initialize`: every request carries
+    /// its version, the client's name and its capabilities in `_meta`, and a
+    /// server must answer `server/discover`. The probe still opens with
+    /// `initialize`, which every older server needs, and asks this way only
+    /// when a server refuses it. Versions are dates, so they compare as text.
+    static let modernVersion = "2026-07-28"
+    /// The probe's ids: 1 `initialize`, 2 `tools/list`, 3 `server/discover`.
+    static let discoverID = 3
+
+    /// True for a version that has no handshake.
+    static func isModern(_ version: String) -> Bool {
+        isVersion(version) && version >= modernVersion
+    }
+
+    /// What every request of a no-handshake version carries.
+    static func modernMeta(version: String) -> [String: Any] {
+        [
+            "io.modelcontextprotocol/protocolVersion": version,
+            "io.modelcontextprotocol/clientInfo": ["name": clientName, "version": clientVersion],
+            "io.modelcontextprotocol/clientCapabilities": [String: Any](),
+        ]
+    }
+
+    static func discoverRequest(id: Int = discoverID, version: String = modernVersion) -> [String: Any] {
+        [
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "server/discover",
+            "params": ["_meta": modernMeta(version: version)] as [String: Any],
+        ]
+    }
+
+    /// `tools/list` for a server with no handshake.
+    static func toolsListRequest(id: Int, modernVersion version: String) -> [String: Any] {
+        [
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": "tools/list",
+            "params": ["_meta": modernMeta(version: version)] as [String: Any],
+        ]
+    }
+
+    /// What an answer to `server/discover` says about the server.
+    enum DiscoverOutcome: Equatable {
+        /// It has no handshake: ask everything else with this version.
+        case modern(version: String)
+        /// It has no handshake but not the version sent: ask again with this one.
+        case retry(version: String)
+        /// It has no handshake and still says no, in its own words.
+        case refused(String)
+        /// Anything else: a server from before 2026-07-28, which needs `initialize`.
+        case legacy
+    }
+
+    /// Reads an answer to `server/discover` sent with version `sent`. Only a
+    /// result that lists versions, or one of the error codes the spec keeps
+    /// for itself (-32020 to -32099), counts as a no-handshake server: older
+    /// servers answer an unknown method with whatever they like.
+    static func discoverOutcome(_ response: [String: Any], sent: String) -> DiscoverOutcome {
+        if let result = response["result"] as? [String: Any] {
+            guard let listed = result["supportedVersions"] as? [String],
+                  let version = preferredModern(in: listed, sent: sent) else { return .legacy }
+            return .modern(version: version)
+        }
+        guard let error = response["error"] as? [String: Any],
+              let code = (error["code"] as? NSNumber)?.intValue,
+              (-32099 ... -32020).contains(code) else { return .legacy }
+        let listed = (error["data"] as? [String: Any])?["supported"] as? [String] ?? []
+        if let version = preferredModern(in: listed, sent: sent), version != sent {
+            return .retry(version: version)
+        }
+        return .refused(error["message"] as? String ?? "The server refused the request")
+    }
+
+    /// The no-handshake version to use from a server's list: the one sent, else
+    /// the one the probe was written for, else the newest it names.
+    static func preferredModern(in versions: [String], sent: String) -> String? {
+        let modern = versions.filter(isModern)
+        if modern.contains(sent) { return sent }
+        if modern.contains(modernVersion) { return modernVersion }
+        return modern.max()
+    }
+
     static func encode(_ object: [String: Any]) throws -> Data {
         try JSONSerialization.data(withJSONObject: object, options: [])
     }
@@ -107,6 +192,7 @@ enum MCPJSONRPC {
     /// probe asks once more with it (r3 a1f3). `nil` when the answer is not an
     /// error or names nothing else. A result that names another version is not
     /// retried: the server already answered, and `negotiatedVersion` reads it.
+    /// Only versions with a handshake: see `isModern`.
     static func retryVersion(after response: [String: Any], sent: String) -> String? {
         guard let error = response["error"] as? [String: Any] else { return nil }
         var found: [String] = []
@@ -122,7 +208,9 @@ enum MCPJSONRPC {
             found += dates.matches(in: text, range: NSRange(text.startIndex..., in: text))
                 .compactMap { Range($0.range, in: text).map { String(text[$0]) } }
         }
-        return found.filter { $0 != sent && isVersion($0) }.max()
+        // Never a version with no handshake (2026-07-28 and later): there is
+        // no `initialize` to send it in. Such a server is asked the new way.
+        return found.filter { $0 != sent && isVersion($0) && !isModern($0) }.max()
     }
 
     /// The version the server answered initialize with, else what was asked.
