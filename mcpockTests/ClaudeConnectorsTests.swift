@@ -32,6 +32,40 @@ final class ClaudeConnectorsTests: XCTestCase {
         XCTAssertEqual(byName["Railway"], .needsSignIn)
     }
 
+    /// A connector added from the terminal (`claude mcp add --web`, Claude
+    /// Code 2.1.335) is a connector of the account with the name she chose,
+    /// and is listed like the others, whatever its spelling.
+    func testAConnectorAddedFromTheTerminalIsListed() {
+        let listed = ClaudeConnectors.parse("""
+            claude.ai notion: https://mcp.notion.com/mcp - \u{2714} Connected
+            claude.ai my-feed_2: https://feed.example.com/api/mcp (HTTP) - ! Needs authentication
+            notion: https://mcp.notion.com/mcp (HTTP) - \u{2714} Connected
+            """)
+        XCTAssertEqual(listed.map(\.name), ["notion", "my-feed_2"], "the same server in a config file is mcpock's own row")
+        XCTAssertEqual(listed.map(\.host), ["mcp.notion.com", "feed.example.com"])
+        XCTAssertEqual(listed.map(\.state), [.connected, .needsSignIn])
+        XCTAssertEqual(ClaudeConnectors.usageName("notion"), "claude.ai notion")
+    }
+
+    /// The words `claude mcp list` uses today (2.1.352, seen on 18 Dec).
+    func testTodaysStatusWords() {
+        let listed = ClaudeConnectors.parse("""
+            claude.ai Off: https://off.example.com/mcp - \u{2298} Disabled for this project (re-enable via /mcp)
+            claude.ai Blocked: https://blocked.example.com/mcp - \u{2718} Blocked by enterprise managed policy
+            claude.ai Down: https://down.example.com/mcp - \u{2718} Failed to connect \u{2014} HTTP 502 - Bad Gateway
+            claude.ai Waiting: https://waiting.example.com/mcp - \u{23F8} Pending approval (run `claude` to approve)
+            """)
+        XCTAssertEqual(listed.map(\.state), [.off, .failing, .failing, .unknown])
+        XCTAssertEqual(listed.map(\.host), ["off.example.com", "blocked.example.com", "down.example.com", "waiting.example.com"])
+        let off = listed[0]
+        XCTAssertEqual(off.mark, .off)
+        XCTAssertEqual(off.word, "Off")
+        XCTAssertFalse(off.needsYou, "switched off is her own choice, not a problem")
+        var named = off
+        named.offProjects = ["shop"]
+        XCTAssertEqual(named.word, "Off in shop")
+    }
+
     /// A connector's URL can carry a key in its path: only the host is kept.
     func testOnlyTheHostIsKept() {
         let keyed = ClaudeConnectors.parse(listing).first { $0.name == "Keyed" }

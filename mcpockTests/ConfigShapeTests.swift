@@ -171,6 +171,23 @@ final class ConfigShapeTests: XCTestCase {
     }
 
     /// Project settings count only in a trusted folder; a disabled name wins.
+    /// Claude Code 2.1.323: an approval counts for the server's exact name,
+    /// and one written in another spelling asks again. mcpock starts a
+    /// project's server only on the same terms.
+    func testClaudeProjectApprovalIsByExactName() {
+        var approval = ClaudeProjectApproval()
+        approval.add(["enabledMcpjsonServers": ["Feed", "my server", "notion "], "disabledMcpjsonServers": ["Off"]])
+        XCTAssertTrue(approval.allows("Feed"))
+        XCTAssertTrue(approval.allows("my server"))
+        for other in ["feed", "FEED", "Feed ", "my-server", "my_server", "notion"] {
+            XCTAssertFalse(approval.allows(other), "\(other) is another spelling: not started")
+        }
+        XCTAssertFalse(approval.allows("Off"))
+        approval.enableAll = true
+        XCTAssertTrue(approval.allows("feed"), "approve-all needs no name")
+        XCTAssertFalse(approval.allows("Off"), "a server named as disabled stays off")
+    }
+
     func testClaudeProjectApprovalSettingsFiles() {
         let files = ["/p/.claude/settings.json": #"{"enableAllProjectMcpServers": true}"#,
                      "/p/.claude/settings.local.json": #"{"disabledMcpjsonServers": ["bad"]}"#]

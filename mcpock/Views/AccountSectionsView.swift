@@ -101,6 +101,7 @@ private struct ConnectorRow: View {
         case .connected: return connector.offProjects.isEmpty ? "connected" : "connected, and switched off in a project"
         case .failing: return "it could not connect"
         case .needsSignIn: return "it needs a sign-in"
+        case .off: return "switched off"
         case .unknown: return "nothing mcpock can read"
         }
     }

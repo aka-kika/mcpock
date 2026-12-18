@@ -10,6 +10,9 @@ struct ClaudeConnector: Identifiable, Equatable, Sendable, Codable {
         /// Claude Code could not reach it.
         case failing
         case needsSignIn
+        /// Claude Code says it is switched off where mcpock asks from, the
+        /// home folder ("Disabled for this project").
+        case off
         /// Listed, with a status mcpock does not know.
         case unknown
     }
@@ -34,7 +37,8 @@ struct ClaudeConnector: Identifiable, Equatable, Sendable, Codable {
         case .connected: return offProjects.isEmpty ? .healthy : .off
         case .failing: return .broken
         case .needsSignIn: return .degraded
-        case .unknown: return .unknown
+        case .off: return .off
+        case .unknown: return offProjects.isEmpty ? .unknown : .off
         }
     }
 
@@ -43,9 +47,9 @@ struct ClaudeConnector: Identifiable, Equatable, Sendable, Codable {
         switch state {
         case .failing: return "Not answering"
         case .needsSignIn: return "Needs sign-in"
-        case .connected, .unknown:
+        case .connected, .unknown, .off:
             switch offProjects.count {
-            case 0: return nil
+            case 0: return state == .off ? "Off" : nil
             case 1: return "Off in \(offProjects[0])"
             default: return "Off in \(offProjects.count) projects"
             }
@@ -96,9 +100,11 @@ enum ClaudeConnectors {
                 .trimmingCharacters(in: .whitespaces)
             guard !name.isEmpty, seen.insert(name.lowercased()).inserted else { return nil }
             let rest = String(line[colon.upperBound...])
-            // The status is after the last " - " (a URL holds no " - ").
+            // The status is after the first " - ": a connector's target is a
+            // URL, which holds none, and the reason Claude Code adds to a
+            // failure can hold one ("Failed to connect: HTTP 502 - Bad Gateway").
             let (target, status): (String, String)
-            if let dash = rest.range(of: " - ", options: .backwards) {
+            if let dash = rest.range(of: " - ") {
                 target = String(rest[..<dash.lowerBound])
                 status = String(rest[dash.upperBound...])
             } else {
@@ -127,6 +133,7 @@ enum ClaudeConnectors {
             || status.contains("\u{2718}") || status.contains("\u{2717}") {
             return .failing
         }
+        if text.contains("disabled") { return .off }
         if text.contains("connected") { return .connected }
         return .unknown
     }
@@ -172,7 +179,7 @@ enum ClaudeConnectors {
         switch connector.state {
         case .failing: return 0
         case .needsSignIn: return 1
-        case .connected, .unknown: return 2
+        case .connected, .unknown, .off: return 2
         }
     }
 
