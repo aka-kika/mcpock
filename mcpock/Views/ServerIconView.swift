@@ -29,9 +29,10 @@ struct ServerIconView: View {
     /// What the glyph is drawn in.
     var glyphSize: CGFloat = Tokens.iconServer
 
-    /// The fallback: the menu bar's own glyph (`StatusIconView`), the three
-    /// stacked server units.
-    static let fallbackAsset = StatusIconView.glyphAsset
+    /// The fallback, for a server with no logo of its own: two stacked server
+    /// units in outline, a light in each (1.21, Kika's pick from the mocks;
+    /// until then the menu bar's own glyph). A server with a logo keeps it.
+    static let fallbackAsset = "server-glyph"
     /// The badge's centre, from the frame's bottom right corner: it sits on
     /// the glyph's own corner, a little out.
     private static let badgeOffset = CGSize(width: 2, height: 1)
