@@ -108,7 +108,7 @@ struct MenuBarPanelView: View {
         // (at launch, while the list is still empty → the minimum) and never
         // grows it, so flexible heights render a clipped panel forever.
         .frame(width: Self.panelWidth, height: Self.panelHeight)
-        // Soft dark solid in Dark, the native menu material in Light: one shared
+        // Soft dark solid in Dark, solid light grey in Light, glass in Glass: one shared
         // backdrop so the panel, the detail card and Settings can't drift.
         .background {
             PanelBackdrop(
