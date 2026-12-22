@@ -6,6 +6,7 @@ struct DetailCardHost: View {
     @Bindable var state: PanelState
     let onHeight: (CGFloat) -> Void
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
+    @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
     private var appTheme: AppTheme { AppTheme(rawValue: themeRaw) ?? .system }
@@ -13,7 +14,7 @@ struct DetailCardHost: View {
     var body: some View {
         let scheme = appTheme.resolvedScheme(systemFallback: colorScheme)
         let isGlass = appTheme == .glass
-        let theme = ThemeColors.resolve(scheme, forGlass: isGlass)
+        let theme = ThemeColors.resolve(scheme, forGlass: isGlass, attention: .from(attentionRaw))
         ZStack(alignment: .top) {
             PanelBackdrop(scheme: scheme, isGlass: isGlass, cornerRadius: DetailCardPresenter.cornerRadius)
             if state.mapShowsServer, let group = state.selectedGroup {
@@ -58,6 +59,9 @@ struct DetailCardView: View {
     /// How many days the health strip shows: 7 or 30, kept between cards.
     @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
     @State private var contentHeight: CGFloat = 0
+    /// About or Tools (redesign, 22 Dec 2026, Kika: "tabs ... the split
+    /// between the tools use and hide to the health"). Fresh per server.
+    @State private var tab: CardTab = .about
 
     /// The card is as tall as its content, plus the sheet's pinned buttons.
     private func reportHeight() {
@@ -146,6 +150,10 @@ struct DetailCardView: View {
                     actions: state.rowActions(for: group.name)
                 )
             }
+            CardTabs(selection: $tab, toolCount: group.tools.count, theme: theme)
+            if tab == .tools {
+                tools
+            } else {
             ForEach(CardText.problems(for: group), id: \.self) { problem in
                 switch problem {
                 case .why: whyBox
@@ -180,8 +188,8 @@ struct DetailCardView: View {
             askRows
             health
             usedBy
-            tools
             actions
+            }
         }
     }
 
@@ -278,18 +286,17 @@ struct DetailCardView: View {
         HStack(spacing: Tokens.iconGap) {
             HealthMark(state: HealthMark.markState(for: group), theme: theme, checking: state.isChecking(group.name),
                        word: HealthMark.word(for: group))
+            ServerIconView(icon: ServerIcons.icon(for: group), theme: theme, size: 18, glyphSize: 13)
             Text(group.name)
                 .font(.system(size: Tokens.typeField, weight: .semibold))
                 .foregroundStyle(theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
+                .textSelection(.enabled)
             Spacer(minLength: 8)
             Text(HealthMark.word(for: group))
                 .font(.system(size: Tokens.typeNote, weight: .semibold))
-                .foregroundStyle(toneText)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(tone.opacity(0.12)))
+                .foregroundStyle(group.state == .healthy && !group.attentionWhileHealthy ? theme.textTertiary : tone)
                 .fixedSize()
             // The map's cards all close the same way (redesign, 22 Dec 2026).
             MapCardClose(state: state, theme: theme)
@@ -325,17 +332,22 @@ struct DetailCardView: View {
 
     private var whyBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(CardText.whyTitle(for: group))
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
+            BoxLabel(title: "What happened", theme: theme)
+            if let what = ShortReason.line(for: group, toolNote: false) {
+                Text(what)
+                    .font(Tokens.rowFont)
+                    .foregroundStyle(theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(CardText.whyLines(for: group), id: \.self) { line in
                     Text(line)
-                        .font(.system(size: Tokens.typeNote, design: .monospaced))
-                        .foregroundStyle(toneText)
+                        .font(.system(size: Tokens.typeCode, design: .monospaced))
+                        .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .textSelection(.enabled)
             nextStepLine
             // A quiet way to the config, without the right-click and the
             // warning (r3 50f1): Finder only, mcpock never opens it for editing.
@@ -355,7 +367,7 @@ struct DetailCardView: View {
                 HStack(spacing: Self.buttonGap) {
                     askAgentButton
                     CopyFlashButton(
-                        title: CardText.copyErrorsButton,
+                        title: "Copy",
                         help: "Copy the error report, ready to paste",
                         theme: theme
                     ) {
@@ -374,10 +386,13 @@ struct DetailCardView: View {
     @ViewBuilder
     private var nextStepLine: some View {
         if let step = NextStep.line(for: group) {
-            Text("Next step: \(step)")
-                .font(Theme.caption)
+            BoxLabel(title: "What to do", theme: theme)
+                .padding(.top, 2)
+            Text(step)
+                .font(Tokens.noteFont)
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         }
     }
 
@@ -389,18 +404,17 @@ struct DetailCardView: View {
             title: CardText.askAgentButton,
             help: "Copy a prompt that asks an agent to look into this and advise, without changing anything",
             theme: theme,
-            copiedTitle: CardText.askAgentCopied
+            copiedTitle: CardText.askAgentCopied,
+            prominent: true
         ) { state.askAgent(group.name) }
     }
 
     private var differsBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Set up differently")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
+            BoxLabel(title: "Set up differently", theme: theme)
             Text(CardText.differsSentence(for: group))
-                .font(.system(size: 12))
-                .foregroundStyle(theme.warnText)
+                .font(Tokens.rowFont)
+                .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             nextStepLine
             // Every button the same height, nothing wraps; Ask an agent alone
@@ -841,11 +855,9 @@ private struct ToneBox: ViewModifier {
             .padding(.horizontal, 16)
             .padding(.vertical, Tokens.spaceLabel)
             .frame(maxWidth: .infinity, alignment: .leading)
+            // One soft fill, no coloured frame (redesign, 22 Dec 2026: the mocks' box).
             .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(tone.opacity(0.07))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).strokeBorder(tone.opacity(0.26), lineWidth: Tokens.hairline)
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(Color.primary.opacity(0.05))
             }
     }
 }
@@ -864,6 +876,8 @@ struct CardButton: View {
     /// Tooltip; the title when nil.
     var help: String? = nil
     let theme: ThemeColors
+    /// The one main action of a box: ink on the paper's colour (the mocks, 22 Dec 2026).
+    var prominent = false
     let action: () -> Void
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
@@ -889,20 +903,14 @@ struct CardButton: View {
                 }
             }
             .frame(maxWidth: fillsWidth ? .infinity : nil)
-            .font(.system(size: Tokens.typeValue))
-            .foregroundStyle(isEnabled ? theme.textPrimary : theme.textTertiary)
-            .padding(.horizontal, iconOnly ? 4 : 8)
+            .font(.system(size: Tokens.typeValue, weight: prominent ? .medium : .regular))
+            .foregroundStyle(prominent ? theme.background : (isEnabled ? theme.textPrimary : theme.textTertiary))
+            .padding(.horizontal, iconOnly ? 4 : 9)
             .padding(.vertical, 4)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(theme.fieldFill)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(isHovered && isEnabled ? theme.rowHighlight : .clear)
-                    }
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(theme.controlStroke, lineWidth: 1)
+                    .fill(prominent ? theme.textPrimary : Color.primary.opacity(isHovered && isEnabled ? 0.13 : 0.085))
+                    .opacity(prominent && isHovered ? 0.85 : 1)
             }
             .contentShape(Rectangle())
         }
@@ -949,13 +957,14 @@ private struct CopyFlashButton: View {
     let theme: ThemeColors
     /// What the flash says ("Copied"; Ask an agent says where it goes).
     var copiedTitle = "Copied"
+    var prominent = false
     /// Copies; false when there was nothing to copy (no flash then).
     let copy: () -> Bool
     @State private var copied = false
     @State private var resetTask: Task<Void, Never>?
 
     var body: some View {
-        CardButton(title: title, fillsWidth: true, help: help, theme: theme) {
+        CardButton(title: title, help: help, theme: theme, prominent: prominent) {
             guard copy() else { return }
             withAnimation(.easeOut(duration: 0.15)) { copied = true }
             resetTask?.cancel()
@@ -967,13 +976,13 @@ private struct CopyFlashButton: View {
         }
         .overlay {
             ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.claudeOrange)
+                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.textPrimary)
                 Label(copiedTitle, systemImage: "checkmark")
                     .font(.system(size: Tokens.typeValue, weight: .medium))
                     .labelStyle(.titleAndIcon)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                    .foregroundStyle(.white)
+                    .foregroundStyle(theme.background)
             }
             .opacity(copied ? 1 : 0)
             .allowsHitTesting(false)

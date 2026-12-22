@@ -61,7 +61,8 @@ final class HealthMonitor {
         statusWriter?.schedule { [weak self] in self?.statusSnapshot() }
         widgetSnapshotWriter?.schedule { [weak self] in
             self.map {
-                MCPockWidgetSnapshot.build(from: $0.statusSnapshot(), toolsOff: $0.hiddenToolsInUse(), logo: Self.widgetLogo)
+                MCPockWidgetSnapshot.build(from: $0.statusSnapshot(), toolsOff: $0.hiddenToolsInUse(),
+                                           attentionColor: AttentionColor.current.rawValue, logo: Self.widgetLogo)
             }
         }
     }

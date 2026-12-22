@@ -102,15 +102,30 @@ final class ThemeTests: XCTestCase {
     /// 1.16.1 (Kika's pick, 10 Nov): in Light, words that warn are the
     /// darker grey; the dots and bars keep their colours. Dark keeps pastels.
     func testStatusWordsAreGreyInLightAndPastelInDark() {
-        let light = ThemeColors.resolve(.light, forGlass: true)
+        let light = ThemeColors.resolve(.light, forGlass: true, attention: .amber)
         XCTAssertEqual(light.warnText, light.textSecondary)
         XCTAssertEqual(light.badText, light.textSecondary)
         XCTAssertEqual(light.goodText, light.textSecondary)
         XCTAssertEqual(light.textSecondary, Color.black.opacity(0.62))
-        XCTAssertEqual(light.statusDegraded, Color(hex: 0xB8860B), "the dot keeps its amber")
+        XCTAssertEqual(light.statusDegraded, Color(hex: 0xB8860B), "amber, when she picks it")
         let dark = ThemeColors.resolve(.dark)
         XCTAssertEqual(dark.warnText, dark.statusDegraded)
         XCTAssertEqual(dark.badText, dark.statusBroken)
         XCTAssertEqual(dark.textTertiary, Color.white.opacity(0.56))
+    }
+
+    /// 22 Dec 2026 (Kika: the yellow "make it look bad"): the colour of what
+    /// needs her is hers to pick; lavender until she does. Red and green stay.
+    func testTheNeedsYouColorIsHerPick() {
+        XCTAssertEqual(AttentionColor.from(nil), .lavender)
+        XCTAssertEqual(AttentionColor.from("nonsense"), .lavender)
+        for color in AttentionColor.allCases {
+            let light = ThemeColors.resolve(.light, attention: color)
+            let dark = ThemeColors.resolve(.dark, attention: color)
+            XCTAssertEqual(light.statusDegraded, Color(hex: color.lightHex), color.title)
+            XCTAssertEqual(dark.statusDegraded, Color(hex: color.darkHex), color.title)
+            XCTAssertEqual(dark.warnText, dark.statusDegraded, "dark words wear it too")
+            XCTAssertEqual(light.statusBroken, Color(hex: 0xB54545), "red stays")
+        }
     }
 }

@@ -365,38 +365,40 @@ private struct ConnectorCard: View {
                     .textSelection(.enabled)
                     .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
             }
-            if connector.needsYou || connector.said != nil {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let said = connector.said, !said.isEmpty {
-                        labeled("What Claude Code said") {
-                            Text(said)
-                                .font(.system(size: Tokens.typeCode, design: .monospaced))
-                                .foregroundStyle(theme.textPrimary)
+            VStack(alignment: .leading, spacing: 8) {
+                if let said = connector.said, !said.isEmpty {
+                    BoxLabel(title: "What Claude Code said", theme: theme)
+                    Text(said)
+                        .font(.system(size: Tokens.typeCode, design: .monospaced))
+                        .foregroundStyle(theme.textSecondary)
+                }
+                if let step = ConnectorText.step(for: connector) {
+                    BoxLabel(title: "What to do", theme: theme)
+                        .padding(.top, 2)
+                    Text(step).font(Tokens.noteFont).foregroundStyle(theme.textPrimary)
+                }
+                HStack(spacing: 6) {
+                    CardButton(title: "Open claude.ai", help: "Open your connectors on claude.ai to sign in", theme: theme,
+                               prominent: connector.needsYou) {
+                        if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) }
+                    }
+                    CardButton(title: "Copy", help: "Copy its name, address, what Claude Code said and what to do", theme: theme) {
+                        PanelState.copyToPasteboard(ConnectorText.copyText(connector))
+                    }
+                    if connector.needsYou {
+                        CardButton(title: "Ask an agent", help: "Copy a prompt for an agent: what is wrong, and a request to look into it",
+                                   theme: theme) {
+                            PanelState.copyToPasteboard(ConnectorText.askAgentText(connector))
                         }
                     }
-                    if let step = ConnectorText.step(for: connector) {
-                        labeled("What to do") {
-                            Text(step).font(Tokens.noteFont).foregroundStyle(theme.textPrimary)
-                        }
-                    }
                 }
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
             }
-            HStack(spacing: 8) {
-                CardButton(title: "Copy", help: "Copy its name, address, what Claude Code said and what to do", theme: theme) {
-                    PanelState.copyToPasteboard(ConnectorText.copyText(connector))
-                }
-                if connector.needsYou {
-                    CardButton(title: "Ask an agent", help: "Copy a prompt for an agent: what is wrong, and a request to look into it",
-                               theme: theme) {
-                        PanelState.copyToPasteboard(ConnectorText.askAgentText(connector))
-                    }
-                }
-                CardButton(title: "Open claude.ai", help: "Open your connectors on claude.ai", theme: theme) {
-                    if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) }
-                }
-            }
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(Color.primary.opacity(0.05)))
             if !connector.offProjects.isEmpty {
                 Text("Off in \(CardText.list(connector.offProjects)).")
                     .font(Tokens.noteFont)
@@ -404,16 +406,6 @@ private struct ConnectorCard: View {
             }
         }
         .contextMenu { ConnectorMenu(connector: connector) }
-    }
-
-    private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title.uppercased())
-                .font(Tokens.labelFont)
-                .tracking(0.6)
-                .foregroundStyle(theme.textTertiary)
-            content()
-        }
     }
 }
 
@@ -567,5 +559,57 @@ enum MapText {
     /// "mcp.linear.app · claude.ai connector"
     static func connectorSubLine(_ connector: ClaudeConnector) -> String {
         [connector.host.isEmpty ? nil : connector.host, "claude.ai connector"].compactMap { $0 }.joined(separator: " \u{00B7} ")
+    }
+}
+
+
+// MARK: - The server card's tabs (22 Dec 2026)
+
+enum CardTab: Hashable { case about, tools }
+
+/// About | Tools, drawn like the map's own switch: a soft track, the picked
+/// one a step darker (Kika's picture of the mock, 22 Dec 2026).
+struct CardTabs: View {
+    @Binding var selection: CardTab
+    let toolCount: Int
+    let theme: ThemeColors
+
+    var body: some View {
+        HStack(spacing: 2) {
+            segment(.about, "About")
+            segment(.tools, toolCount > 0 ? "Tools \(toolCount)" : "Tools")
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
+    }
+
+    private func segment(_ tab: CardTab, _ title: String) -> some View {
+        let on = selection == tab
+        return Button { selection = tab } label: {
+            Text(title)
+                .font(.system(size: Tokens.typeValue, weight: on ? .medium : .regular))
+                .foregroundStyle(on ? theme.textPrimary : theme.textSecondary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 22)
+                .background {
+                    if on { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.background) }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// "WHAT HAPPENED" over a box's part.
+struct BoxLabel: View {
+    let title: String
+    let theme: ThemeColors
+
+    var body: some View {
+        Text(title.uppercased())
+            .font(Tokens.labelFont)
+            .tracking(0.6)
+            .foregroundStyle(theme.textTertiary)
     }
 }

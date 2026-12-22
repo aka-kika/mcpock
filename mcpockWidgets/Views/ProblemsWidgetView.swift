@@ -15,6 +15,7 @@ struct ProblemsWidgetView: View {
         Group {
             if let snapshot = entry.snapshot {
                 content(snapshot)
+                    .environment(\.attentionColor, snapshot.attentionColor)
                     .widgetStale(snapshot.isStale(now: entry.date))
             } else {
                 WidgetEmptyState()

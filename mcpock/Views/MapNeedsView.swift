@@ -151,11 +151,11 @@ private struct NeedsCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
                 if let group, let rowStep = RowStep.step(for: group) {
-                    RowStepButton(step: rowStep, busy: panel.isChecking(group.name), theme: theme) {
+                    RowStepButton(step: rowStep, busy: panel.isChecking(group.name), theme: theme, prominent: true) {
                         panel.rowActions(for: group.name).run(rowStep)
                     }
                 } else if let connector, connector.needsYou {
-                    RowStepButton(step: .askAgent, theme: theme) {
+                    RowStepButton(step: .askAgent, theme: theme, prominent: true) {
                         PanelState.copyToPasteboard(ConnectorText.askAgentText(connector))
                         return true
                     }
@@ -193,11 +193,7 @@ private struct NeedsCard: View {
                 .padding(.horizontal, 8)
                 .frame(height: RowStepButton.height)
                 .background {
-                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(theme.rowHighlight)
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                        .strokeBorder(theme.controlStroke, lineWidth: Tokens.hairline)
+                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(Color.primary.opacity(0.085))
                 }
                 .contentShape(Rectangle())
         }

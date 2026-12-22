@@ -36,6 +36,9 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
     var toolsOff: Int? = nil
     /// All agents, not only the listed few: "4 more agents". nil in older snapshots.
     var agentCount: Int? = nil
+    /// The colour of what needs her (`AttentionColor`, 22 Dec 2026); nil
+    /// in older snapshots, which keep the amber.
+    var attentionColor: String? = nil
 
     struct Problem: Codable, Equatable, Sendable, Identifiable {
         var name: String
@@ -140,6 +143,7 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
     static func build(
         from status: MCPockStatus, problemLimit: Int = 4, agentLimit: Int = 5,
         toolsOff: Int? = nil,
+        attentionColor: String? = nil,
         logo: (String) -> String? = { _ in nil }
     ) -> MCPockWidgetSnapshot {
         let allProblems = StatusReport.problems(in: status)
@@ -164,7 +168,8 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
             checkEverySeconds: status.checkEverySeconds,
             inUse: status.counts.total - (status.counts.turnedOff ?? 0),
             toolsOff: toolsOff,
-            agentCount: status.perAgent?.count
+            agentCount: status.perAgent?.count,
+            attentionColor: attentionColor
         )
     }
 

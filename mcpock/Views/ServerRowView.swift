@@ -184,6 +184,8 @@ struct RowStepButton: View {
     /// The row is being checked: Check again waits.
     var busy = false
     let theme: ThemeColors
+    /// The one main action where it stands (Needs you): ink on the paper's colour.
+    var prominent = false
     /// Runs the step; true when it copied something.
     let action: () -> Bool
     @State private var isHovered = false
@@ -205,17 +207,15 @@ struct RowStepButton: View {
         } label: {
             Text(copied ? RowStep.copiedTitle : step.title)
                 .font(.system(size: Tokens.typeNote, weight: .medium))
-                .foregroundStyle(busy ? theme.textTertiary : theme.textPrimary)
+                .foregroundStyle(busy ? theme.textTertiary : (prominent ? theme.background : theme.textPrimary))
                 .lineLimit(1)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 9)
                 .frame(height: Self.height)
+                // Soft, with no frame (the mocks, 22 Dec 2026); the main one in ink.
                 .background {
                     RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                        .fill(isHovered && !busy ? theme.selectedFill : theme.rowHighlight)
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                        .strokeBorder(theme.controlStroke, lineWidth: Tokens.hairline)
+                        .fill(prominent && !busy ? theme.textPrimary : Color.primary.opacity(isHovered && !busy ? 0.13 : 0.085))
+                        .opacity(prominent && isHovered ? 0.85 : 1)
                 }
                 .contentShape(Rectangle())
         }

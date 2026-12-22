@@ -1,15 +1,17 @@
 import SwiftUI
 
-/// A server's health as **shape plus color** (v1.5 spec), so color is never the
-/// only signal: a filled circle is fine, a ring is slow or waiting, a diamond is
-/// broken, a dash is not checked by mcpock at all. One view for the panel, the
+/// A server's health as a dot (v1.5 spec; circles only since 22 Dec 2026,
+/// Kika: "In mocks it's circle but you kept the diamond. I like the circle"):
+/// a filled circle in green, the needs-you colour or red; a grey ring while
+/// not checked yet; a dash when mcpock does not check it at all. The word
+/// beside it always says the state too, so colour is never the only signal. One view for the panel, the
 /// detail card and Preferences, so the three can't drift apart.
 ///
 /// | State | Mark |
 /// | --- | --- |
 /// | healthy | filled circle, 8pt |
-/// | degraded | ring, 8pt, 2pt stroke |
-/// | broken | filled diamond (7pt square rotated 45°) |
+/// | degraded | filled circle, 8pt, the needs-you colour |
+/// | broken | filled circle, 8pt, red |
 /// | unknown | ring in `textTertiary` |
 /// | selfManaged / paused | small dash in `textTertiary` |
 ///
@@ -52,14 +54,15 @@ struct HealthMark: View {
                 .fill(theme.statusHealthy)
                 .frame(width: Self.dotSize, height: Self.dotSize)
         case .degraded:
-            ring(theme.statusDegraded)
+            Circle()
+                .fill(theme.statusDegraded)
+                .frame(width: Self.dotSize, height: Self.dotSize)
         case .unknown:
             ring(theme.textTertiary)
         case .broken:
-            Rectangle()
+            Circle()
                 .fill(theme.statusBroken)
-                .frame(width: Self.diamondSide, height: Self.diamondSide)
-                .rotationEffect(.degrees(45))
+                .frame(width: Self.dotSize, height: Self.dotSize)
         case .selfManaged, .paused, .off:
             Capsule()
                 .fill(theme.textTertiary)

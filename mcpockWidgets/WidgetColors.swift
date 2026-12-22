@@ -10,8 +10,11 @@ enum WidgetColors {
         scheme == .dark ? Color(hex: 0x93C9A6) : Color(hex: 0x3D8B55)
     }
 
-    static func degraded(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(hex: 0xDCC27A) : Color(hex: 0xB8860B)
+    /// The app's colour for what needs her (`AttentionColor`); an older
+    /// snapshot, with none, keeps the amber of 1.20.
+    static func degraded(_ scheme: ColorScheme, _ attention: String? = nil) -> Color {
+        let color = attention.flatMap(AttentionColor.init(rawValue:)) ?? .amber
+        return Color(hex: scheme == .dark ? color.darkHex : color.lightHex)
     }
 
     /// The widgets' grey text (22 Nov, Runway 6332). The system's
@@ -34,4 +37,9 @@ private extension Color {
         let b = Double(hex & 0xFF) / 255.0
         self.init(.sRGB, red: r, green: g, blue: b, opacity: 1.0)
     }
+}
+
+extension EnvironmentValues {
+    /// The snapshot's `attentionColor`, set once at each widget's root.
+    @Entry var attentionColor: String? = nil
 }

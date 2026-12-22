@@ -5,6 +5,7 @@ import SwiftUI
 /// what needs her, and the bare track for what is off or not checked. The
 /// arcs come from `RingArcs` (shared with the app, so the tests cover them).
 struct WidgetRing<Center: View>: View {
+    @Environment(\.attentionColor) private var attentionColor
     let broken: Int
     let attention: Int
     let fine: Int
@@ -33,7 +34,7 @@ struct WidgetRing<Center: View>: View {
     private func color(_ kind: RingArcs.Kind) -> Color {
         switch kind {
         case .broken: return WidgetColors.broken(colorScheme)
-        case .attention: return WidgetColors.degraded(colorScheme)
+        case .attention: return WidgetColors.degraded(colorScheme, attentionColor)
         // Softer than the slivers, so the eye lands on what needs her.
         case .fine: return WidgetColors.healthy(colorScheme).opacity(0.75)
         }
@@ -43,6 +44,7 @@ struct WidgetRing<Center: View>: View {
 /// The whole setup's ring with its number inside: how many need her, in the
 /// worst one's colour; the total, plain, when all is fine.
 struct StatusRing: View {
+    @Environment(\.attentionColor) private var attentionColor
     let snapshot: MCPockWidgetSnapshot
     var size: CGFloat = 64
     let colorScheme: ColorScheme
@@ -73,7 +75,7 @@ struct StatusRing: View {
 
     private var centerColor: Color {
         guard snapshot.firstCheckDone, snapshot.problemCount > 0 else { return .primary }
-        return snapshot.markIsRed ? WidgetColors.broken(colorScheme) : WidgetColors.degraded(colorScheme)
+        return snapshot.markIsRed ? WidgetColors.broken(colorScheme) : WidgetColors.degraded(colorScheme, attentionColor)
     }
 
     /// The word under the ring.
@@ -86,6 +88,7 @@ struct StatusRing: View {
 
 /// A problem's mark, the panel's shapes: a diamond for broken, a ring for the rest.
 struct WidgetMark: View {
+    @Environment(\.attentionColor) private var attentionColor
     let isBroken: Bool
     let colorScheme: ColorScheme
 
@@ -98,7 +101,7 @@ struct WidgetMark: View {
                     .rotationEffect(.degrees(45))
             } else {
                 Circle()
-                    .strokeBorder(WidgetColors.degraded(colorScheme), lineWidth: 2)
+                    .strokeBorder(WidgetColors.degraded(colorScheme, attentionColor), lineWidth: 2)
                     .frame(width: 8, height: 8)
             }
         }

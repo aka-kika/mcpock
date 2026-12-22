@@ -13,6 +13,7 @@ struct MenuBarPanelView: View {
     @Bindable var monitor: HealthMonitor
     @Bindable var panel: PanelState
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
+    @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
     /// The span switch on the list's heading: saves her pick, and the counts follow at once.
@@ -142,7 +143,7 @@ struct MenuBarPanelView: View {
         .onAppear { panel.panelOpened() }
         .onDisappear { panel.panelClosed() }
         // Rebuild when preference changes so MenuBarExtra cannot cache old colors.
-        .id(themeRaw)
+        .id(themeRaw + "|" + attentionRaw)
         .applyAppTheme(appTheme, systemFallback: systemColorScheme)
     }
 

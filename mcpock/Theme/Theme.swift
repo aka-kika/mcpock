@@ -1,6 +1,13 @@
 import AppKit
 import SwiftUI
 
+extension AttentionColor {
+    /// Her pick in Settings > General.
+    static var current: AttentionColor {
+        from(AppPreferences.store.string(forKey: AppPreferences.attentionColorKey))
+    }
+}
+
 enum AppTheme: String, CaseIterable, Identifiable {
     case system
     case dark
@@ -119,14 +126,15 @@ struct ThemeColors: Equatable {
     /// existing `resolve(.dark)` / `resolve(.light)` call (including the
     /// System and Dark/Light themes, and the tests that pin their exact
     /// colors) is unchanged.
-    static func resolve(_ scheme: ColorScheme, forGlass: Bool = false) -> ThemeColors {
+    static func resolve(_ scheme: ColorScheme, forGlass: Bool = false,
+                        attention: AttentionColor = AttentionColor.current) -> ThemeColors {
         let statusHealthy: Color
         let statusDegraded: Color
         let statusBroken: Color
         switch scheme {
         case .light:
             statusHealthy = Color(hex: 0x3D8B55)
-            statusDegraded = Color(hex: 0xB8860B)
+            statusDegraded = Color(hex: attention.lightHex)
             statusBroken = Color(hex: 0xB54545)
         case .dark:
             fallthrough
@@ -134,7 +142,7 @@ struct ThemeColors: Equatable {
             // Pastel, not saturated: the dots are the only colour on the soft
             // ground, so they are the first thing to shout if they're loud.
             statusHealthy = Color(hex: 0x93C9A6)
-            statusDegraded = Color(hex: 0xDCC27A)
+            statusDegraded = Color(hex: attention.darkHex)
             statusBroken = Color(hex: 0xDF9C9C)
         }
 

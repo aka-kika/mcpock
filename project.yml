@@ -170,6 +170,7 @@ targets:
       - path: Shared/WidgetSnapshot.swift
       - path: Shared/WidgetSnapshotStore.swift
       - path: Shared/RingArcs.swift
+      - path: Shared/AttentionColor.swift
       # The agent logos, the same vector templates the Agents tab uses.
       - path: mcpock/Assets.xcassets
     settings:
