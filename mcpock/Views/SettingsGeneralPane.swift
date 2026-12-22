@@ -14,6 +14,7 @@ struct SettingsGeneralPane: View {
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
     @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
     @AppStorage(AppPreferences.probeIntervalKey, store: AppPreferences.store) private var probeIntervalRaw = ProbeInterval.default.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     @AppStorage(AppPreferences.menuBarShowsKey, store: AppPreferences.store) private var menuBarShowsRaw = MenuBarShows.default.rawValue
@@ -100,6 +101,20 @@ struct SettingsGeneralPane: View {
                     Text("Needs you")
                     Spacer(minLength: 12)
                     AttentionSwatches(selection: $attentionRaw, scheme: colorScheme, theme: theme)
+                }
+                // How many days a server's health shows (22 Dec 2026, Kika:
+                // "choose in settings globally and remove from the front end").
+                HStack {
+                    Text("Health shows")
+                    Spacer(minLength: 12)
+                    NeutralSegments(
+                        options: HealthHistoryText.spans.map { ($0, HealthHistoryText.spanTitle($0)) },
+                        selection: $healthSpan,
+                        theme: theme,
+                        accessibilityLabel: "Health shows",
+                        trackFill: theme.rowHighlight
+                    )
+                    .frame(width: 120)
                 }
                 // What the menu bar item shows, with a sample of it (1.21,
                 // Kika's pick). One row: the pane opens without scrolling.

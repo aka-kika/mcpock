@@ -567,36 +567,37 @@ enum MapText {
 
 enum CardTab: Hashable { case about, tools }
 
-/// About | Tools, drawn like the map's own switch: a soft track, the picked
-/// one a step darker (Kika's picture of the mock, 22 Dec 2026).
-struct CardTabs: View {
+/// About | Tools as two small icons in a soft track, the picked one a step
+/// darker: the map's own switch (Kika's picture of the mock, 22 Dec 2026).
+struct CardTabIcons: View {
     @Binding var selection: CardTab
     let toolCount: Int
     let theme: ThemeColors
 
     var body: some View {
         HStack(spacing: 2) {
-            segment(.about, "About")
-            segment(.tools, toolCount > 0 ? "Tools \(toolCount)" : "Tools")
+            segment(.about, "info.circle", "About: health and who uses it")
+            segment(.tools, "wrench.and.screwdriver", toolCount == 1 ? "Tools: 1 tool" : "Tools: \(toolCount) tools")
         }
         .padding(2)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.06)))
     }
 
-    private func segment(_ tab: CardTab, _ title: String) -> some View {
+    private func segment(_ tab: CardTab, _ symbol: String, _ help: String) -> some View {
         let on = selection == tab
         return Button { selection = tab } label: {
-            Text(title)
-                .font(.system(size: Tokens.typeValue, weight: on ? .medium : .regular))
-                .foregroundStyle(on ? theme.textPrimary : theme.textSecondary)
-                .frame(maxWidth: .infinity)
-                .frame(height: 22)
+            Image(systemName: symbol)
+                .font(.system(size: Tokens.typeNote, weight: .light))
+                .foregroundStyle(on ? theme.textPrimary : theme.textTertiary)
+                .frame(width: 26, height: 20)
                 .background {
-                    if on { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.background) }
+                    if on { RoundedRectangle(cornerRadius: 5, style: .continuous).fill(theme.background) }
                 }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

@@ -62,6 +62,8 @@ struct DetailCardView: View {
     /// About or Tools (redesign, 22 Dec 2026, Kika: "tabs ... the split
     /// between the tools use and hide to the health"). Fresh per server.
     @State private var tab: CardTab = .about
+    /// "Copied", for a moment, after the copy icon.
+    @State private var copiedNote: String?
 
     /// The card is as tall as its content, plus the sheet's pinned buttons.
     private func reportHeight() {
@@ -123,7 +125,8 @@ struct DetailCardView: View {
             VStack(alignment: .leading, spacing: 8) {
                 titleRow
                 VStack(alignment: .leading, spacing: Tokens.rowGap) {
-                    Text(CardText.subLine(for: group, now: Date()))
+                    // The state's word under the name, never in the corner (Kika, 22 Dec 2026).
+                    Text("\(Text(HealthMark.word(for: group)).foregroundColor(wordColor).fontWeight(.medium)) \u{00B7} \(CardText.subLine(for: group, now: Date()))")
                     // Its calls, all agents together (1.19, Kika: "it can show
                     // also the total server call last 30 days and overall").
                     if let calls = callsLine {
@@ -150,7 +153,6 @@ struct DetailCardView: View {
                     actions: state.rowActions(for: group.name)
                 )
             }
-            CardTabs(selection: $tab, toolCount: group.tools.count, theme: theme)
             if tab == .tools {
                 tools
             } else {
@@ -188,9 +190,14 @@ struct DetailCardView: View {
             askRows
             health
             usedBy
-            actions
             }
+            actions
         }
+    }
+
+    /// The state's word: its problem colour, quiet while all is well.
+    private var wordColor: Color {
+        group.state == .healthy && !group.attentionWhileHealthy ? theme.textTertiary : tone
     }
 
     /// How it did, day by day (1.21, Kika's pick: "bars and the line", a fine
@@ -204,16 +211,9 @@ struct DetailCardView: View {
             let now = Date()
             let marks = history.marks(for: group.name, span: span, now: now)
             VStack(alignment: .leading, spacing: 6) {
-                SectionHeader(title: HealthHistoryText.title, count: nil, theme: theme) {
-                    NeutralSegments(
-                        options: HealthHistoryText.spans.map { ($0, HealthHistoryText.spanTitle($0)) },
-                        selection: Binding(get: { span }, set: { healthSpan = $0 }),
-                        theme: theme, height: 16, fontSize: Tokens.typeLabel,
-                        accessibilityLabel: "Days shown"
-                    )
-                    .tracking(0)
-                    .frame(width: 80)
-                }
+                // 7 or 30 days is a setting now (Settings > General, Kika: "cleaner").
+                SectionHeader(title: "Last \(span) days",
+                              count: nil, theme: theme) { EmptyView() }
                 HealthStrip(marks: marks, theme: theme, now: now)
                     .padding(.top, 2)
                 HStack {
@@ -294,10 +294,9 @@ struct DetailCardView: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
             Spacer(minLength: 8)
-            Text(HealthMark.word(for: group))
-                .font(.system(size: Tokens.typeNote, weight: .semibold))
-                .foregroundStyle(group.state == .healthy && !group.attentionWhileHealthy ? theme.textTertiary : tone)
-                .fixedSize()
+            // About | Tools: two small icons in the corner, like the map's
+            // own switch (Kika, 22 Dec 2026: "so clean").
+            CardTabIcons(selection: $tab, toolCount: group.tools.count, theme: theme)
             // The map's cards all close the same way (redesign, 22 Dec 2026).
             MapCardClose(state: state, theme: theme)
         }
@@ -419,22 +418,25 @@ struct DetailCardView: View {
             nextStepLine
             // Every button the same height, nothing wraps; Ask an agent alone
             // carries the details and the errors (1.13: Copy details is gone).
-            VStack(spacing: Self.buttonGap) {
-                HStack(spacing: Self.buttonGap) {
-                    CardButton(
-                        title: CardText.compareButton,
-                        fillsWidth: true,
-                        help: "Compare each agent's setup side by side",
-                        theme: theme
-                    ) { state.isComparing = true }
-                    CardButton(
-                        title: CardText.markAsIntendedButton,
-                        fillsWidth: true,
-                        help: "The agents are meant to differ. mcpock stops flagging it until a setup changes.",
-                        theme: theme
-                    ) { state.setMarkedAsIntended(true, name: group.name) }
-                }
-                askAgentButton
+            // One row, the main step first in ink (the mocks, 22 Dec 2026).
+            HStack(spacing: Self.buttonGap) {
+                CardButton(
+                    title: CardText.compareButton,
+                    help: "Compare each agent's setup side by side",
+                    theme: theme,
+                    prominent: true
+                ) { state.isComparing = true }
+                CardButton(
+                    title: CardText.markAsIntendedButton,
+                    help: "The agents are meant to differ. mcpock stops flagging it until a setup changes.",
+                    theme: theme
+                ) { state.setMarkedAsIntended(true, name: group.name) }
+                CopyFlashButton(
+                    title: "Ask",
+                    help: "Ask an agent: copy a prompt that asks it to look into this and advise, without changing anything",
+                    theme: theme,
+                    copiedTitle: CardText.askAgentCopied
+                ) { state.askAgent(group.name) }
             }
         }
         .modifier(ToneBox(tone: theme.statusDegraded))
@@ -692,31 +694,43 @@ struct DetailCardView: View {
         }
     }
 
+    /// Icons only, on the right, like the panel's own footer (Kika, 22 Dec
+    /// 2026: "Check again should be in right side ... together with copy
+    /// icon only"). Pin and Hide are in the right-click menu.
     private var actions: some View {
-        VStack(spacing: Tokens.spaceDivider) {
+        VStack(spacing: 8) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-            HStack(spacing: 8) {
-                // Round 6: icon-only, same frame; the words are the tooltip
-                // and the accessibility label (`CardText.actionIcon`).
+            HStack(spacing: 4) {
+                if let copiedNote {
+                    Text(copiedNote)
+                        .font(Theme.caption)
+                        .foregroundStyle(theme.textTertiary)
+                }
+                Spacer(minLength: 0)
                 if group.awaitsFileOK {
-                    iconButton(.allowFile) { state.allowFile(group.name) }
+                    iconButton(.allowFile, labeled: true) { state.allowFile(group.name) }
                 }
                 if group.state == .paused {
                     if group.isPausedByUser {
-                        iconButton(.resume) { state.togglePause(group.name) }
+                        FooterGlyphButton(systemImage: CardAction.resume.systemImage, title: CardAction.resume.title, theme: theme) {
+                            state.togglePause(group.name)
+                        }
                     }
                 } else if group.state != .off {
-                    // Labeled: the key fix action was an unlabeled arrow (r3 50f1).
-                    iconButton(.checkAgain, spinning: state.isChecking(group.name), labeled: true) {
+                    FooterGlyphButton(systemImage: "arrow.clockwise", title: "Check again now", theme: theme,
+                                      spinning: state.isChecking(group.name)) {
+                        guard !state.isChecking(group.name) else { return }
                         state.checkAgain(group.name)
                     }
-                    .disabled(state.isChecking(group.name))
                 }
-                iconButton(state.monitor.isPinned(group.name) ? .unpin : .pin) {
-                    state.togglePin(group.name)
+                FooterGlyphButton(systemImage: "doc.on.doc", title: "Copy what is wrong and what to do", theme: theme) {
+                    PanelState.copyToPasteboard(group.copyText + (NextStep.line(for: group).map { "\n\nWhat to do: \($0)" } ?? ""))
+                    copiedNote = "Copied"
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(1.6))
+                        copiedNote = nil
+                    }
                 }
-                iconButton(.hide) { state.hide(group.name) }
-                Spacer(minLength: 0)
             }
         }
     }
