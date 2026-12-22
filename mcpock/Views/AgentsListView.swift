@@ -307,7 +307,7 @@ private struct AgentRowView: View {
 
 /// One config path under an open agent: the path in small mono, a hover fill,
 /// right-click for Show in Finder / Copy Path / Open Config….
-private struct AgentPathLine: View {
+struct AgentPathLine: View {
     let path: String
     let theme: ThemeColors
     @State private var isHovered = false
@@ -334,7 +334,7 @@ private struct AgentPathLine: View {
 
 /// A server inside an open agent. A click selects it and opens its detail card
 /// beside the panel, as in the Servers tab; right-click has the same menu.
-private struct AgentServerRow: View {
+struct AgentServerRow: View {
     let server: AgentServer
     /// The row's display group, for the right-click menu (nil only while a
     /// rescan is replacing it).

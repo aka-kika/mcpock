@@ -81,6 +81,10 @@ final class PanelState {
         didSet {
             guard selectedName != oldValue else { return }
             if selectedName != nil { selectedAgent = nil }
+            // The map follows a server picked any other way (a key, an agent's ask).
+            if let name = selectedName, mapSelection != .square(MapModel.serverID(name)) {
+                mapSelection = .square(MapModel.serverID(name))
+            }
             isComparing = false
             cancelSwitch()
             // A server the arrow keys landed on but the fold is hiding: unfold
@@ -731,6 +735,44 @@ final class PanelState {
         hasBroken && filter != .problems && !userPickedFilter
     }
 
+    // MARK: - The map (redesign, 22 Dec 2026)
+
+    /// What she pressed on the map: its card is open beside the panel. A
+    /// server square also selects that server, so its card, the keys and the
+    /// switches work as they always did.
+    private(set) var mapSelection: MapSelection?
+
+    /// The map as the monitor, the account's connectors and the agents
+    /// managed online have it now.
+    var mapModel: MapModel {
+        let online = managedOnline.map { agent in
+            MapModel.OnlineInput(agent: agent, servers: managedOnlineServers(for: agent), checks: managedOnlineChecks)
+        }
+        return MapModel.build(groups: monitor.visibleGroups, sections: allAgentSections,
+                              connectors: includesConnectors ? connectors : [], online: online)
+    }
+
+    /// A press on the map: the same thing again, the empty map or nil lets go.
+    func selectOnMap(_ selection: MapSelection?) {
+        guard let selection, selection != mapSelection else {
+            closeCard()
+            return
+        }
+        mapSelection = selection
+        if case .square(let id) = selection, id.hasPrefix("s:") {
+            selectedName = String(id.dropFirst(2))
+        } else {
+            selectedName = nil
+        }
+        openCard()
+    }
+
+    /// The server card's own subject, when the card shows a server.
+    var mapShowsServer: Bool {
+        if case .square(let id)? = mapSelection { return id.hasPrefix("s:") }
+        return mapSelection == nil && selectedName != nil
+    }
+
     // MARK: - Selection and card
 
     /// A click on a row: select it and open its card; a click on the row whose
@@ -745,7 +787,7 @@ final class PanelState {
     }
 
     func openCard() {
-        guard selectedName != nil else { return }
+        guard selectedName != nil || mapSelection != nil else { return }
         isCardOpen = true
         // Tests (and a panel that hasn't reported its window yet) have no window
         // to hang the card on; the state still says "open".
@@ -756,6 +798,7 @@ final class PanelState {
 
     func closeCard() {
         isCardOpen = false
+        if mapSelection != nil { mapSelection = nil }
         isComparing = false
         cancelSwitch()
         card.hide()

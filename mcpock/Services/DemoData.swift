@@ -93,7 +93,7 @@ enum DemoData {
     static let connectors: [ClaudeConnector] = ClaudeConnectors.merged([
         ClaudeConnector(name: "Gmail", host: "gmail.mcp.claude.com", state: .connected),
         ClaudeConnector(name: "Canva", host: "mcp.canva.com", state: .connected),
-        ClaudeConnector(name: "Linear", host: "mcp.linear.app", state: .failing),
+        ClaudeConnector(name: "Linear", host: "mcp.linear.app", state: .needsSignIn, said: "! Needs authentication"),
     ], off: ["canva": ["shop"]])
 
     /// A scratch directory for the usage store, so `UsageStore.load()` never
@@ -255,13 +255,14 @@ enum DemoData {
     ]
 
     private static func makeConfig(
-        name: String, agent: String, path: String, command: String, args: [String], env: [String: String]
+        name: String, agent: String, path: String, command: String, args: [String], env: [String: String],
+        projectPath: String? = nil
     ) -> ServerConfig {
         ServerConfig(
             id: "\(agent):\(name)",
             name: name,
             source: ServerSource(label: agent, path: path),
-            projectPath: nil,
+            projectPath: projectPath,
             transport: .stdio,
             command: command,
             args: args,
@@ -282,7 +283,25 @@ enum DemoData {
                                    command: extra.command, args: extra.args, env: [:]))
         }
         return out
-    } + turnedOffConfigs
+    } + turnedOffConfigs + folderConfigs.map(\.config)
+
+    /// Two servers Claude Code has only inside one project folder (22 Dec
+    /// 2026, the map's folder block), each with its canned answer.
+    private static let folderConfigs: [(config: ServerConfig, result: ProbeResult)] = [
+        ("shopify", ["-y", "@shopify/dev-mcp"], [
+            tool("search_docs", "Search the Shopify developer docs."),
+            tool("introspect_admin_schema", "Read the Admin API GraphQL schema."),
+        ]),
+        ("vercel", ["-y", "@vercel/mcp-adapter"], [
+            tool("list_deployments", "List the project's recent deployments."),
+            tool("get_deployment_logs", "Read one deployment's build logs."),
+            tool("list_projects", "List the team's projects."),
+        ]),
+    ].map { name, args, tools in
+        let config = makeConfig(name: name, agent: "Code", path: "~/.claude.json", command: "npx", args: args, env: [:],
+                                projectPath: "~/Projects/shop")
+        return (config, ProbeResult(state: .healthy, failureReason: nil, tools: tools))
+    }
 
     /// Two servers switched off in their agent (22 Nov), so the pictures show
     /// "2/3 servers" on an agent's row and the Turned off fold. Never
@@ -313,6 +332,7 @@ enum DemoData {
                 out["\(extra.agent):\(spec.name)"] = spec.result
             }
         }
+        for folder in folderConfigs { out[folder.config.id] = folder.result }
         return out
     }()
 

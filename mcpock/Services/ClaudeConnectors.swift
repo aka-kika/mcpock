@@ -25,6 +25,10 @@ struct ClaudeConnector: Identifiable, Equatable, Sendable, Codable {
     var state: State
     /// The projects that have it switched off, by folder name.
     var offProjects: [String] = []
+    /// The status words as Claude Code printed them ("! Needs authentication"),
+    /// kept so they can be read and copied (handoff 18 Dec 2026). Nil when it
+    /// printed none.
+    var said: String? = nil
 
     var id: String { name }
 
@@ -110,7 +114,9 @@ enum ClaudeConnectors {
             } else {
                 (target, status) = (rest, "")
             }
-            return ClaudeConnector(name: name, host: host(of: target), state: state(of: status))
+            let words = status.trimmingCharacters(in: .whitespaces)
+            return ClaudeConnector(name: name, host: host(of: target), state: state(of: status),
+                                   said: words.isEmpty ? nil : words)
         }
     }
 

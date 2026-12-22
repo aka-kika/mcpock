@@ -16,10 +16,13 @@ struct DetailCardHost: View {
         let theme = ThemeColors.resolve(scheme, forGlass: isGlass)
         ZStack(alignment: .top) {
             PanelBackdrop(scheme: scheme, isGlass: isGlass, cornerRadius: DetailCardPresenter.cornerRadius)
-            if let group = state.selectedGroup {
+            if state.mapShowsServer, let group = state.selectedGroup {
                 DetailCardView(group: group, state: state, theme: theme, onHeight: onHeight)
                     // Fresh view state (the copied flash, hover) per server.
                     .id(group.name)
+            } else if let selection = state.mapSelection {
+                MapCardView(selection: selection, state: state, theme: theme, onHeight: onHeight)
+                    .id(selection)
             }
         }
         .overlay {
@@ -30,7 +33,7 @@ struct DetailCardHost: View {
         // The row went away under the open card (a rescan dropped it, or it was
         // hidden from its context menu): close rather than show an empty card.
         .onChange(of: state.selectedGroup == nil) { _, missing in
-            if missing { state.closeCard() }
+            if missing && state.mapShowsServer { state.closeCard() }
         }
     }
 }
@@ -279,6 +282,8 @@ struct DetailCardView: View {
                 .padding(.vertical, 4)
                 .background(Capsule().fill(tone.opacity(0.12)))
                 .fixedSize()
+            // The map's cards all close the same way (redesign, 22 Dec 2026).
+            MapCardClose(state: state, theme: theme)
         }
     }
 

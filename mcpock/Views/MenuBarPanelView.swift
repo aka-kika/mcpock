@@ -71,35 +71,45 @@ struct MenuBarPanelView: View {
         panelHeight - chromeHeight(searchOpen: searchOpen, needsYou: needsYou)
     }
 
+    /// The map's header line (redesign, 22 Dec 2026): what needs her, then how much is fine.
+    nonisolated static let mapHeaderHeight: CGFloat = 44
+
+    /// What the map gets: the panel less the header, the search field while
+    /// open, Needs you, the footer and the two rules. It scrolls inside that.
+    static func mapHeight(searchOpen: Bool) -> CGFloat {
+        panelHeight - mapHeaderHeight - (searchOpen ? searchHeight : 0) - MapNeedsView.height - footerHeight - dividersHeight
+    }
+
     var body: some View {
-        let overview = self.overview
-        let needsYou = overview.needYouTitle != nil
+        let model = panel.mapModel
+        let groupsByName = Dictionary(monitor.visibleGroups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let mapHeight = Self.mapHeight(searchOpen: panel.isSearchOpen)
+        let layout = MapLayout.compute(model, minHeight: mapHeight - 2 * MapLayout.top)
         return VStack(spacing: 0) {
-            PanelTabControl(tab: $panel.tab, theme: theme)
-                .padding(.horizontal, Tokens.rowInset)
-                .padding(.top, 10)
-                .frame(height: Self.headerHeight)
+            mapHeader(model)
+                .frame(height: Self.mapHeaderHeight)
             if panel.isSearchOpen {
                 searchField
                     .padding(.horizontal, Tokens.rowInset)
-                    .padding(.top, 8)
+                    .padding(.bottom, 8)
                     .frame(height: Self.searchHeight)
             }
-            OverviewView(overview: overview, theme: theme, showsOnlyNeeds: panel.filter == .problems) {
-                panel.toggleNeedsYou()
-            }
-            .frame(height: Self.overviewHeight(needsYou: needsYou))
-            rule
-            // The one-time notes sit under the list in the layout (1.12.1): the
-            // list gives up their height and scrolls in what is left, so a note
-            // never covers a row.
             VStack(spacing: 0) {
-                content
-                    .frame(maxHeight: .infinity)
+                ScrollView(.vertical) {
+                    MapView(model: model, layout: layout, selection: panel.mapSelection,
+                            matches: searchMatches(model, groups: groupsByName),
+                            theme: theme, groupsByName: groupsByName, panel: panel) { selection in
+                        panel.selectOnMap(selection)
+                    }
+                }
+                .panelScrollIndicators()
+                .frame(maxHeight: .infinity)
                 if panel.showsUsageNote { usageNote }
                 if panel.showsWelcome { welcomeLine }
             }
-            .frame(height: Self.listHeight(searchOpen: panel.isSearchOpen, needsYou: needsYou))
+            .frame(height: mapHeight)
+            rule
+            MapNeedsView(model: model, groupsByName: groupsByName, panel: panel, theme: theme)
             rule
             footer
                 .frame(height: Self.footerHeight)
@@ -158,10 +168,62 @@ struct MenuBarPanelView: View {
         )
     }
 
+    // MARK: - The map's header
+
+    /// "4 need you · 47 fine", "All fine · 48 servers", or how far the first check is.
+    private func mapHeader(_ model: MapModel) -> some View {
+        let servers = model.squares.values.filter { $0.kind == .server }
+        let fine = servers.filter { $0.state == .healthy && !$0.needsYou }.count
+        let needs = model.needs.count
+        let title: String
+        let detail: String
+        if !monitor.hasCompletedFirstPass {
+            title = "Checking"
+            detail = PanelText.compactSummary(monitor.visibleGroups, checking: true)
+        } else if needs > 0 {
+            title = needs == 1 ? "1 needs you" : "\(needs) need you"
+            detail = "\(fine) fine"
+        } else {
+            title = "All fine"
+            detail = "\(servers.count) server\(servers.count == 1 ? "" : "s") \u{00B7} \(model.agents.count) agent\(model.agents.count == 1 ? "" : "s")"
+        }
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(theme.textPrimary)
+            Text(detail)
+                .font(Tokens.noteFont)
+                .foregroundStyle(theme.textTertiary)
+                .lineLimit(1)
+            Spacer()
+        }
+        .padding(.horizontal, Tokens.edge)
+        .frame(maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What the search keeps lit: servers whose name, agents or tools match,
+    /// and agents whose name matches or that have such a server.
+    private func searchMatches(_ model: MapModel, groups: [String: ServerGroup]) -> (agents: Set<String>, squares: Set<String>)? {
+        let needle = panel.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return nil }
+        var squares = Set<String>()
+        for square in model.squares.values {
+            let hit = square.name.localizedStandardContains(needle)
+                || (groups[square.name].map { PanelSections.matches($0, query: needle) } ?? false)
+            if hit { squares.insert(square.id) }
+        }
+        var agents = Set<String>()
+        for agent in model.agents where agent.name.localizedStandardContains(needle) || agent.squares.contains(where: squares.contains) {
+            agents.insert(agent.id)
+        }
+        return (agents, squares)
+    }
+
     // MARK: - Search
 
     private var searchPlaceholder: String {
-        panel.tab == .servers ? "Search servers or tools" : "Search agents or servers"
+        "Search agents, servers or tools"
     }
 
     /// Opens from the footer's magnifier or ⌘F. Escape and Return (handled by
@@ -509,7 +571,6 @@ struct MenuBarPanelView: View {
                 }
             }
             Spacer(minLength: 8)
-            attentionToggle
             FooterGlyphButton(
                 systemImage: "magnifyingglass",
                 title: panel.isSearchOpen ? "Close search" : "Search (\u{2318}F)",
