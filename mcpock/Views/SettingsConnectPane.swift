@@ -27,6 +27,7 @@ struct SettingsConnectPane: View {
     @State private var resetTask: Task<Void, Never>?
     /// Each agent: connected, not connected, or not on this Mac (read off the main thread).
     @State private var statuses: [String: AgentHost.Status] = [:]
+    @State private var readCount = 0
     /// What to do after the last copied line: "Paste it in ~/.cursor/mcp.json, then restart Cursor."
     @State private var afterLine: String?
 
@@ -96,7 +97,9 @@ struct SettingsConnectPane: View {
             }
 
             Section {
-                ForEach(AgentHost.all.filter { statuses[$0.id] != .notInstalled }) { host in
+                // Only once read: an agent not yet read is not drawn, so
+                // the list never shows every agent and then drops some.
+                ForEach(AgentHost.all.filter { statuses[$0.id].map { $0 != .notInstalled } ?? false }) { host in
                     agentRow(host)
                 }
                 ForEach(Self.otherTargets.filter(Self.isOnThisMac)) { target in
@@ -217,11 +220,14 @@ struct SettingsConnectPane: View {
     nonisolated private static var home: URL { FileManager.default.homeDirectoryForCurrentUser }
 
     /// Read again whenever Settings comes to the front, so a line pasted meanwhile shows.
+    /// The newest read wins: an older one that ends later is dropped.
     private func refreshStatuses() {
+        readCount += 1
+        let read = readCount
         Task.detached {
             let home = Self.home
             let found = Dictionary(uniqueKeysWithValues: AgentHost.all.map { ($0.id, $0.status(home: home)) })
-            await MainActor.run { statuses = found }
+            await MainActor.run { if read == readCount { statuses = found } }
         }
     }
 

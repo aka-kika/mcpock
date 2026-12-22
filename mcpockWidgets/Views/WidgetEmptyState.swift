@@ -20,31 +20,6 @@ struct WidgetEmptyState: View {
     }
 }
 
-/// "checked 2 minutes ago" — a live relative time, drawn once and then kept
-/// current by the system itself, not by a new timeline entry (`Text(_:style:)`
-/// refreshes on its own; `.relative` already reads "N minutes ago" / "in N
-/// minutes", so nothing more is added to it).
-struct WidgetCheckedAt: View {
-    let date: Date
-    /// True when the snapshot is too old to trust (r3 7183): say so with the
-    /// clock time instead of a relative age that keeps counting up.
-    var stale = false
-
-    var body: some View {
-        if stale {
-            HStack(spacing: 3) {
-                Text("Not updated since")
-                Text(date, style: .time)
-            }
-        } else {
-            HStack(spacing: 3) {
-                Text("checked")
-                Text(date, style: .relative)
-            }
-        }
-    }
-}
-
 extension View {
     /// Grey out a widget whose snapshot is stale (r3 7183).
     func widgetStale(_ stale: Bool) -> some View {

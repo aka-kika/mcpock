@@ -172,8 +172,18 @@ final class ChangeLogTests: XCTestCase {
         panel.query = "lin"
         XCTAssertTrue(panel.changedRows().isEmpty)
         panel.query = ""
-        panel.filter = .problems
-        XCTAssertTrue(panel.changedRows().isEmpty)
+        XCTAssertEqual(panel.changedRows().map(\.server), ["linear"])
+    }
+
+    /// The saved file keeps no tool's name (review 22 Dec 2026): a change
+    /// is told from the next by a fingerprint.
+    func testAToolChangeIsKeptAsAFingerprintNotNames() {
+        let change = ToolChange(added: ["create_issue"], removed: ["old_tool"], since: Date())
+        let key = ChangeLog.toolKey(change)
+        XCTAssertFalse(key.contains("create_issue"))
+        XCTAssertFalse(key.contains("old_tool"))
+        XCTAssertEqual(key, ChangeLog.toolKey(ToolChange(added: ["create_issue"], removed: ["old_tool"], since: Date())))
+        XCTAssertNotEqual(key, ChangeLog.toolKey(ToolChange(added: ["create_issue"], since: Date())))
     }
 }
 

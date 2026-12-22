@@ -68,10 +68,10 @@ mcpock/                 The app
   Models/               Server config, health, groups
   Services/             Discovery, probes, process runner, texts, status file
   Theme/                Colours, fonts, appearance
-  Views/                Panel, rows, detail card, Agents tab, Settings
+  Views/                Panel and its list, detail card, Settings
   Assets.xcassets/      App icon, agent logos, About links
 mcpock-mcp/             The MCP helper (main.swift)
-mcpockWidgets/          The desktop widgets (Status, Problems, Agents)
+mcpockWidgets/          The desktop widget (one, in three sizes)
 Shared/                 Code compiled into both app and helper
 mcpockTests/            Unit tests
 project.yml             XcodeGen spec (source of truth for the Xcode project)

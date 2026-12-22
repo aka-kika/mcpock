@@ -1,14 +1,14 @@
 import SwiftUI
 
 /// The Settings window's content: a tab strip across the top and one pane under
-/// it (General, Servers, Agents, Connect, About). It pins itself to `SettingsLauncher`'s fixed
+/// it (General, Agents, Connect, About). It pins itself to `SettingsLauncher`'s fixed
 /// size — the window never sizes from this view (the SIGABRT constraint loop of
 /// 2026-08-03, see `SettingsLauncher.open()`); each pane scrolls what doesn't fit.
 ///
 /// The backdrop is the shared `PanelBackdrop`, so Settings looks like the panel
 /// in both looks: soft dark solid in Dark, the one menu material in Light.
 struct SettingsView: View {
-    /// The app's single health monitor: the Servers and Agents panes read its
+    /// The app's single health monitor: the Agents pane reads its
     /// groups, General's Export reads its errors.
     var monitor: HealthMonitor?
     /// The app's Sparkle updater (round 10): About's "Check for Updates…" and

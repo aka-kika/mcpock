@@ -224,6 +224,11 @@ struct SettingsGeneralPane: View {
         .onChange(of: usageWindowRaw) { _, _ in
             guard let monitor else { return }
             SettingsLauncher.usageStore?.usageWindowChanged(knownServers: MCPockApp.knownServerNames(monitor))
+            // The widgets drop or show their calls at once.
+            monitor.usageCountsChanged()
+        }
+        .onChange(of: attentionRaw) { _, _ in
+            monitor?.attentionColorChanged()
         }
     }
 

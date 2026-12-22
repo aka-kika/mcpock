@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// What changed in her setup lately (1.21, Kika's pick from the second polish
@@ -85,10 +86,13 @@ struct ChangeLog: Codable, Equatable, Sendable {
         events.removeAll { $0.at < oldest }
     }
 
-    /// What tells one tool change from the next: the names, sorted.
+    /// What tells one tool change from the next: a fingerprint of the
+    /// names, sorted, never the names themselves (the file keeps no tool's
+    /// name, as the privacy page says; review 22 Dec 2026).
     static func toolKey(_ change: ToolChange) -> String {
-        [change.added.sorted(), change.removed.sorted(), change.changed.sorted()]
+        let names = [change.added.sorted(), change.removed.sorted(), change.changed.sorted()]
             .map { $0.joined(separator: ",") }.joined(separator: "|")
+        return SHA256.hash(data: Data(names.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
     }
 
     /// A removed server's name as its config wrote it, from an earlier event.

@@ -1,23 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// `Servers | Agents`: two segments on a neutral track, the selected one on a
-/// neutral fill. Its own small view rather than a system segmented picker, whose
-/// selected segment takes the accent colour inside the panel.
-struct PanelTabControl: View {
-    @Binding var tab: PanelTab
-    let theme: ThemeColors
-
-    var body: some View {
-        NeutralSegments(
-            options: PanelTab.allCases.map { ($0, $0.title) },
-            selection: $tab,
-            theme: theme,
-            accessibilityLabel: "Panel view"
-        )
-    }
-}
-
 /// A segmented control drawn with neutral fills only: a `fieldFill` track and
 /// the selected segment on `selectedFill`, never the accent colour. The panel's
 /// `Servers | Agents` switch and Preferences' `Pinned | Shown | Hidden` both use
@@ -185,79 +168,6 @@ struct SectionHeader<Trailing: View>: View {
 extension SectionHeader where Trailing == EmptyView {
     init(title: String, count: Int?, theme: ThemeColors) {
         self.init(title: title, count: count, theme: theme) { EmptyView() }
-    }
-}
-
-/// The time span the calls are counted in, on the list's first heading
-/// (1.21, Kika's pick from the polish mock: "a small switch above the list").
-/// 7 days, 30 days or all time, for every count in the panel and the cards.
-/// Not there while counting is off: Settings > General turns it on.
-struct SpanControl: View {
-    @Binding var window: UsageWindow
-    let theme: ThemeColors
-
-    static let options: [(UsageWindow, String)] = [(.sevenDays, "7 d"), (.thirtyDays, "30 d"), (.allTime, "All")]
-    static let tooltips = ["Count calls in the last 7 days", "Count calls in the last 30 days", "Count every call on record"]
-    static let width: CGFloat = 96
-
-    var body: some View {
-        NeutralSegments(options: Self.options, selection: $window, theme: theme, height: 16,
-                        fontSize: Tokens.typeLabel, accessibilityLabel: "Count calls in", tooltips: Self.tooltips)
-            .tracking(0)
-            .frame(width: Self.width)
-    }
-}
-
-/// The server list's sort (1.19): one bare glyph on the first heading, the
-/// system's menu behind it. By name is the list as it always was; by calls
-/// puts the least used on top, and the control then says so in words, so a
-/// list in an unusual order never looks like a mistake. With Usage off the
-/// calls item is greyed, not hidden.
-struct SortControl: View {
-    @Binding var sort: PanelSort
-    /// The order the list is in right now (name while calls can't be used).
-    let active: PanelSort
-    let canSortByCalls: Bool
-    let theme: ThemeColors
-    @State private var isHovered = false
-
-    static let symbol = "arrow.up.arrow.down"
-
-    private var help: String {
-        active == .calls ? "Sorted by calls, least used first. Click to change" : "Sort the servers"
-    }
-
-    var body: some View {
-        Menu {
-            ForEach(PanelSort.allCases) { option in
-                Toggle("Sort by \(option.title)", isOn: Binding(
-                    get: { sort == option },
-                    set: { if $0 { sort = option } }
-                ))
-                .disabled(option == .calls && !canSortByCalls)
-            }
-        } label: {
-            HStack(spacing: 4) {
-                if active == .calls {
-                    Text("LEAST CALLS FIRST")
-                        .font(Tokens.labelFont)
-                        .tracking(0.6)
-                }
-                Image(systemName: Self.symbol)
-                    .font(.system(size: Tokens.iconToggle, weight: .light))
-            }
-            .foregroundStyle(isHovered || active == .calls ? theme.textSecondary : theme.textTertiary)
-            .frame(height: 14)
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .tokenHover($isHovered)
-        .help(help)
-        .accessibilityLabel("Sort servers")
-        .accessibilityValue(active == .calls ? "by calls, least first" : "by name")
     }
 }
 

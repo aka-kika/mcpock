@@ -44,33 +44,6 @@ final class SwitchPanelTests: XCTestCase {
 
     // MARK: Pure wording and sections
 
-    func testOffEverywhereSitsInItsOwnSectionAndPartlyOffStaysPut() {
-        let all = groups([
-            config("linear", "Cursor", off: true),
-            config("openrouter", "Code", off: true), config("openrouter", "Codex", off: true),
-            config("stripe", "Cursor", off: true), config("stripe", "Claude Desktop"),
-            config("figma", "Cursor"),
-        ])
-        let sections = PanelSections.build(groups: all, pinned: ["linear"], filter: .all, query: "")
-        XCTAssertEqual(sections.map(\.kind), [.everythingElse, .turnedOff])
-        XCTAssertEqual(sections[0].groups.map(\.name), ["figma", "stripe"])
-        XCTAssertEqual(sections[1].groups.map(\.name), ["linear", "openrouter"], "off wins over a pin")
-        XCTAssertEqual(sections[1].title, "Turned off")
-
-        let stripe = all.first { $0.name == "stripe" }!
-        XCTAssertEqual(stripe.state, .healthy)
-        XCTAssertEqual(ShortReason.line(for: stripe), "Off in Cursor")
-        XCTAssertFalse(PanelSections.needsYou(stripe))
-        let many = groups([config("m", "Code", off: true), config("m", "Codex", off: true), config("m", "Cursor", off: true),
-                           config("m", "Goose")])[0]
-        XCTAssertEqual(ShortReason.line(for: many), "Off in 3 agents")
-        XCTAssertNil(ShortReason.line(for: all.first { $0.name == "linear" }!))
-
-        XCTAssertEqual(PanelText.compactSummary(all), "4 servers \u{00B7} 2 off")
-        XCTAssertEqual(PanelText.summary(all), "4 servers \u{00B7} 2 turned off")
-        XCTAssertEqual(PanelSections.build(groups: all, pinned: [], filter: .problems, query: "").count, 0)
-    }
-
     func testAnOffDeclarationIsNeitherComparedNorAProblem() {
         var other = config("openrouter", "Cursor", off: true)
         other = ServerConfig(id: other.id, name: other.name, source: other.source, projectPath: nil, transport: .stdio,
@@ -184,26 +157,6 @@ final class SwitchPanelTests: XCTestCase {
         XCTAssertTrue(state.handleEscape())
         XCTAssertNil(state.pendingSwitch)
         XCTAssertEqual(try String(contentsOfFile: path(".cursor/mcp.json"), encoding: .utf8), before)
-    }
-
-    func testConfirmingWritesAndTheRowsFollow() async throws {
-        let state = try await makeState()
-        let monitor = state.monitor
-        let outcome = await monitor.applySwitch(monitor.switchPlan(groupName: "openrouter", turnOn: false))
-        XCTAssertNil(outcome.error)
-        XCTAssertEqual(outcome.written.count, 2)
-        XCTAssertEqual(monitor.groups.first?.state, .off)
-        XCTAssertEqual(state.sections.map(\.kind), [.turnedOff])
-        state.tab = .servers
-        XCTAssertEqual(state.orderedNames, [], "the fold is closed: the arrow keys skip it")
-        state.showsTurnedOff = true
-        XCTAssertEqual(state.orderedNames, ["openrouter"])
-
-        let on = monitor.switchPlan(groupName: "openrouter", turnOn: true)
-        XCTAssertEqual(on.changes.count, 2)
-        _ = await monitor.applySwitch(on)
-        XCTAssertEqual(monitor.groups.first?.state, .healthy, "turned on: checked at once")
-        XCTAssertEqual(monitor.groups.first?.offLabels, [])
     }
 
     /// fable-7 (review 10 Nov): turning a paused row on reads the configs

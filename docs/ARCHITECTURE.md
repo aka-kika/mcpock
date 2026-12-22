@@ -20,13 +20,13 @@ read what the app found and, since 1.16, ask the user for a switch
 ```
  MCPockApp (@main)
    MenuBarExtra(.window)
-     label   = StatusIconView         plain glyph, ring or diamond
-     content = MenuBarPanelView       Servers | Agents tabs, list, footer
+     label   = StatusIconView         plain glyph, or a small circle and a number
+     content = MenuBarPanelView       top line, one list of servers, footer
                  │ reads                 │ opens
                  ▼                       ▼
         ┌──────────────────┐     DetailCardPresenter  (child NSPanel beside the panel)
         │  HealthMonitor   │
-        │  @MainActor      │     SettingsLauncher     (NSWindow, five tabs)
+        │  @MainActor      │     SettingsLauncher     (NSWindow, four tabs)
         │  servers,        │
         │  groups, timer   │──── StatusWriter ──► ~/Library/Application Support/mcpock/
         └───────┬──────────┘                      status.json + status.md
@@ -121,19 +121,17 @@ The one place mcpock changes another app's file, and only on her click.
 
 | File | Role |
 |------|------|
-| `Services/PanelSections.swift` | Needs you / Pinned / All servers / Turned off; the attention filter. 1.19: `PanelSort` (name, or calls least first inside each section; no count sorts last) |
-| `Theme/Tokens.swift` | 1.19: the sizes the panel and card share (type, row height, gaps, radii, icon sizes, hover timing), named after the design rules they come from. `ServerColumns` in `Views/ServerRowView.swift` measures the calls and tools columns once per list so the numbers line up; the tools column is at least half a top cell wide, so both columns stand under the third cell |
-| `Services/PanelOverview.swift`, `Views/OverviewView.swift` | 1.19: three numbers under the tabs (Servers, Tools on as "27 of 30 total", Calls in the usage window) in three equal cells, centred, a hairline on each inner cell edge, no boxes, the same on both tabs. What needs you is its own line under them, drawn only when the count is over 0; it toggles the attention filter. It also counts the Claude account's connectors with a problem |
+| `Services/PanelSections.swift` | What needs her and how much (`needsYou`, `needsYouRank`), and what a search matches (name, an agent's label, a tool's name). The list's order is `PanelEntry.order` in `Views/PanelListView.swift` |
+| `Theme/Tokens.swift` | 1.19: the sizes the panel and card share (type, row height, gaps, radii, icon sizes, hover timing), named after the design rules they come from |
+| `Services/PanelOverview.swift` | The counts and calls the top of the panel says (`PanelTopView` in `Views/PanelListView.swift`): servers, tools, agents, the calls of each of the last 30 days and their total. It also counts the claude.ai connectors that need her |
 | `Services/ServerIcons.swift`, `Views/ServerIconView.swift` | 1.18: a mono icon per server (Simple Icons glyphs and SF Symbols, matched by name, package or URL host; the menu bar glyph when none is known). The icon carries the state: nothing while fine, a small `HealthMark` on its corner otherwise. Her own pictures win: a file named like the server in `~/Library/Application Support/mcpock/ServerIcons/` (`ServerIcons.userDirectory`, off in demo mode and tests), read only. The plain icon is the menu bar mark, asset `mcpock-glyph` (three stacked server units, drawn on a half-point grid for an 18 pt box) |
-| `Services/AgentSections.swift` | The Agents tab: one section per agent, sorted by what needs you. 1.5.3: a server counts for an agent only when that agent's own declaration fails, or it differs and that agent is an odd one out. 1.5.4: with the attention filter, agents with nothing wrong stay listed after the others and `isDimmed` tells the view to fade them |
+| `Services/AgentSections.swift` | One section per agent with its servers: what `MapModel` builds the list's agents from. 1.5.3: a server counts for an agent only when that agent's own declaration fails, or it differs and that agent is an odd one out |
 | `Services/Differs.swift` | "Set up differently": a source whose launch target differs from the majority (aka never counts). 1.5.2: `fingerprints` (SHA-256 of each launch target, deduped) for "Mark as intended" |
 | `Services/ShortReason.swift`, `PanelText.swift`, `CardText.swift`, `MenuText.swift` | Every short line, footer summary, card sentence and menu text |
 | `Services/HealthHistory.swift` | 1.21, pure: a server's worst state per day with its short reason and the seconds of trouble (`record` after every check, the stretch since the check before capped at 30 minutes), 90 days kept, `marks(for:span:)` for the card's strip, `HealthHistoryText` for its line. `HealthMonitor.recordHealth` writes `health.json` (private, beside `usage.json`) off the main thread; `DetailCardView.HealthStrip` draws a dash, a bar or a dot per day |
-| `Services/ChangeLog.swift` | 1.21, pure: which agent has which server (`known`), and the events since (added to an agent, removed from one, a changed tool list, written once until she pressed OK). The first look only remembers. In preferences, 30 days kept; `week` gives the fold's rows, `ChangedFold` and `ChangedRow` in `MenuBarPanelView` draw them |
-| `Services/RowStep.swift` | 1.21, pure: the one next step of a row that needs her (Allow, Check again, Ask an agent, Compare), drawn by `RowStepButton` in place of the row's numbers |
+| `Services/ChangeLog.swift` | 1.21, pure: which agent has which server (`known`), and the events since (added to an agent, removed from one, a changed tool list, written once until she pressed OK). The first look only remembers. In preferences, 30 days kept; `week` gives the fold's rows at the end of the list, `ChangedFold` and `ChangedRow` in `MenuBarPanelView.swift` draw them. A changed tool list is kept as a fingerprint, never the tools' names |
 | `Services/MenuBarShows.swift` | 1.21, pure: what stands beside the menu bar icon (nothing, how many need her, fine of all in use). `StatusIconView.image(for:asksYou:text:)` draws the number into the one image the menu bar keeps |
 | `Services/ToolWatch.swift` | 1.20, pure: a tool's hash and size as the server sent it (`MCPJSONRPC.parseTools` fills them), `ToolBaseline` (names and hashes she last looked at, in preferences), `ToolChange` (new, gone, changed: the row's calm note and the card's lines with OK), and the tool list's size in tokens (bytes / 4, without the tools every agent hides) |
-| `Services/ServerVisibility.swift` | Pinned / Shown / Hidden |
 | `Services/NextStep.swift` | 1.13: the "Next step" line under a reason, one pure function: on the card, in `MCPockStatus.Server.nextStep`, so in `status.md` and `mcpock_problems` too. Fixed wording, never a server's own text |
 | `Services/ConfigWatcher.swift` | 1.13: notices a changed config (a `DispatchSource` on the file and on its folder, `O_EVTONLY`; a change is an inode, size or modified-time move; settles 1.5 s, at most one call per 10 s). `HealthMonitor.configFilesChanged` reads the files and checks only servers new or changed by the edit. Only `AgentRegistry.known` paths and allowed scan files. Reads only, off in Manual |
 | `Services/ErrorExport.swift` | The report of failing servers behind Copy All Problems on the panel's footer |
@@ -146,14 +144,17 @@ The one place mcpock changes another app's file, and only on her click.
 
 | File | Role |
 |------|------|
-| `Views/MenuBarPanelView.swift`, `PanelState.swift`, `PanelChrome.swift`, `PanelBackdrop.swift` | The 380 x 560 panel, keyboard handling, tabs, footer, backdrop (menu material in Light, soft dark in Dark, Apple's `.glassEffect` in Glass) |
+| `Views/MenuBarPanelView.swift`, `PanelState.swift`, `PanelChrome.swift`, `PanelBackdrop.swift` | The 380 x 560 panel: the top, the search field, the list, the footer, the backdrop (menu material in Light, soft dark in Dark, Apple's `.glassEffect` in Glass). `PanelState` keeps the selection (the open card is the selection), the search, the folds, Hide and its Undo, and the keys: the arrows walk `listIDs`, the list's rows as drawn, and open each card |
+| `Views/PanelListView.swift` | 22 Dec 2026: the panel as Kika picked it. `PanelTopView` (one line, the counts, the calls strip), `PanelServerList` (what needs her, pinned, the rest by name, the Turned off, Hidden and Changed this week folds), `PanelServerRow` (icon, name, an agent's ask, the pin, then a dot and a word, or the calls) |
+| `Services/MapModel.swift` | Everything the list holds: servers, claude.ai connectors and the names typed for agents managed online, with their agents and folders, and what needs her in order (`needs`). Pure. It began as the model of a map view, which never shipped |
+| `Views/MapCardView.swift` | The card beside the panel for a connector or a typed address (a server opens `DetailCardView`) |
+| `Shared/AttentionColor.swift` | The colour of what needs her (lavender by default; peach, blue, grey or amber), one setting for the panel, the card, the menu bar and the widgets |
 | `Views/GlassPanelController.swift` | Glass theme on macOS 27+ (1.8): its own `NSStatusItem` (expanded-interface session) and a clear borderless `GlassPanelWindow` hosting the same `MenuBarPanelView`; the MenuBarExtra item hides meanwhile (`GlassPanelStyle.usesGlassPanel`) |
-| `Views/ServerRowView.swift`, `HealthMark.swift`, `AgentBadgeView.swift` | A row: health shape, name, agent logos, tool count; right-click menu |
-| `Views/AgentsListView.swift` | The Agents tab (the panel opens on it every time, 1.18). One line per agent: logo, name, a mark when one of its servers needs you, "21/29 servers", chevron; no bar. An open agent says its calls on its first line and lists its servers; the Claude account and Managed online sections follow the agents |
-| `Views/DetailCardPresenter.swift`, `DetailCardView.swift` | Detail card as a child panel; its problem boxes (1.5.3 layout B: `CardText.problems` picks why / differs / marked; equal-width `CardButton(fillsWidth:)` rows, `CopyFlashButton` for the orange "Copied"); its tools list (first 5, "+N more" in place (tooltip "Show N more tools"); 1.5.3 dropped the separate tools window) |
+| `Views/ServerRowView.swift`, `HealthMark.swift`, `AgentBadgeView.swift` | A server's right-click menu (`ServerContextMenu`: check again, pause, pin, hide or Show in the list, mark as intended, copy errors, ask an agent) and the actions behind it; the health mark; agent logos |
+| `Views/DetailCardPresenter.swift`, `DetailCardView.swift` | The card as a child panel beside the panel, one scroll: the problem box (`CardText.problems` picks why / differs / marked), health, Used by with a switch per agent, then the tools (`CardText.toolLists`: used ones first with their calls, the rest folded with one switch; `ToolSwitchRow`, one line each). One Copy in its footer, beside the tools search and Check again |
 | `Views/ConfigPathMenu.swift` | One right-click menu for every config path (Show in Finder, Copy Path, Open Config… with a confirmation) |
 | `Views/StatusIconView.swift`, `SpinnableIcon.swift` | Menu-bar icon; the refresh glyph's spin |
-| `Views/Settings*.swift`, `Services/SettingsLauncher.swift` | Settings window: General, Servers, Agents, Connect, About |
+| `Views/Settings*.swift`, `Services/SettingsLauncher.swift` | Settings window: General, Agents, Connect (only the agents on this Mac), About |
 | `Services/WhatsNew.swift`, `Services/WhatsNewLauncher.swift` | What's new: `docs/release-notes/<version>.md` (bundled) in a small window, once after an update and from the right-click menu |
 | `Services/AppPreferences.swift` (`TestCallLeftovers`) | Removes, at every launch, what the 1.10.7 test builds' test calls left: four settings and `test-requests/` |
 | `Services/StatusItemRightClick.swift` | Right-click on the menu-bar icon, and the footer's gear: Settings, Check for Updates, What's New, Quit |
@@ -228,11 +229,11 @@ Where every other agent keeps its calls: [USAGE-SOURCES.md](USAGE-SOURCES.md).
 | `Shared/WidgetSnapshotStore.swift` | Pure read/write of that snapshot as a file in a given directory |
 | `mcpock/Services/Widgets/WidgetSnapshotWriter.swift` | App-only: coalesces writes into the App Group container, then asks `WidgetReloadPolicy` whether to call `WidgetCenter.reloadAllTimelines()` |
 | `mcpock/Services/Widgets/WidgetReloadPolicy.swift` | Pure: reload only on a real display change, at most once a minute |
-| `mcpockWidgets/` (target `mcpockWidgets`, `.appex`) | The three widgets (Status, Problems, Agents), a shared `TimelineProvider` that reads the App Group snapshot, `.after(15 min)` fallback refresh |
-| `Shared/RingArcs.swift`, `mcpockWidgets/Views/WidgetRing.swift` | 1.18: the widgets draw rings. Status (small) and Problems (medium) show one ring of all servers, with a sliver for each one that needs you (never thinner than 4.5% of the circle, so one among forty can be seen) and the bare track for what is off; Agents (medium and small) shows a ring per agent with its logo inside. The arcs are pure (`RingArcs.arcs`). The widgets use their own grey (`WidgetColors.grey`): the system's secondary read 3.95:1 on a light widget |
+| `mcpockWidgets/` (target `mcpockWidgets`, `.appex`) | One widget in three sizes (22 Dec 2026, `Views/StatusWidgetView.swift`): small says if anything needs her with the calls of the last days as dot columns (`CallsDots`); medium and large show a big number, the calls against the month before and, on large, the most used servers. A shared `TimelineProvider` reads the App Group snapshot, `.after(15 min)` fallback refresh. The widgets use their own grey (`WidgetColors.grey`): the system's secondary read 3.95:1 on a light widget |
+| `HealthMonitor.widgetCalls`, set in `MCPockApp` | 22 Dec 2026: what the widget says about calls: 60 days of calls per day (the last 30 shown, the 30 before for the change), the tool count, and the three most used servers (`UsageStore.totals`, one pass). Nil with Usage off |
 
-`MCPockStatus.perAgent` (optional field, `StatusSnapshot.build`) feeds the
-per-agent widget; it's the same rows `AgentSections.build` gives the tab.
+`MCPockStatus.perAgent` (optional field, `StatusSnapshot.build`) still fills
+the snapshot's `agents`, for the status file and older widgets.
 
 ### The helper (`mcpock-mcp`) and shared code
 
@@ -288,15 +289,15 @@ browser login), so `shouldProbe` filters first:
 2. Each result is applied on the main actor as soon as it arrives
    (`apply(_:at:)`), so the list fills in live.
 3. **Smoothing** (`smoothedState`): one transient failure (a timeout) shows
-   slow (amber ring); a second one, or any definitive failure (spawn error,
-   non-zero exit), shows broken (red diamond). HTTP 401/403 is a stable
+   slow; a second one, or any definitive failure (spawn error, non-zero
+   exit), shows broken. HTTP 401/403 is a stable
    "needs sign-in" that never escalates. Any success resets to healthy.
 4. `groupByName` collapses instances with the same normalised name into one
    `ServerGroup` (worst state wins) and attaches "set up differently" notes.
    A row marked as intended whose fingerprints still match gets them
    in `acknowledgedDiffers` instead, and an empty `differs` (1.5.2).
-5. The panel, the Agents tab, the menu-bar icon (`iconState`) and the status
-   file (coalesced write after 800 ms) all update from that.
+5. The panel's list, the menu-bar icon (`iconState`), the widgets and the
+   status file (coalesced write after 800 ms) all update from that.
 
 **stdio probe.**
 
@@ -377,7 +378,7 @@ is replayed or deleted.
   tap, before the Task hop and discovery, so the footer spins at once (1.5.1).
   Never assign `isRefreshing` directly. The card's Check again spins from
   `PanelState.checkingNames`, also set synchronously; 1.5.3: the row's
-  `HealthMark` turns into a spinning arc from the same set, in both tabs.
+  `HealthMark` turns into a spinning arc from the same set.
 
 ---
 

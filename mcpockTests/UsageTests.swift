@@ -859,12 +859,4 @@ final class ServerFoldPanelStateTests: XCTestCase {
         super.tearDown()
     }
 
-    func testToggleServerFoldFlipsMembership() {
-        let state = PanelState(monitor: HealthMonitor(defaults: defaults), defaults: defaults)
-        XCTAssertFalse(state.expandedFoldAgents.contains("Code"))
-        state.toggleServerFold(for: "Code")
-        XCTAssertTrue(state.expandedFoldAgents.contains("Code"))
-        state.toggleServerFold(for: "Code")
-        XCTAssertFalse(state.expandedFoldAgents.contains("Code"))
-    }
 }

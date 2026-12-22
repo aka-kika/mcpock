@@ -32,9 +32,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Which pane Settings shows. Owned by `SettingsLauncher` (one per app), so the
-/// panel can open Settings straight onto a pane ("n hidden" → Servers) and a
-/// reopened window remembers where it was. Observable, so the view follows a
+/// Which pane Settings shows. Owned by `SettingsLauncher` (one per app), so
+/// Settings can open straight onto a pane and a reopened window remembers
+/// where it was. Observable, so the view follows a
 /// change made from outside while the window is already open.
 @MainActor
 @Observable

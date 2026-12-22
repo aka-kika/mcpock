@@ -42,6 +42,8 @@ final class MenuBarShowsTests: XCTestCase {
     func testNeedsYouShowsANumberOnlyWhenSomethingNeedsHer() {
         XCTAssertEqual(MenuBarShows.needsYou.text(for: six), "2")
         XCTAssertEqual(MenuBarShows.needsYou.spoken(for: six), ", 2 need you")
+        // A connector that needs her is said as it is drawn (review 22 Dec 2026).
+        XCTAssertEqual(MenuBarShows.needsYou.spoken(for: six, others: 1), ", 3 need you")
         XCTAssertNil(MenuBarShows.needsYou.text(for: [group("a", .healthy)]), "all fine: the icon alone")
         XCTAssertEqual(MenuBarShows.needsYou.spoken(for: [group("e", .broken, reason: "x")]), ", 1 needs you")
     }

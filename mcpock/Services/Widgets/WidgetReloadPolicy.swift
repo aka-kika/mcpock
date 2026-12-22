@@ -64,5 +64,12 @@ enum WidgetReloadPolicy {
             || previous.inUse != next.inUse
             || previous.toolsOff != next.toolsOff
             || previous.agentCount != next.agentCount
+            // The one widget of 22 Dec 2026: its colour, counts and calls.
+            || previous.attentionColor != next.attentionColor
+            || previous.toolCount != next.toolCount
+            || previous.callsPerDay != next.callsPerDay
+            || previous.callsThisMonth != next.callsThisMonth
+            || previous.callsMonthBefore != next.callsMonthBefore
+            || previous.topServers != next.topServers
     }
 }

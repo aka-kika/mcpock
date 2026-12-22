@@ -45,21 +45,6 @@ final class MapModelTests: XCTestCase {
 
     // MARK: - What goes where
 
-    func testServersOnlyInFoldersStandInTheirFoldersBlock() {
-        let model = build(sample)
-        XCTAssertEqual(model.groups.first?.kind, .everywhere)
-        XCTAssertEqual(Set(model.groups[0].squares), ["s:github", "s:sentry", "s:memory"])
-        // A folder is a block of squares, never an agent of its own.
-        XCTAssertEqual(model.agents.map(\.id).sorted(), ["Code", "Codex", "Cursor"])
-        let israel = model.groups.first { $0.kind == .folder(path: "/Users/k/ISRAEL") }
-        XCTAssertEqual(israel?.title, "ISRAEL")
-        XCTAssertEqual(israel?.squares, ["s:shopify"])
-        // A server in two folders stands in the first and is listed under both.
-        let fmd = model.groups.first { $0.kind == .folder(path: "/Users/k/fmd") }
-        XCTAssertEqual(fmd?.squares, ["s:terraform"])
-        XCTAssertEqual(model.squares(inFolder: "/Users/k/ISRAEL").map(\.name).sorted(), ["shopify", "terraform"])
-    }
-
     func testAServerAnAgentAlsoHasEverywhereIsNotInAFolder() {
         let model = build([group("notion", [src("Code", folder: "/Users/k/shop"), src("Cursor")])])
         XCTAssertEqual(model.groups.count, 1)
@@ -112,33 +97,6 @@ final class MapModelTests: XCTestCase {
     }
 
     // MARK: - What a press lights up
-
-    func testNothingPressedDrawsOnlyTheProblemLines() {
-        let lines = build(sample).lines(for: nil)
-        XCTAssertEqual(lines.map(\.square), ["s:sentry"])
-        XCTAssertFalse(lines[0].lit)
-    }
-
-    func testAnAgentLightsItsLinesAndSquares() {
-        let model = build(sample)
-        let lines = model.lines(for: .agent("Cursor"))
-        XCTAssertEqual(Set(lines.filter(\.lit).map(\.square)), ["s:github", "s:memory"])
-        // The problem line stays, unlit, so it is still there to see.
-        XCTAssertEqual(lines.filter { !$0.lit }.map(\.square), ["s:sentry"])
-        XCTAssertEqual(model.lit(.agent("Cursor"))?.squares, ["s:github", "s:memory"])
-    }
-
-    func testASquareLightsItsAgents() {
-        let model = build(sample)
-        XCTAssertEqual(model.lit(.square("s:github"))?.agents, ["Code", "Cursor"])
-        XCTAssertEqual(Set(model.lines(for: .square("s:github")).filter(\.lit).map(\.agent)), ["Code", "Cursor"])
-    }
-
-    func testAFolderLightsEveryServerInIt() {
-        let model = build(sample)
-        XCTAssertEqual(model.lit(.folder("/Users/k/ISRAEL"))?.squares, ["s:shopify", "s:terraform"])
-        XCTAssertEqual(model.lit(.folder("/Users/k/ISRAEL"))?.agents, ["Code"])
-    }
 
 }
 

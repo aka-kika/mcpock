@@ -390,40 +390,6 @@ final class AgentSectionsTests: XCTestCase {
         XCTAssertEqual(AgentSections.build(groups: mixed, query: "tiny", filter: .problems).map(\.agent), ["Code"])
     }
 
-    /// 1.10.4: with every agent closed the arrow keys still have somewhere
-    /// to go: the agent rows, and the open agent's servers right under it.
-    func testArrowStopsWalkAgentsAndTheOpenAgentsServers() {
-        let sections = AgentSections.build(groups: mixed, filter: .all)
-        let agents = sections.map { PanelState.AgentStop.agent($0.agent) }
-        XCTAssertEqual(PanelState.agentStops(in: sections, open: nil), agents, "all closed: just the agents")
-        let open = PanelState.agentStops(in: sections, open: "Grok")
-        let grok = try? XCTUnwrap(open.firstIndex(of: .agent("Grok")))
-        XCTAssertEqual(Array(open[(grok ?? 0) + 1 ... (grok ?? 0) + 3]),
-                       [.server("feed"), .server("matrix"), .server("waypoint")], "Grok's servers follow its row")
-        XCTAssertEqual(open.count, agents.count + 3)
-        XCTAssertEqual(PanelState.nextSelection(in: agents, from: nil, by: 1), agents.first)
-    }
-
-    /// The open agent and the servers the arrow keys walk through.
-    func testOpenAgentAndItsServerNames() {
-        let sections = AgentSections.build(groups: mixed, filter: .all)
-        XCTAssertNil(PanelState.openAgent(in: sections, expanded: nil), "round 8: nothing starts open, not even the worst")
-        XCTAssertEqual(PanelState.openAgent(in: sections, expanded: "Grok"), "Grok")
-        XCTAssertNil(PanelState.openAgent(in: sections, expanded: "Gone"), "an agent that left the list")
-        let pressedList = AgentSections.build(groups: mixed, filter: .problems)
-        XCTAssertNil(PanelState.openAgent(in: pressedList, expanded: nil), "attention pressed: still all closed")
-        // Round 9: Grok has nothing wrong but stays in the list dimmed, so it
-        // can still be opened.
-        XCTAssertEqual(PanelState.openAgent(in: pressedList, expanded: "Grok"), "Grok")
-        XCTAssertEqual(PanelState.agentServerNames(in: sections, open: "Grok"), ["feed", "matrix", "waypoint"])
-        XCTAssertEqual(PanelState.agentServerNames(in: sections, open: nil), [])
-        let pressed = AgentSections.build(groups: mixed, filter: .problems)
-        XCTAssertEqual(PanelState.agentServerNames(in: pressed, open: "Code"), ["tinycast", "n8n"])
-        // A dimmed agent's own servers aren't listed: nothing of Grok's needs
-        // flagging, so there's nothing to walk through with the arrow keys.
-        XCTAssertEqual(PanelState.agentServerNames(in: pressed, open: "Grok"), [])
-    }
-
     /// Round 6: aka is a desktop agent app and always sits at the bottom, even with
     /// the most problems; the rest stay sorted by what needs you.
     func testAkaIsAlwaysLast() {

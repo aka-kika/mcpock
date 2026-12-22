@@ -56,46 +56,6 @@ final class PolishPicksTests: XCTestCase {
 
     // MARK: - The row's button
 
-    func testEachRowThatNeedsHerGetsItsNextStep() {
-        XCTAssertEqual(RowStep.step(for: group("linear", .broken, reason: "Spawn error: Command not found: linear-mcp")), .checkAgain)
-        XCTAssertEqual(RowStep.step(for: group("linear", .degraded, reason: "Timed out after 15s")), .checkAgain)
-        XCTAssertEqual(RowStep.step(for: group("linear", .degraded, reason: "Needs authentication (HTTP 401)")), .askAgent)
-        XCTAssertEqual(RowStep.step(for: group("linear", .healthy, differs: true)), .compare)
-        XCTAssertEqual(RowStep.step(for: group("linear", .healthy, drops: [SessionDrop(folder: "/tmp/shop", at: Date())])), .checkAgain)
-    }
-
-    func testAFileThatWaitsForHerOKGetsAllow() {
-        let waiting = group("linear", .paused, sources: [source("a", state: .paused, awaitingFileOK: true)])
-        XCTAssertEqual(RowStep.step(for: waiting), .allowFile)
-        let pausedByHer = group("linear", .paused, sources: [source("a", state: .paused)])
-        XCTAssertNil(RowStep.step(for: pausedByHer), "her own pause is not a step")
-    }
-
-    func testAFineRowKeepsItsNumbers() {
-        for state in [HealthState.healthy, .unknown, .off, .selfManaged, .needsApp] {
-            XCTAssertNil(RowStep.step(for: group("linear", state)), "\(state)")
-        }
-    }
-
-    func testTheButtonsWordsAndWhatTheyRun() {
-        XCTAssertEqual(RowStep.allowFile.title, "Allow")
-        XCTAssertEqual(RowStep.checkAgain.title, "Check again")
-        XCTAssertEqual(RowStep.askAgent.title, "Ask an agent")
-        XCTAssertEqual(RowStep.compare.title, "Compare")
-
-        var ran: [String] = []
-        let actions = ServerRowActions(
-            select: { ran.append("select") }, checkAgain: { ran.append("check") }, hide: {}, togglePause: {},
-            allowFile: { ran.append("allow") }, togglePin: {}, setIntended: { _ in },
-            askAgent: { ran.append("ask"); return true }, compare: { ran.append("compare") }
-        )
-        XCTAssertFalse(actions.run(.allowFile))
-        XCTAssertFalse(actions.run(.checkAgain))
-        XCTAssertFalse(actions.run(.compare))
-        XCTAssertTrue(actions.run(.askAgent), "it copied: the button says so")
-        XCTAssertEqual(ran, ["allow", "check", "compare", "ask"])
-    }
-
     func testCompareOpensTheCardOnTheTwoSetups() {
         let monitor = HealthMonitor(defaults: defaults)
         let panel = PanelState(monitor: monitor, defaults: defaults)
@@ -166,6 +126,26 @@ final class PolishPicksTests: XCTestCase {
         XCTAssertEqual(store.daily(servers: [], days: 3, now: now), [0, 0, 0])
     }
 
+    /// The widgets' most used servers: every server's calls in one pass
+    /// (review 22 Dec 2026: it was one pass over all records per server).
+    func testTotalsAddUpEveryServerInOnePass() async {
+        let now = Date()
+        let day: TimeInterval = 86400
+        let code = [
+            UsageEvent(agent: "Code", server: "linear", date: now),
+            UsageEvent(agent: "Code", server: "github", date: now.addingTimeInterval(-2 * day)),
+            UsageEvent(agent: "Code", server: "linear", date: now.addingTimeInterval(-9 * day)),
+        ]
+        let cursor = [UsageEvent(agent: "Cursor", server: "Linear", date: now)]
+        let store = UsageStore(readers: [FakeReader(agent: "Code", events: code), FakeReader(agent: "Cursor", events: cursor)],
+                               directory: directory, isHostingTests: true, defaults: defaults)
+        AppPreferences.saveUsageWindow(.thirtyDays, to: defaults)
+        XCTAssertNil(store.totals(days: 30, now: now), "nothing counted yet")
+        await store.start(knownServers: [])?.value
+        XCTAssertEqual(store.totals(days: 7, now: now), ["linear": 2, "github": 1])
+        XCTAssertEqual(store.totals(days: 30, now: now)?["linear"], 3)
+    }
+
     // MARK: - A tool's size, an agent's calls
 
     func testAToolsSizeIsAQuarterOfItsBytes() {
@@ -210,9 +190,4 @@ final class PolishPicksTests: XCTestCase {
 
     // MARK: - The span switch
 
-    func testTheSwitchOffersThreeSpansAndNeverOff() {
-        XCTAssertEqual(SpanControl.options.map(\.0), [.sevenDays, .thirtyDays, .allTime])
-        XCTAssertEqual(SpanControl.options.map(\.1), ["7 d", "30 d", "All"])
-        XCTAssertEqual(SpanControl.tooltips.count, SpanControl.options.count)
-    }
 }

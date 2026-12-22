@@ -1,11 +1,9 @@
 import SwiftUI
 
-/// The card beside the panel for what the map holds besides a server
-/// (redesign, 22 Dec 2026): an agent, a project folder, a claude.ai
-/// connector, or a name typed for an agent managed online. A server opens
-/// the server card (`DetailCardView`) as before. One card at a time: a name
-/// pressed inside it opens that thing's card in its place and the map lights
-/// it up; never a card inside a card (Kika: "rabbit hole").
+/// The card beside the panel for a list row that is not a server (22 Dec
+/// 2026): a claude.ai connector, or a name typed for an agent managed
+/// online. A server opens the server card (`DetailCardView`). One card at a
+/// time; never a card inside a card (Kika: "rabbit hole").
 struct MapCardView: View {
     let selection: MapSelection
     @Bindable var state: PanelState
@@ -31,16 +29,6 @@ struct MapCardView: View {
     @ViewBuilder
     private func content(_ model: MapModel) -> some View {
         switch selection {
-        case .agent(let id):
-            if let agent = model.agents.first(where: { $0.id == id }) {
-                switch agent.kind {
-                case .local: LocalAgentCard(agent: agent, model: model, state: state, theme: theme)
-                case .account: AccountCard(agent: agent, model: model, state: state, theme: theme)
-                case .online: OnlineAgentCard(agent: agent, model: model, state: state, theme: theme)
-                }
-            }
-        case .folder(let path):
-            FolderCard(path: path, model: model, state: state, theme: theme)
         case .square(let id):
             if let square = model.squares[id] {
                 switch square.kind {
@@ -87,27 +75,6 @@ struct MapCardTitle<Icon: View>: View {
                     .fixedSize()
             }
         }
-    }
-}
-
-/// The x that closes the card, like Esc.
-struct MapCardClose: View {
-    @Bindable var state: PanelState
-    let theme: ThemeColors
-    @State private var isHovered = false
-
-    var body: some View {
-        Button { state.closeCard() } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: Tokens.typeNote, weight: .medium))
-                .foregroundStyle(isHovered ? theme.textSecondary : theme.textTertiary)
-                .frame(width: 20, height: 20)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .tokenHover($isHovered)
-        .help("Close (Esc)")
-        .accessibilityLabel("Close")
     }
 }
 
@@ -190,163 +157,6 @@ extension ThemeColors {
 
 // MARK: - An agent with a file on this Mac
 
-private struct LocalAgentCard: View {
-    let agent: MapModel.Agent
-    let model: MapModel
-    @Bindable var state: PanelState
-    let theme: ThemeColors
-
-    var body: some View {
-        let section = state.allAgentSections.first { $0.agent == agent.id }
-        let groups = Dictionary(state.monitor.visibleGroups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let servers = section?.servers ?? []
-        let inFolders = servers.filter { !(model.squares[MapModel.serverID($0.name)]?.folders.isEmpty ?? true) }
-        let everywhere = servers.filter { server in !inFolders.contains { $0.name == server.name } }
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 8) {
-                MapCardTitle(title: agent.name, theme: theme, state: state) {
-                    AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: Tokens.iconBox)
-                }
-                if let section {
-                    Text(MapText.agentLine(section))
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(theme.textSecondary)
-                        .padding(.leading, Tokens.iconBox + Tokens.iconGap)
-                }
-            }
-            if let line = section?.emptyLine {
-                Text(line).font(Theme.caption).foregroundStyle(theme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !everywhere.isEmpty {
-                MapCardSection(title: "Everywhere", count: everywhere.count, theme: theme) {
-                    rows(everywhere, groups: groups)
-                }
-            }
-            // Only in folders, by folder (Kika, 22 Dec: many of her servers live there).
-            let byFolder = Dictionary(grouping: inFolders) { model.squares[MapModel.serverID($0.name)]?.folders.first ?? "" }
-            ForEach(byFolder.keys.sorted(), id: \.self) { path in
-                MapCardSection(title: "Only in \(MapModel.folderName(path))", count: byFolder[path]?.count, theme: theme) {
-                    rows(byFolder[path] ?? [], groups: groups)
-                }
-            }
-            if let section, !section.paths.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(section.paths, id: \.self) { path in
-                        AgentPathLine(path: path, theme: theme)
-                    }
-                }
-            }
-        }
-    }
-
-    private func rows(_ servers: [AgentServer], groups: [String: ServerGroup]) -> some View {
-        ForEach(servers) { server in
-            AgentServerRow(
-                server: server,
-                group: groups[server.name],
-                isPinned: state.monitor.isPinned(server.name),
-                isSelected: false,
-                isChecking: state.isChecking(server.name),
-                actions: state.rowActions(for: server.name),
-                theme: theme,
-                usageStore: state.usageStore,
-                hiddenTools: state.monitor.hiddenToolCount(
-                    groupName: server.name,
-                    configIDs: Set(groups[server.name]?.sources.filter { $0.agent == agent.id }.map(\.configID) ?? [])),
-                usageAgent: AgentBadge.agentName(fromLabel: agent.id),
-                usageRecordedAs: agent.id.contains(" · ") ? agent.id : nil
-            )
-        }
-    }
-}
-
-// MARK: - A project folder
-
-private struct FolderCard: View {
-    let path: String
-    let model: MapModel
-    @Bindable var state: PanelState
-    let theme: ThemeColors
-
-    var body: some View {
-        let squares = model.squares(inFolder: path)
-        let groups = Dictionary(state.monitor.visibleGroups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let agents = Array(Set(squares.flatMap(\.agents))).sorted()
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 8) {
-                MapCardTitle(title: MapModel.folderName(path), word: "\(squares.count) server\(squares.count == 1 ? "" : "s")",
-                             theme: theme, state: state) {
-                    Image(systemName: "folder")
-                        .font(.system(size: Tokens.iconRow, weight: .light))
-                        .foregroundStyle(theme.textSecondary)
-                        .frame(width: Tokens.iconBox)
-                }
-                Text(MapText.folderLine(agents: agents.map(AgentBadge.displayLabel)))
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                AgentPathLine(path: path, theme: theme)
-            }
-            MapCardSection(title: "Servers", count: squares.count, theme: theme) {
-                ForEach(squares) { square in
-                    let group = groups[square.name]
-                    MapCardRow(state: square.state, name: square.name,
-                               word: group.map(HealthMark.word(for:)), wordColor: theme.word(for: square.state),
-                               icon: group.map(ServerIcons.icon(for:)), theme: theme) {
-                        state.selectOnMap(.square(square.id))
-                    }
-                    .contextMenu {
-                        if let group {
-                            ServerContextMenu(group: group, isPinned: state.monitor.isPinned(group.name),
-                                              actions: state.rowActions(for: group.name))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - The claude.ai account
-
-private struct AccountCard: View {
-    let agent: MapModel.Agent
-    let model: MapModel
-    @Bindable var state: PanelState
-    let theme: ThemeColors
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            MapCardTitle(title: agent.name, word: "\(state.connectors.count) connector\(state.connectors.count == 1 ? "" : "s")",
-                         theme: theme, state: state) {
-                AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: Tokens.iconBox)
-            }
-            MapCardSection(title: "Connectors", count: state.connectors.count, theme: theme) {
-                ForEach(agent.squares.compactMap { model.squares[$0] }) { square in
-                    let connector = state.connectors.first { MapModel.connectorID($0.name) == square.id }
-                    MapCardRow(state: square.state, name: square.name,
-                               word: connector?.word ?? "Connected", wordColor: theme.word(for: square.state),
-                               icon: ServerIcons.icon(name: square.name, targets: square.targets), theme: theme) {
-                        state.selectOnMap(.square(square.id))
-                    }
-                    .contextMenu {
-                        if let connector { ConnectorMenu(connector: connector) }
-                    }
-                }
-            }
-            // A general note, set apart at the end, never under a row as if it
-            // were its error (handoff 18 Dec, item 4).
-            Text(state.connectorsNote ?? ClaudeConnectors.footnote)
-                .font(Theme.caption)
-                .foregroundStyle(theme.textTertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-// MARK: - One connector (handoff 18 Dec: she could not copy it, and it did not say what to do)
-
 private struct ConnectorCard: View {
     let connector: ClaudeConnector
     @Bindable var state: PanelState
@@ -420,51 +230,6 @@ struct ConnectorMenu: View {
 }
 
 // MARK: - An agent managed online, and one of its typed names
-
-private struct OnlineAgentCard: View {
-    let agent: MapModel.Agent
-    let model: MapModel
-    @Bindable var state: PanelState
-    let theme: ThemeColors
-
-    var body: some View {
-        let online = state.managedOnline.first { MapModel.onlineAgentID($0.id) == agent.id }
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 8) {
-                MapCardTitle(title: agent.name, theme: theme, state: state) {
-                    AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: Tokens.iconBox)
-                }
-                if let online {
-                    Text(online.help)
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            if agent.squares.isEmpty {
-                Text(MapText.onlineEmpty)
-                    .font(Theme.caption)
-                    .foregroundStyle(theme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            } else {
-                MapCardSection(title: "You listed", count: agent.squares.count, theme: theme) {
-                    ForEach(agent.squares.compactMap { model.squares[$0] }) { square in
-                        MapCardRow(state: square.state, name: square.name,
-                                   word: MapText.onlineWord(square), wordColor: theme.word(for: square.state),
-                                   icon: ServerIcons.icon(name: square.name, targets: square.targets), theme: theme) {
-                            state.selectOnMap(.square(square.id))
-                        }
-                    }
-                }
-            }
-            if let online {
-                CardButton(title: "Open \(URL(string: online.url)?.host ?? online.url)", help: online.help, theme: theme) {
-                    if let url = URL(string: online.url) { NSWorkspace.shared.open(url) }
-                }
-            }
-        }
-    }
-}
 
 private struct OnlineServerCard: View {
     let square: MapModel.Square
@@ -554,43 +319,6 @@ enum MapText {
 
 
 // MARK: - The server card's tabs (22 Dec 2026)
-
-enum CardTab: Hashable { case about, tools }
-
-/// About | Tools as two small icons in a soft track, the picked one a step
-/// darker: the map's own switch (Kika's picture of the mock, 22 Dec 2026).
-struct CardTabIcons: View {
-    @Binding var selection: CardTab
-    let toolCount: Int
-    let theme: ThemeColors
-
-    var body: some View {
-        HStack(spacing: 2) {
-            segment(.about, "info.circle", "About: health and who uses it")
-            segment(.tools, "wrench.and.screwdriver", toolCount == 1 ? "Tools: 1 tool" : "Tools: \(toolCount) tools")
-        }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.06)))
-    }
-
-    private func segment(_ tab: CardTab, _ symbol: String, _ help: String) -> some View {
-        let on = selection == tab
-        return Button { selection = tab } label: {
-            Image(systemName: symbol)
-                .font(.system(size: Tokens.typeNote, weight: .light))
-                .foregroundStyle(on ? theme.textPrimary : theme.textTertiary)
-                .frame(width: 26, height: 20)
-                .background {
-                    if on { RoundedRectangle(cornerRadius: 5, style: .continuous).fill(theme.background) }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
-        .accessibilityLabel(help)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-}
 
 /// "WHAT HAPPENED" over a box's part.
 struct BoxLabel: View {

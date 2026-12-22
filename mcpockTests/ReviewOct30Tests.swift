@@ -247,12 +247,11 @@ final class ReviewOct30MonitorTests: XCTestCase {
         XCTAssertEqual(PanelState.pasteboard.string(forType: .string)?.hasPrefix("# mcpock error report"), true)
     }
 
-    /// 462c: a search or the toggle closes the card of a row they took away.
-    func testSearchAndToggleCloseTheCardOfARowThatLeft() async {
+    /// 462c: a search closes the card of a row it took away.
+    func testSearchClosesTheCardOfARowThatLeft() async {
         let monitor = monitor([config("alpha"), config("beta")])
         await monitor.refreshAll()
         let panel = PanelState(monitor: monitor, defaults: defaults)
-        panel.tab = .servers
         panel.rowClicked("alpha")
         XCTAssertTrue(panel.isCardOpen)
         panel.query = "alp"
@@ -260,11 +259,6 @@ final class ReviewOct30MonitorTests: XCTestCase {
         panel.query = "beta"
         XCTAssertFalse(panel.isCardOpen)
         XCTAssertNil(panel.selectedName)
-
-        panel.query = ""
-        panel.rowClicked("alpha")
-        panel.pickFilter(.problems)
-        XCTAssertFalse(panel.isCardOpen, "a fine row leaves Needs you")
     }
 
     private func scanConfig(env: [String: String] = [:], headers: [String: String] = [:]) -> ServerConfig {

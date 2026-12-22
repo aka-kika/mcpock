@@ -59,32 +59,7 @@ final class PremiumLookTests: XCTestCase {
 
     // MARK: - "No tools"
 
-    func testOnlyABrokenServerWithNoToolsReadsNoTools() {
-        XCTAssertTrue(ServerRowView.showsNoTools(group("postgres", .broken)))
-        XCTAssertFalse(ServerRowView.showsNoTools(group("postgres", .broken, tools: 4)), "it has tools from an earlier check")
-        XCTAssertFalse(ServerRowView.showsNoTools(group("notion", .degraded)), "needs sign-in is not broken")
-        XCTAssertFalse(ServerRowView.showsNoTools(group("new", .unknown)), "not checked yet")
-    }
-
     // MARK: - The panel opens on Agents
-
-    @MainActor
-    func testThePanelOpensOnTheAgentsTabEveryTime() {
-        let suite = "mcpock.tests.opens-on-agents.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suite)!
-        addTeardownBlock { defaults.removePersistentDomain(forName: suite) }
-        let panel = PanelState(monitor: HealthMonitor(defaults: defaults), defaults: defaults)
-        panel.loadConnectors = { .unavailable("") }
-        panel.loadClaudeProjectOff = { [:] }
-        XCTAssertEqual(panel.tab, .agents, "at launch")
-        panel.panelOpened()
-        panel.tab = .servers
-        XCTAssertEqual(panel.tab, .servers, "her pick lasts while the panel is open")
-        panel.panelClosed()
-        panel.panelOpened()
-        XCTAssertEqual(panel.tab, .agents, "and the next opening starts on Agents again")
-        panel.panelClosed()
-    }
 
     // MARK: - The card's tools header
 
@@ -138,19 +113,6 @@ final class PremiumLookTests: XCTestCase {
         XCTAssertNotNil(NSImage(named: ServerIconView.fallbackAsset), "the server glyph is in the app's assets")
         XCTAssertNotNil(NSImage(named: StatusIconView.glyphAsset), "the glyph is in the app's assets")
         XCTAssertNotNil(NSImage(named: WhatsNew.iconAsset), "and the icon's own picture, for About and What's New")
-    }
-
-    func testUsedByNamesTheAgentsOnce() {
-        func source(_ id: String, _ agent: String) -> GroupSource {
-            GroupSource(configID: id, label: agent, agent: agent, path: "", transport: .stdio, target: "npx x",
-                        envKeys: [], headerKeys: [], state: .healthy, failureReason: nil)
-        }
-        var github = group("github")
-        XCTAssertNil(ServerRowView.usedBy(github), "no declaration known: no line")
-        // Two Claude Code projects are still one Claude Code.
-        github.sources = [source("a", "Code"), source("b", "Code"), source("c", "Cursor")]
-        XCTAssertEqual(ServerRowView.usedBy(github),
-                       "Used by \(AgentBadge.displayLabel("Code")), \(AgentBadge.displayLabel("Cursor"))")
     }
 
     // MARK: - The agent row's mark
@@ -279,20 +241,6 @@ final class PremiumLookTests: XCTestCase {
         XCTAssertNil(RowCounts(tools: 0).toolsNumber)
     }
 
-    @MainActor
-    func testTheColumnsAreAsWideAsTheirWidestValue() {
-        let rows = [RowCounts(tools: 3, calls: 12), RowCounts(tools: 54, hidden: 45, calls: 9_972), RowCounts(tools: 7, calls: nil)]
-        let columns = ServerColumns.measure(rows)
-        XCTAssertEqual(columns.calls, Tokens.valueWidth(["9,972 calls"]))
-        XCTAssertEqual(columns.tools, max(Tokens.valueWidth(["9/54 tools"]), ServerColumns.toolsMinimum))
-        XCTAssertEqual(ServerColumns.measure([RowCounts(tools: 1)]).tools, ServerColumns.toolsMinimum,
-                       "never narrower than half a cell of the numbers on top")
-        XCTAssertGreaterThanOrEqual(ServerColumns.toolsMinimum, Tokens.valueWidth(["No tools"]),
-                                    "\"No tools\" fits the column of the shortest list")
-        XCTAssertNil(ServerColumns.measure([RowCounts(tools: 3), RowCounts(tools: 7)]).calls,
-                     "no row has a count (Usage off): no calls column at all")
-    }
-
     func testOverviewNamesTwoKindsThenTheRest() {
         let needs = [
             group("a", .broken),
@@ -317,42 +265,7 @@ final class PremiumLookTests: XCTestCase {
         XCTAssertEqual(done.needYouLine, "Checking\u{2026}")
     }
 
-    func testTheRestOfTheListIsCalledAllServers() {
-        XCTAssertEqual(PanelSection(kind: .everythingElse, groups: []).title, "All servers")
-        XCTAssertEqual(PanelSection(kind: .needsYou, groups: []).title, "Needs you")
-    }
-
     // MARK: - Rings
-
-    func testAllFineIsOneClosedRing() {
-        XCTAssertEqual(RingArcs.arcs(broken: 0, attention: 0, fine: 41), [RingArcs.Arc(kind: .fine, from: 0, to: 1)])
-    }
-
-    func testNothingToDrawWithNoServers() {
-        XCTAssertTrue(RingArcs.arcs(broken: 0, attention: 0, fine: 0).isEmpty)
-    }
-
-    func testProblemsComeFirstAndCanBeSeen() {
-        let arcs = RingArcs.arcs(broken: 1, attention: 2, fine: 38, minShare: 0.045, gap: 0.014)
-        XCTAssertEqual(arcs.map(\.kind), [.broken, .attention, .fine])
-        // One server of 41 is 2.4% of the circle; the sliver keeps its minimum.
-        XCTAssertEqual(arcs[0].to - arcs[0].from, 0.045 - 0.014, accuracy: 0.0001)
-        XCTAssertEqual(arcs[1].to - arcs[1].from, 2.0 / 41.0 - 0.014, accuracy: 0.0001)
-        XCTAssertLessThanOrEqual(arcs[2].to, 1)
-        // Arcs never overlap.
-        XCTAssertLessThan(arcs[0].to, arcs[1].from)
-        XCTAssertLessThan(arcs[1].to, arcs[2].from)
-    }
-
-    func testWhatIsOffStaysTheBareTrack() {
-        let arcs = RingArcs.arcs(broken: 0, attention: 0, fine: 21, off: 8, gap: 0)
-        XCTAssertEqual(arcs.count, 1)
-        XCTAssertEqual(arcs[0].to, 21.0 / 29.0, accuracy: 0.0001, "the last 8 of 29 are left open")
-    }
-
-    func testNegativeCountsAreTreatedAsNone() {
-        XCTAssertEqual(RingArcs.arcs(broken: -1, attention: 0, fine: 3), [RingArcs.Arc(kind: .fine, from: 0, to: 1)])
-    }
 
     // MARK: - Widget numbers
 

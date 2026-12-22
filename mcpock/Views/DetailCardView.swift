@@ -53,7 +53,6 @@ struct DetailCardView: View {
     @State private var showsAllTools = false
     /// The "Not used in 30 days" and "Hidden" folds under the tools (Part 2).
     @State private var showsUnusedTools = false
-    @State private var showsHiddenTools = false
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
     /// How many days the health strip shows: 7 or 30, kept between cards.
@@ -955,51 +954,6 @@ struct QuietLinkButton: View {
     }
 }
 
-/// A problem box button that copies something ("Ask an agent", "Copy
-/// errors"; 1.5.3), then shows a short Claude-orange "Copied",
-/// like Copy for Claude in Settings > Connect. An overlay, so the button keeps
-/// its width and nothing shifts. Always fills its share of the row.
-private struct CopyFlashButton: View {
-    let title: String
-    let help: String
-    let theme: ThemeColors
-    /// What the flash says ("Copied"; Ask an agent says where it goes).
-    var copiedTitle = "Copied"
-    var prominent = false
-    /// Copies; false when there was nothing to copy (no flash then).
-    let copy: () -> Bool
-    @State private var copied = false
-    @State private var resetTask: Task<Void, Never>?
-
-    var body: some View {
-        CardButton(title: title, help: help, theme: theme, prominent: prominent) {
-            guard copy() else { return }
-            withAnimation(.easeOut(duration: 0.15)) { copied = true }
-            resetTask?.cancel()
-            resetTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(1.6))
-                guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.45)) { copied = false }
-            }
-        }
-        .overlay {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6, style: .continuous).fill(theme.textPrimary)
-                Label(copiedTitle, systemImage: "checkmark")
-                    .font(.system(size: Tokens.typeValue, weight: .medium))
-                    .labelStyle(.titleAndIcon)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(theme.background)
-            }
-            .opacity(copied ? 1 : 0)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-        .accessibilityLabel(copied ? copiedTitle : title)
-    }
-}
-
 /// "+N more" / "Show less" under the card's tools: the same quiet row as
 /// "+n more" under "Used by", text on the left, chevron on the right. Not
 /// private (1.7): the Agents tab's server-list fold reuses it too.
@@ -1101,8 +1055,6 @@ private struct UsedByRow: View {
     /// Flips this agent's switch (opens the sheet); nil when mcpock has no
     /// way to switch it there.
     var flip: (() -> Void)? = nil
-    /// Opens this agent's card in the server's place, and lights it on the map (redesign, 22 Dec 2026).
-    var open: (() -> Void)? = nil
     @State private var isHovered = false
 
     var body: some View {
@@ -1188,15 +1140,12 @@ private struct UsedByRow: View {
 
         if source.path.isEmpty {
             row
-                .contentShape(Rectangle())
-                .onTapGesture { open?() }
         } else {
+            // Right-click: the file's own actions (show in Finder, copy the path).
             row
                 .tokenHover($isHovered)
                 .configPathActions(source.path)
-                .onTapGesture { open?() }
                 .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isButton)
                 .configPathAccessibilityActions(source.path)
         }
     }
@@ -1220,13 +1169,17 @@ struct ToolSwitchRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             Spacer(minLength: 4)
-            if let calls = row.calls, calls > 0 {
-                Text(calls == 1 ? "1 call" : "\(UsageText.compact(calls)) calls")
+            // Hidden in only some agents says so first (review 22 Dec 2026):
+            // its switch is on, so the row must not look plainly on. The
+            // calls stay in the tooltip.
+            if !row.hiddenIn.isEmpty {
+                Text("Hidden in \(CardText.list(row.hiddenIn))")
                     .font(Tokens.noteFont)
                     .foregroundStyle(theme.textTertiary)
                     .lineLimit(1)
-            } else if !row.hiddenIn.isEmpty {
-                Text("Hidden in \(CardText.list(row.hiddenIn))")
+                    .truncationMode(.tail)
+            } else if let calls = row.calls, calls > 0 {
+                Text(calls == 1 ? "1 call" : "\(UsageText.compact(calls)) calls")
                     .font(Tokens.noteFont)
                     .foregroundStyle(theme.textTertiary)
                     .lineLimit(1)

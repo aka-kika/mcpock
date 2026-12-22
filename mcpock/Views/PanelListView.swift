@@ -205,7 +205,6 @@ struct PanelServerList: View {
     let matches: Set<String>?
     @Bindable var panel: PanelState
     let theme: ThemeColors
-    @State private var showsHidden = false
 
     /// A hidden server's row: it is not on the map, so its square is made here.
     static func square(for group: ServerGroup) -> MapModel.Square {
@@ -216,14 +215,15 @@ struct PanelServerList: View {
 
     var body: some View {
         let order = PanelEntry.order(model, groups: groups, pinned: panel.monitor.isPinned)
-        let hidden = panel.monitor.hiddenGroups
-            .filter { group in matches == nil || panel.query.isEmpty || group.name.localizedStandardContains(panel.query) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let hidden = PanelState.hiddenListed(panel.monitor.hiddenGroups, query: panel.query)
+        let hiddenOpen = panel.showsHidden || matches != nil
+        let changed = panel.changedRows()
         let keep: (PanelEntry) -> Bool = { matches?.contains($0.id) ?? true }
         let needs = order.needs.filter(keep)
         let rest = order.rest.filter(keep)
         let off = order.off.filter(keep)
         let offOpen = panel.showsTurnedOff || matches != nil
+        ScrollViewReader { proxy in
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: Tokens.rowGap) {
                 ForEach(needs) { row($0) }
@@ -241,16 +241,36 @@ struct PanelServerList: View {
                 }
                 // Hidden servers wait here, not in Settings (22 Dec 2026).
                 if !hidden.isEmpty {
-                    HiddenFold(count: hidden.count, isOpen: showsHidden, theme: theme) { showsHidden.toggle() }
-                    if showsHidden {
-                        ForEach(hidden) { group in
+                    HiddenFold(count: hidden.count, isOpen: hiddenOpen, theme: theme) { panel.showsHidden.toggle() }
+                    if hiddenOpen {
+                        // Their own ids: the same id as the row the server gets
+                        // back in the list kept this dimmed drawing there
+                        // after "Show in the list" (VM check, 22 Dec 2026).
+                        ForEach(hidden, id: \.name) { group in
                             PanelServerRow(entry: PanelEntry(square: Self.square(for: group), isOff: true), group: group,
                                            connector: nil, onlineAgent: nil, panel: panel, theme: theme)
+                                .id("hidden|" + group.name)
                         }
                     }
                 }
-                if needs.isEmpty && rest.isEmpty && off.isEmpty {
-                    Text(matches == nil ? "No servers yet." : "Nothing matches \u{201C}\(panel.query)\u{201D}")
+                // What was added, removed or changed in the last 7 days,
+                // behind one line at the very end (1.21, Kika's pick).
+                if !changed.isEmpty {
+                    ChangedFold(count: changed.count, isOpen: panel.showsChanged, theme: theme) {
+                        panel.showsChanged.toggle()
+                    }
+                    if panel.showsChanged {
+                        ForEach(changed) { change in
+                            let group = panel.monitor.visibleGroups.first {
+                                HealthMonitor.normalizedName($0.name) == change.id
+                            }
+                            ChangedRow(row: change, group: group, theme: theme,
+                                       select: group.map { group in { panel.show(square: MapModel.serverID(group.name)) } })
+                        }
+                    }
+                }
+                if needs.isEmpty && rest.isEmpty && off.isEmpty && (matches == nil || hidden.isEmpty) {
+                    Text(emptyText(hasHidden: !panel.monitor.hiddenGroups.isEmpty))
                         .font(Tokens.noteFont)
                         .foregroundStyle(theme.textTertiary)
                         .padding(.horizontal, Tokens.rowPadding)
@@ -261,6 +281,21 @@ struct PanelServerList: View {
             .padding(.vertical, 8)
         }
         .panelScrollIndicators()
+        // The arrow keys can land on a row out of sight: bring it in.
+        .onChange(of: panel.mapSelection) { _, selection in
+            guard case .square(let id)? = selection else { return }
+            proxy.scrollTo(id)
+        }
+        }
+    }
+
+    /// The list is empty: still checking, everything hidden, or a search
+    /// that matched nothing.
+    private func emptyText(hasHidden: Bool) -> String {
+        let needle = panel.query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !needle.isEmpty { return "Nothing matches \u{201C}\(needle)\u{201D}" }
+        if !panel.monitor.hasCompletedFirstPass { return "Looking for servers\u{2026}" }
+        return hasHidden ? "Every server is hidden." : "No servers yet."
     }
 
     private func row(_ entry: PanelEntry) -> some View {
@@ -294,6 +329,13 @@ struct PanelServerRow: View {
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let group, !(panel.asks?.asks(for: group.name).isEmpty ?? true) {
+                    Circle()
+                        .fill(theme.textSecondary)
+                        .frame(width: 6, height: 6)
+                        .help("An agent asks you about this server: open its card")
+                        .accessibilityLabel("An agent asks you about it")
+                }
                 if let group, panel.monitor.isPinned(group.name) {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 9))
@@ -319,6 +361,7 @@ struct PanelServerRow: View {
         .contextMenu {
             if let group {
                 ServerContextMenu(group: group, isPinned: panel.monitor.isPinned(group.name),
+                                  isHidden: panel.monitor.isHidden(group.name),
                                   actions: panel.rowActions(for: group.name))
             }
         }
@@ -388,8 +431,8 @@ struct PanelServerRow: View {
     }
 }
 
-/// "Hidden · 3": the servers she hid, folded at the end of the list. Right-click
-/// one to show it in the list again.
+/// "Hidden · 3": the servers she hid, folded at the end of the list.
+/// Right-click one, "Show in the list", to bring it back.
 struct HiddenFold: View {
     let count: Int
     let isOpen: Bool

@@ -200,6 +200,20 @@ final class UsageStore {
         return out
     }
 
+    /// Every server's calls over the last `days` days, by its normalized
+    /// name, every agent's records together: one pass over the records (the
+    /// widgets' most used servers). Nil until real counts exist.
+    func totals(days: Int, now: Date = Date()) -> [String: Int]? {
+        guard hasCounts, days > 0 else { return nil }
+        let first = Self.dayIndex(for: now) - (days - 1)
+        var out: [String: Int] = [:]
+        for (key, perDay) in buckets {
+            let sum = perDay.reduce(0) { $0 + ($1.key >= first ? $1.value : 0) }
+            if sum > 0 { out[key.server, default: 0] += sum }
+        }
+        return out
+    }
+
     /// The day of `server`'s first call on record, across every agent's
     /// records: the same records `count(server:agents:window:)` adds up, so a
     /// card's "91 since Oct 18" pairs a count with its own first day (review

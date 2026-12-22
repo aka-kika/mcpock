@@ -1,16 +1,12 @@
 import Foundation
 
-/// The live map (redesign, 22 Dec 2026, Kika's pick from the floating
-/// prototype: "I love it it's wayyyy better ... the map is good enough").
-/// The panel shows the agents on the left and every server as a small logo
-/// square on the right; a line joins an agent to each server it declares.
-/// Servers an agent has only inside project folders, the claude.ai account's
-/// connectors and the servers she typed for an agent managed online stand in
-/// small labeled groups under the main squares, never as agents of their own
-/// (her word on folders under Claude Code: "it's cluster").
+/// Everything the panel's one list holds (22 Dec 2026): every server, the
+/// claude.ai account's connectors and the servers she typed for an agent
+/// managed online, each with the agents that declare it and the project
+/// folders it lives in, and what needs her, in order. It began as the model
+/// of a map view; the panel draws it as one list (`PanelServerList`).
 ///
-/// Pure, so `MapModelTests` covers what goes where. Since Kika's pick of
-/// 22 Dec 2026 the panel draws it as one list (`PanelServerList`).
+/// Pure, so `MapModelTests` covers what goes where.
 struct MapModel: Equatable, Sendable {
     enum AgentKind: Equatable, Sendable {
         /// An agent with a config file on this Mac.
@@ -258,59 +254,9 @@ struct MapModel: Equatable, Sendable {
         for folder in group.sources.compactMap(\.folder) where !seen.contains(folder) { seen.append(folder) }
         return seen
     }
-
-    /// Every server declared in this folder, also those standing in another
-    /// folder's block.
-    func squares(inFolder path: String) -> [Square] {
-        orderedSquares.filter { $0.folders.contains(path) }
-    }
-
-    // MARK: - What a press lights up
-
-    /// The squares and agents that stay lit while `selection` is pressed;
-    /// nil when nothing is (everything is lit).
-    func lit(_ selection: MapSelection?) -> (agents: Set<String>, squares: Set<String>)? {
-        guard let selection else { return nil }
-        switch selection {
-        case .agent(let id):
-            return ([id], Set(agents.first { $0.id == id }?.squares ?? []))
-        case .square(let id):
-            return (Set(squares[id]?.agents ?? []), [id])
-        case .folder(let path):
-            let inFolder = squares(inFolder: path)
-            return (Set(inFolder.flatMap(\.agents)), Set(inFolder.map(\.id)))
-        }
-    }
-
-    /// The lines to draw: every line of a pressed thing, else only those to a
-    /// square that needs her.
-    func lines(for selection: MapSelection?) -> [(agent: String, square: String, lit: Bool)] {
-        let lit = self.lit(selection)
-        var out: [(String, String, Bool)] = []
-        for agent in agents {
-            for id in agent.squares {
-                guard let square = squares[id] else { continue }
-                let on: Bool
-                if let lit {
-                    switch selection {
-                    case .agent(let a)?: on = a == agent.id
-                    case .square(let s)?: on = s == id
-                    case .folder?: on = lit.squares.contains(id)
-                    case nil: on = false
-                    }
-                } else {
-                    on = false
-                }
-                if on || square.needsYou { out.append((agent.id, id, on)) }
-            }
-        }
-        return out
-    }
 }
 
-/// What she pressed on the map: its card opens beside the panel.
+/// The list row whose card is open beside the panel.
 enum MapSelection: Equatable, Hashable, Sendable {
-    case agent(String)
     case square(String)
-    case folder(String)
 }

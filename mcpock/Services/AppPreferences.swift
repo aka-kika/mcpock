@@ -143,8 +143,6 @@ enum AppPreferences {
         defaults.set(text, forKey: differsAcknowledgedKey)
     }
 
-    /// The panel's attention toggle (`PanelFilter.rawValue`), remembered between
-    /// opens and launches (v1.5).
     /// What the menu bar item shows beside the icon (1.21): `MenuBarShows`.
     static let menuBarShowsKey = "menuBarShows"
 
@@ -154,9 +152,6 @@ enum AppPreferences {
 
     /// How many days a card's health strip shows (1.21): 7 or 30.
     static let healthSpanKey = "healthSpan"
-    static let panelFilterKey = "panelFilter"
-    /// The server list's order (1.19): `PanelSort`'s raw value.
-    static let panelSortKey = "panelSort"
 
     /// Local port -> the `.app` seen serving it (2026-10-16).
     static let hostAppPortsKey = "hostAppPorts"
@@ -379,7 +374,7 @@ enum ProbeInterval: Int, CaseIterable, Identifiable {
 
 /// The rename to mcpock (1.6.0): a one-time copy of every known preference
 /// from the old app's persistent domain, so the user's pins, hidden/paused
-/// servers, marked-as-intended notes, theme, check interval and panel filter
+/// servers, marked-as-intended notes, theme, check interval
 /// come over on their own. Never touches or deletes the
 /// old domain: the "read, never write" rule applies here too.
 enum SettingsMigration {
@@ -395,7 +390,6 @@ enum SettingsMigration {
         AppPreferences.pausedServersKey,
         AppPreferences.pinnedServersKey,
         AppPreferences.differsAcknowledgedKey,
-        AppPreferences.panelFilterKey,
         AppPreferences.probeIntervalKey,
         AppPreferences.usageWindowKey,
     ]

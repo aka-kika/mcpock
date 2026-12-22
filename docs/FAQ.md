@@ -71,7 +71,9 @@ colour, in place of its own pick. The files stay on your Mac.
 
 **Hidden servers?**
 Still checked, just not listed. A hidden server that breaks comes back to the
-panel until it works again. Change it in Settings > Servers.
+panel until it works again. Hidden servers wait in the **Hidden** fold at the
+end of the list: right-click one and choose **Show in the list** to bring it
+back.
 
 ## Uninstalling
 

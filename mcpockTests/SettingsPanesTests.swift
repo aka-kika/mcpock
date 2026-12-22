@@ -23,49 +23,6 @@ final class SettingsPanesTests: XCTestCase {
 
     // MARK: - Show as
 
-    func testResolveMapsTheTwoFlagsToOnePosition() {
-        XCTAssertEqual(ServerVisibility.resolve(pinned: false, hidden: false), .shown)
-        XCTAssertEqual(ServerVisibility.resolve(pinned: true, hidden: false), .pinned)
-        XCTAssertEqual(ServerVisibility.resolve(pinned: false, hidden: true), .hidden)
-        XCTAssertEqual(ServerVisibility.resolve(pinned: true, hidden: true), .pinned,
-                       "pinned wins over a stale hidden flag: the panel shows a pinned row")
-    }
-
-    func testSetVisibilityMovesBetweenAllThreePositions() {
-        let monitor = HealthMonitor(defaults: defaults)
-        XCTAssertEqual(monitor.visibility(of: "reed-md"), .shown)
-
-        monitor.setVisibility(.pinned, name: "reed-md")
-        XCTAssertEqual(monitor.visibility(of: "reed-md"), .pinned)
-        XCTAssertTrue(monitor.isPinned("reed-md"))
-        XCTAssertFalse(monitor.isHidden("reed-md"))
-
-        monitor.setVisibility(.hidden, name: "reed-md")
-        XCTAssertEqual(monitor.visibility(of: "reed-md"), .hidden)
-        XCTAssertFalse(monitor.isPinned("reed-md"), "hiding unpins")
-        XCTAssertTrue(monitor.isHidden("reed-md"))
-
-        monitor.setVisibility(.shown, name: "reed-md")
-        XCTAssertEqual(monitor.visibility(of: "reed-md"), .shown)
-        XCTAssertFalse(monitor.isPinned("reed-md"))
-        XCTAssertFalse(monitor.isHidden("reed-md"))
-        XCTAssertTrue(AppPreferences.loadHiddenServers(from: defaults).isEmpty)
-        XCTAssertTrue(AppPreferences.loadPinnedServers(from: defaults).isEmpty)
-    }
-
-    func testShownFromPinnedClearsOnlyThePin() {
-        let monitor = HealthMonitor(defaults: defaults)
-        monitor.setVisibility(.pinned, name: "waypoint")
-        monitor.setVisibility(.shown, name: "waypoint")
-        XCTAssertEqual(monitor.visibility(of: "waypoint"), .shown)
-        XCTAssertEqual(AppPreferences.loadPinnedServers(from: defaults), [])
-    }
-
-    func testSummaryLine() {
-        XCTAssertEqual(ServerVisibility.summary(total: 19, pinned: 5, hidden: 1), "19 servers · 5 pinned · 1 hidden")
-        XCTAssertEqual(ServerVisibility.summary(total: 1, pinned: 0, hidden: 0), "1 server · 0 pinned · 0 hidden")
-    }
-
     // MARK: - Agents
 
     private func group(_ name: String, sources: [(agent: String, path: String)]) -> ServerGroup {

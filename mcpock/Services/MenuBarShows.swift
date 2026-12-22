@@ -65,8 +65,8 @@ enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
     static let settingTitle = "Menu bar"
 
     /// VoiceOver, after the icon's own label: ", 2 need you", ", 4 of 6 fine".
-    func spoken(for groups: [ServerGroup]) -> String {
-        guard let text = text(for: groups) else { return "" }
+    func spoken(for groups: [ServerGroup], others: Int = 0) -> String {
+        guard let text = text(for: groups, others: others) else { return "" }
         switch self {
         case .icon: return ""
         case .needsYou: return ", \(text) need\(text == "1" ? "s" : "") you"

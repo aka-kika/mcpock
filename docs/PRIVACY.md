@@ -100,7 +100,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   On a new install they are off until you turn on **Usage counts** in
   Settings > General. An install from before 1.13, when counting was the
   default, that never touched the setting kept counting. Turning them off
-  stops the reading.
+  stops the reading, and the desktop widget stops showing calls at once.
 - **A server's health by day, kept on this Mac.** For the Health part of a
   card, mcpock writes down after each check how every server did that day:
   fine, slow or broken, a short reason with keys hidden (the same words the
@@ -108,8 +108,10 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   Support/mcpock/health.json`, readable only by you, and days older than 90
   are dropped. For "Changed this week" mcpock remembers, in its preferences,
   which agent has which server and what was added, removed or changed in the
-  last 30 days: server names, agent names and a count such as "2 new tools".
-  Never a command, an address, a key or a tool's name. Nothing is sent.
+  last 30 days: server names, agent names and a count such as "2 new tools"
+  (to tell one tool change from the next it keeps a short fingerprint, not
+  the names). Never a command, an address, a key or a tool's name. Nothing is
+  sent.
 - **Session logs, read only.** To spot a server lost in an open Claude Code
   session, mcpock reads `~/.claude/sessions/*.json` (which sessions run, and
   in which folder) and those sessions' lines in Claude Code's own MCP logs

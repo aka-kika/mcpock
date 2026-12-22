@@ -19,6 +19,7 @@ change asks again.
 | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` | JSON |
 | Cursor | `~/.cursor/mcp.json` | JSON |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` | JSON |
+| Devin Desktop | `~/.config/devin/mcp_config.json` (read only for now) | JSON |
 | Antigravity | `~/.gemini/config/mcp_config.json` | JSON |
 | Cline | `~/Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json` | JSON |
 | Continue | `~/.continue/config.json` | JSON |
@@ -56,8 +57,8 @@ own computers; its settings file holds at most their names, so mcpock lists
 those under Grok Bot and never starts them. Nothing on this Mac lists the rest,
 so Grok Bot is listed in Settings > Agents once installed (its app or
 `~/.grokbot`), and with an empty list it reads **Not visible here**: check its
-connectors in Grok Bot's own settings. It joins the panel's Agents tab only
-when it has names to list. A remote server
+connectors in Grok Bot's own settings. Its servers join the panel's list
+only when it has names to list. A remote server
 written as `serverUrl` (Antigravity, Windsurf) is read like `url`. **Muse Code** is Meta's terminal agent; its
 project file is a `.mcp.json`, the file Claude Code reads too. The **Muse** app is another thing: it runs on
 a cloud computer of Meta's and keeps its connectors there, also the custom ones, so nothing on this Mac lists

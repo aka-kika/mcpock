@@ -126,6 +126,7 @@ final class GlassPanelController: NSObject {
         withObservationTracking {
             _ = monitor.aggregate
             _ = monitor.menuBarText
+            _ = monitor.attentionColor
             _ = state.asks?.hasWaiting
         } onChange: { [weak self] in
             Task { @MainActor in

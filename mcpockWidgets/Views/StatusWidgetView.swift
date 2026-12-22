@@ -29,7 +29,7 @@ struct StatusWidgetView: View {
     private func content(_ s: MCPockWidgetSnapshot) -> some View {
         switch family {
         case .systemMedium: medium(s)
-        case .systemLarge, .systemExtraLarge: large(s)
+        case .systemLarge: large(s)
         default: small(s)
         }
     }
@@ -50,6 +50,11 @@ struct StatusWidgetView: View {
         let word = p.status.prefix(1).uppercased() + p.status.dropFirst()
         guard let agent = p.agents?.first else { return word }
         return "\(word) in \(agent)"
+    }
+
+    /// "1 server", "40 servers".
+    static func count(_ n: Int, _ word: String) -> String {
+        "\(n) \(word)\(n == 1 ? "" : "s")"
     }
 
     static func short(_ n: Int) -> String {
@@ -89,7 +94,7 @@ struct StatusWidgetView: View {
                     .lineLimit(1)
             }
             Text(first != nil ? (s.problemCount == 1 ? "needs you" : "and \(s.problemCount - 1) more need you")
-                 : "\(servers(s)) servers")
+                 : Self.count(servers(s), "server"))
                 .font(.system(size: 11))
                 .foregroundStyle(grey)
                 .padding(.leading, 14)
@@ -99,7 +104,7 @@ struct StatusWidgetView: View {
                 CallsDots(days: Array(days.suffix(22)), scheme: scheme)
                     .frame(height: 34)
                 HStack {
-                    (Text(Self.short(s.callsThisMonth ?? 0)).fontWeight(.semibold) + Text(" calls").foregroundColor(grey))
+                    (Text(Self.short(s.callsThisMonth ?? 0)).fontWeight(.semibold) + Text(s.callsThisMonth == 1 ? " call" : " calls").foregroundColor(grey))
                     Spacer()
                     Text("30 days").foregroundStyle(grey)
                 }
@@ -107,7 +112,7 @@ struct StatusWidgetView: View {
                 .padding(.top, 5)
             } else {
                 Text(s.isStale(now: entry.date) ? "Not checked lately"
-                     : s.toolCount.map { "\($0) tools" } ?? "\(servers(s)) servers")
+                     : s.toolCount.map { Self.count($0, "tool") } ?? Self.count(servers(s), "server"))
                     .font(.system(size: 11))
                     .foregroundStyle(grey)
             }
@@ -139,7 +144,8 @@ struct StatusWidgetView: View {
                     .foregroundStyle(grey)
                     .lineLimit(1)
             } else {
-                Text("servers answer")
+                Text(!s.firstCheckDone ? (servers(s) == 1 ? "server" : "servers")
+                     : servers(s) == 1 ? "server answers" : "servers answer")
                     .font(.system(size: 12))
                     .foregroundStyle(grey)
                     .padding(.top, 4)
@@ -148,7 +154,7 @@ struct StatusWidgetView: View {
     }
 
     private func countsLine(_ s: MCPockWidgetSnapshot) -> some View {
-        Text([s.toolCount.map { "\($0) tools" }, "\(s.agentCount ?? s.agents.count) agents"]
+        Text([s.toolCount.map { Self.count($0, "tool") }, Self.count(s.agentCount ?? s.agents.count, "agent")]
                 .compactMap { $0 }.joined(separator: " \u{00B7} "))
             .font(.system(size: 11))
             .foregroundStyle(grey)

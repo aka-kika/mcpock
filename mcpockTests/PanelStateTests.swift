@@ -1,8 +1,8 @@
 import XCTest
 @testable import mcpock
 
-/// Panel state that must behave without a window: arrow-key stepping, the
-/// remembered attention toggle, the search field, and Hide with its 5 s Undo. Each test uses its own
+/// Panel state that must behave without a window: the arrow keys along the
+/// one list, the search field, and Hide with its 5 s Undo and its way back. Each test uses its own
 /// defaults suite (the test host is the app; `.standard` is the real prefs).
 @MainActor
 final class PanelStateTests: XCTestCase {
@@ -24,25 +24,6 @@ final class PanelStateTests: XCTestCase {
         PanelState(monitor: HealthMonitor(defaults: defaults), defaults: defaults)
     }
 
-    // MARK: - Sort (1.19)
-
-    func testTheSortIsByNameUntilShePicksAndIsRemembered() {
-        let state = makeState()
-        XCTAssertEqual(state.sort, .name, "today's order stays the default")
-        state.sort = .calls
-        XCTAssertEqual(defaults.string(forKey: AppPreferences.panelSortKey), "calls")
-        XCTAssertEqual(makeState().sort, .calls, "the next launch keeps her pick")
-    }
-
-    func testCallsCannotOrderTheListWhileTheyAreNotCounted() {
-        let state = makeState()
-        state.sort = .calls
-        AppPreferences.saveUsageWindow(.off, to: defaults)
-        XCTAssertFalse(state.canSortByCalls)
-        XCTAssertEqual(state.activeSort, .name, "Usage off: the list keeps its name order, her pick waits")
-        XCTAssertEqual(state.sort, .calls)
-    }
-
     func testArrowKeysStepAndStopAtTheEnds() {
         let names = ["a", "b", "c"]
         XCTAssertEqual(PanelState.nextSelection(in: names, from: "a", by: 1), "b")
@@ -56,92 +37,6 @@ final class PanelStateTests: XCTestCase {
         XCTAssertEqual(PanelState.nextSelection(in: ["a", "b"], from: "gone", by: -1), "a",
                        "a selection that left the list restarts at the top")
         XCTAssertNil(PanelState.nextSelection(in: [String](), from: nil, by: 1))
-    }
-
-    func testAttentionToggleIsRemembered() {
-        let state = makeState()
-        XCTAssertEqual(state.filter, .all, "first launch shows everything")
-        state.toggleNeedsYou()
-        XCTAssertEqual(state.filter, .problems)
-        XCTAssertEqual(defaults.string(forKey: AppPreferences.panelFilterKey), "problems")
-        XCTAssertEqual(makeState().filter, .problems, "survives a relaunch")
-        state.toggleNeedsYou()
-        XCTAssertEqual(state.filter, .all, "pressing it again goes back to All")
-        XCTAssertEqual(makeState().filter, .all)
-    }
-
-    /// Round 1 had a Pinned chip; a saved "pinned" must not break the panel.
-    func testSavedPinnedFilterReadsBackAsAll() {
-        defaults.set("pinned", forKey: AppPreferences.panelFilterKey)
-        XCTAssertEqual(makeState().filter, .all)
-    }
-
-    /// Something broken switches the panel to Needs you: on open, and on the
-    /// first open after launch once the results arrive. A toggle she pressed in
-    /// this panel session always wins.
-    func testJumpToNeedsYouOnlyWhenBrokenAndNotPickedByHand() {
-        // r3 1228: the panel's own jump is undone once nothing needs her; her own choice never is.
-        XCTAssertTrue(PanelState.shouldReturnToAll(didJump: true, filter: .problems, userPickedFilter: false, needsYouCount: 0))
-        XCTAssertFalse(PanelState.shouldReturnToAll(didJump: true, filter: .problems, userPickedFilter: false, needsYouCount: 1))
-        XCTAssertFalse(PanelState.shouldReturnToAll(didJump: false, filter: .problems, userPickedFilter: false, needsYouCount: 0))
-        XCTAssertFalse(PanelState.shouldReturnToAll(didJump: true, filter: .problems, userPickedFilter: true, needsYouCount: 0))
-        XCTAssertTrue(PanelState.shouldJumpToNeedsYou(hasBroken: true, filter: .all, userPickedFilter: false))
-        XCTAssertFalse(PanelState.shouldJumpToNeedsYou(hasBroken: false, filter: .all, userPickedFilter: false))
-        XCTAssertFalse(PanelState.shouldJumpToNeedsYou(hasBroken: true, filter: .problems, userPickedFilter: false))
-        XCTAssertFalse(PanelState.shouldJumpToNeedsYou(hasBroken: true, filter: .all, userPickedFilter: true),
-                       "her own choice wins for the rest of the panel session")
-    }
-
-    func testPickedFilterResetsWhenThePanelOpensAgain() {
-        let state = makeState()
-        state.panelOpened()
-        XCTAssertFalse(state.userPickedFilter)
-        state.toggleNeedsYou()
-        XCTAssertTrue(state.userPickedFilter)
-        state.panelClosed()
-        state.panelOpened()
-        XCTAssertFalse(state.userPickedFilter, "a new panel session may jump again")
-        state.panelClosed()
-    }
-
-    /// Review 2026-10-16 #11: the automatic jump to Needs you is not her
-    /// choice, so once nothing is broken the next open shows her own filter.
-    func testAutoJumpDoesNotStickAfterRecovery() async {
-        let monitor = HealthMonitor(defaults: defaults)
-        let config = ServerConfig(id: "Test:a", name: "a", source: ServerSource(label: "Test"), projectPath: nil,
-                                  transport: .stdio, command: "a", args: [], env: [:], url: nil, headers: [:])
-        let broken = BrokenSwitch()
-        monitor.discover = { [config] }
-        monitor.probe = { _, _ in
-            broken.isOn ? ProbeResult(state: .broken, failureReason: "down", tools: nil)
-                        : ProbeResult(state: .healthy, failureReason: nil, tools: [])
-        }
-        await monitor.reloadConfigs()
-        for _ in 0..<HealthMonitor.failureThreshold { await monitor.refreshNow(force: true) }
-        let state = PanelState(monitor: monitor, defaults: defaults)
-        state.panelOpened()
-        XCTAssertEqual(state.filter, .problems, "jumps while something is broken")
-        state.panelClosed()
-
-        broken.isOn = false
-        await monitor.refreshNow(force: true)
-        state.panelOpened()
-        XCTAssertEqual(state.filter, .all, "back to her own filter once it recovered")
-        state.panelClosed()
-    }
-
-    /// Round 8: the Agents tab starts with every agent closed; the one she
-    /// opens stays open across panel closes and opens (this app session).
-    func testOpenAgentIsKeptBetweenPanelOpens() {
-        let state = makeState()
-        state.panelOpened()
-        XCTAssertNil(state.expandedAgent, "nothing starts open")
-        state.toggleAgent("Grok", in: [])
-        XCTAssertEqual(state.expandedAgent, "Grok")
-        state.panelClosed()
-        state.panelOpened()
-        XCTAssertEqual(state.expandedAgent, "Grok", "still open on the next open")
-        state.panelClosed()
     }
 
     // MARK: - Search
@@ -244,33 +139,82 @@ final class PanelStateTests: XCTestCase {
         XCTAssertFalse(state.monitor.isHidden("waypoint"))
     }
 
-    /// Round 5: the Agents tab opens the card itself, so switching tabs drops
-    /// the other tab's selection and card instead of carrying them over.
-    func testSwitchingTabsClearsTheSelection() {
-        let state = makeState()
-        state.selectedName = "reed-md"
-        state.isCardOpen = true
-        state.tab = .servers
-        XCTAssertNil(state.selectedName)
-        XCTAssertFalse(state.isCardOpen)
-        state.selectedName = "waypoint"
-        state.tab = .servers
-        XCTAssertEqual(state.selectedName, "waypoint", "picking the tab that is already showing changes nothing")
+    // MARK: - The one list (22 Dec 2026)
+
+    private nonisolated static func config(_ name: String) -> ServerConfig {
+        ServerConfig(id: "Code:\(name)", name: name, source: .code, projectPath: nil, transport: .stdio,
+                     command: "\(name)-mcp", args: [], env: [:], url: nil, headers: [:])
     }
 
-    /// 1.5.4 ("by default it should open on the Agents tab, more
-    /// impressive"): a fresh launch shows Agents. Not saved, so a tab she
-    /// picks lasts until the app quits.
-    func testThePanelOpensOnTheAgentsTab() {
-        XCTAssertEqual(makeState().tab, .agents)
+    /// A panel over three servers, "broken" not answering.
+    private func listedState() async -> PanelState {
+        let monitor = HealthMonitor(defaults: defaults)
+        monitor.discover = { ["alpha", "broken", "zeta"].map { Self.config($0) } }   // never scans this Mac
+        monitor.probe = { config, _ in
+            config.name == "broken" ? ProbeResult(state: .broken, failureReason: "Could not start", tools: [])
+                : ProbeResult(state: .healthy, failureReason: nil, tools: [MCPToolInfo(name: "\(config.name)_tool", description: "")])
+        }
+        await monitor.refreshAll()
+        return PanelState(monitor: monitor, defaults: defaults)
     }
-}
 
-private final class BrokenSwitch: @unchecked Sendable {
-    private let lock = NSLock()
-    private var on = true
-    var isOn: Bool {
-        get { lock.withLock { on } }
-        set { lock.withLock { on = newValue } }
+    /// The keys walk the list as it is drawn: what needs her first, then the rest by name.
+    func testTheKeysFollowTheListsOrder() async {
+        let state = await listedState()
+        XCTAssertEqual(state.listIDs, ["s:broken", "s:alpha", "s:zeta"])
+        state.moveSelection(by: 1)
+        XCTAssertEqual(state.selectedName, "broken", "the first key lands on the first row")
+        XCTAssertTrue(state.isCardOpen, "the open card is the selection")
+        state.moveSelection(by: 1)
+        XCTAssertEqual(state.selectedName, "alpha")
+        state.moveSelection(by: 1)
+        state.moveSelection(by: 1)
+        XCTAssertEqual(state.selectedName, "zeta", "no wrap past the end")
+    }
+
+    /// A search keeps the open card while its row still matches, and closes
+    /// it when the row leaves the list (it closed on every letter before).
+    func testASearchClosesTheCardOnlyWhenItsRowLeaves() async {
+        let state = await listedState()
+        state.show(square: "s:alpha")
+        state.query = "al"
+        XCTAssertTrue(state.isCardOpen, "alpha still matches")
+        XCTAssertEqual(state.listIDs, ["s:alpha"])
+        state.query = "alpha_tool"
+        XCTAssertTrue(state.isCardOpen, "a tool's name matches too")
+        state.query = "zeta"
+        XCTAssertFalse(state.isCardOpen, "the row left: its card goes")
+    }
+
+    /// A hidden server comes back from its right-click menu, any time.
+    func testAHiddenServerCanBeShownAgain() async {
+        let state = await listedState()
+        state.hide("zeta")
+        XCTAssertFalse(state.listIDs.contains("s:zeta"))
+        state.showsHidden = true
+        XCTAssertEqual(state.listIDs.last, "s:zeta", "the Hidden fold, open, is at the end")
+        state.unhide("zeta")
+        XCTAssertFalse(state.monitor.isHidden("zeta"))
+        XCTAssertNil(state.undoHideName, "nothing left to undo")
+        XCTAssertTrue(state.listIDs.contains("s:zeta"))
+    }
+
+    /// Shown again, a server is drawn as before: not dimmed, not "Off".
+    func testAServerShownAgainIsNotOff() async {
+        let state = await listedState()
+        state.hide("zeta")
+        state.unhide("zeta")
+        let order = PanelEntry.order(state.mapModel, groups: state.groupsByName, pinned: state.monitor.isPinned)
+        let zeta = (order.rest + order.off).first { $0.name == "zeta" }
+        XCTAssertEqual(zeta?.isOff, false)
+        XCTAssertEqual(state.groupsByName["zeta"]?.isOffEverywhere, false)
+    }
+
+    /// A search finds a hidden server too, by its tools as well as its name.
+    func testASearchFindsAHiddenServer() async {
+        let state = await listedState()
+        state.hide("zeta")
+        state.query = "zeta_tool"
+        XCTAssertEqual(state.listIDs, ["s:zeta"])
     }
 }

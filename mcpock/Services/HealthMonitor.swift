@@ -135,7 +135,7 @@ final class HealthMonitor {
     /// scan-only file already there. A first install asks for each one.
     private var seedsScanFiles: Bool
     /// Normalized names the user pinned to the top of the panel (v1.5). Read by
-    /// the views as `pinnedNames` and handed to `PanelSections.build`.
+    /// the views as `pinnedNames`; pinned rows come first in the list.
     private(set) var pinnedNames: Set<String>
     /// "Mark as intended" (1.5.2): normalized name -> the fingerprints of
     /// the launch targets she acknowledged. Never pruned: an entry whose setups
@@ -604,11 +604,13 @@ final class HealthMonitor {
         history.prune(now: now)
         guard history != healthHistory else { return }
         healthHistory = history
-        guard let url = healthHistoryURL, let data = try? history.data() else { return }
-        // One write after the other, off the main thread.
+        guard let url = healthHistoryURL else { return }
+        // One write after the other, encoded and written off the main
+        // thread (the 90 days are rewritten after every check).
         let earlier = healthSave
         healthSave = Task.detached(priority: .utility) {
             await earlier?.value
+            guard let data = try? history.data() else { return }
             try? StatusWriter.ensurePrivateDirectory(url.deletingLastPathComponent())
             try? StatusWriter.writePrivate(data, to: url)
         }
@@ -705,6 +707,15 @@ final class HealthMonitor {
         menuBarShows = AppPreferences.loadMenuBarShows(from: defaults)
     }
 
+    /// The colour of what needs her, as Settings > General has it: the Glass
+    /// icon redraws when it changes, and the widgets get it at once.
+    private(set) var attentionColor: AttentionColor = .current
+
+    func attentionColorChanged() {
+        attentionColor = .current
+        statusDidChange()
+    }
+
     /// The number beside the menu bar icon, or nil for the icon alone.
     var menuBarText: String? { menuBarShows.text(for: visibleGroups, others: otherNeedsYou) }
     /// What needs her besides the servers: claude.ai connectors and typed
@@ -712,7 +723,7 @@ final class HealthMonitor {
     /// number is the map's Needs you count (22 Dec 2026).
     var otherNeedsYou = 0
     /// The same for VoiceOver, to add to the icon's label.
-    var menuBarSpoken: String { menuBarShows.spoken(for: visibleGroups) }
+    var menuBarSpoken: String { menuBarShows.spoken(for: visibleGroups, others: otherNeedsYou) }
 
     /// The icon follows what the panel lists (review 2026-10-16 #5): a hidden
     /// server counts only while it is broken, and then the panel lists it too.

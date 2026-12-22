@@ -1,21 +1,6 @@
 import AppKit
 import Observation
 
-/// The panel's two tabs (v1.5 header segment).
-enum PanelTab: String, CaseIterable, Identifiable {
-    case servers
-    case agents
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .servers: return "Servers"
-        case .agents: return "Agents"
-        }
-    }
-}
-
 /// What the panel is showing and what is selected, shared by the list, the
 /// keyboard handler and (Phase 3) the detail card window. It lives on the app, not
 /// on `MenuBarPanelView`: the panel view is rebuilt on every theme change
@@ -36,37 +21,6 @@ final class PanelState {
     /// The server a notification asked to show, once the panel is up.
     @ObservationIgnored var serverToOpen: String?
 
-    /// Agents first (1.5.4): the most telling view. Every time the panel
-    /// opens it starts there (22 Nov, Kika: "opens on agents default not
-    /// servers tab"); the tab she picks lasts while the panel stays open.
-    var tab: PanelTab = .agents {
-        // Each tab has its own list, so a selection (and its card) never carries
-        // over: the Servers tab's row may not be in the open agent, and back.
-        didSet {
-            guard tab != oldValue else { return }
-            closeCard()
-            selectedName = nil
-            selectedAgent = nil
-        }
-    }
-    /// The footer's attention toggle: pressed is Needs you, unpressed is All.
-    /// Remembered between opens and launches when she sets it by hand. Shared by
-    /// both tabs (round 5): pressed, the Agents tab keeps only agents with a
-    /// problem and lists only their problem servers.
-    var filter: PanelFilter {
-        didSet {
-            guard !isAutoFiltering else { return }
-            defaults.set(filter.rawValue, forKey: AppPreferences.panelFilterKey)
-        }
-    }
-    /// The server list's order (1.19): by name as always, or the least
-    /// called first. Hers to pick, and remembered.
-    var sort: PanelSort {
-        didSet {
-            guard sort != oldValue else { return }
-            defaults.set(sort.rawValue, forKey: AppPreferences.panelSortKey)
-        }
-    }
     /// The search text. Only ever non-empty while the search field is open: a
     /// closed field must never filter the list out of sight.
     var query = "" {
@@ -80,25 +34,14 @@ final class PanelState {
     var selectedName: String? {
         didSet {
             guard selectedName != oldValue else { return }
-            if selectedName != nil { selectedAgent = nil }
             // The map follows a server picked any other way (a key, an agent's ask).
             if let name = selectedName, mapSelection != .square(MapModel.serverID(name)) {
                 mapSelection = .square(MapModel.serverID(name))
             }
             isComparing = false
             cancelSwitch()
-            // A server the arrow keys landed on but the fold is hiding: unfold
-            // its agent so the row (and the scroll that follows) has something
-            // to land on. A click can only ever hit a row already on screen,
-            // so this is a no-op then.
-            expandFoldIfHidden(selectedName)
         }
     }
-    /// The agent row the arrow keys are on in the Agents tab (1.10.4). The tab
-    /// starts with every agent closed, so the arrows walk the agents; Return or
-    /// Right opens one and its servers join the walk, Left closes it. nil while
-    /// a server row is selected (the two never show at once).
-    var selectedAgent: String?
     /// True while the detail card shows the selected row.
     var isCardOpen = false
     /// The card is showing Compare ("Compare setups") instead of its details.
@@ -133,9 +76,9 @@ final class PanelState {
     /// The "Changed this week" fold at the end of the server list is open (1.21).
     var showsChanged = false
     /// The fold's rows: the last 7 days, newest first. Empty while she
-    /// searches or looks only at what needs her: the fold is not a result.
+    /// searches: the fold is not a result.
     func changedRows(now: Date = Date()) -> [ChangeLog.Row] {
-        guard filter == .all, query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        guard query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
         // A server she hid stays out of here too.
         let listed = Set(monitor.groups.map { HealthMonitor.normalizedName($0.name) })
         let shown = Set(monitor.visibleGroups.map { HealthMonitor.normalizedName($0.name) })
@@ -155,38 +98,6 @@ final class PanelState {
     /// that row's probe has finished: the card's button spins and the row's
     /// health mark turns into a spinning arc meanwhile (1.5.3), in both tabs.
     private(set) var checkingNames: Set<String> = []
-    /// The open agent in the Agents tab. Round 8: every agent starts closed;
-    /// the one she opens stays open while the panel is open and is still open
-    /// the next time the panel opens (this app session only, never saved).
-    var expandedAgent: String?
-
-    /// Open agents whose server list shows every row rather than folding past
-    /// `ServerFold.limit` (round X). Session-only, like `expandedAgent`
-    /// — never saved, and never reset just by closing and reopening the agent.
-    private(set) var expandedFoldAgents: Set<String> = []
-
-    /// The "+N more" / "Show less" link under an open agent's servers.
-    func toggleServerFold(for agent: String) {
-        if expandedFoldAgents.contains(agent) {
-            expandedFoldAgents.remove(agent)
-        } else {
-            expandedFoldAgents.insert(agent)
-        }
-    }
-
-    /// If `name` is one of the open agent's servers but the fold is hiding it,
-    /// unfold that agent so it's on screen.
-    private func expandFoldIfHidden(_ name: String?) {
-        guard tab == .agents, let name, let agent = openAgent(in: agentSections),
-              !expandedFoldAgents.contains(agent),
-              let section = agentSections.first(where: { $0.agent == agent })
-        else { return }
-        let shown = AgentSections.ServerFold.shown(section.listed, expanded: false)
-        if !shown.rows.contains(where: { $0.name == name }) {
-            expandedFoldAgents.insert(agent)
-        }
-    }
-
     /// The MenuBarExtra window, found through the panel's hosting view. The
     /// keyboard handler only answers events aimed at it (or at the card).
     @ObservationIgnored weak var panelWindow: NSWindow?
@@ -200,24 +111,14 @@ final class PanelState {
     /// The detail card's window (Phase 3).
     @ObservationIgnored private let card = DetailCardPresenter()
     @ObservationIgnored private let defaults: UserDefaults
-    /// Set while the panel switches the filter on its own, so that switch is not
-    /// remembered as the user's choice.
-    @ObservationIgnored private var isAutoFiltering = false
     /// True between `panelOpened` and `panelClosed`.
     @ObservationIgnored private(set) var isPanelOpen = false
-    /// She pressed the attention toggle since the panel opened. From then on the
-    /// panel never switches the filter for her, whatever the results say.
-    @ObservationIgnored private(set) var userPickedFilter = false
-    /// The panel switched itself to Needs you this open: once nothing needs
-    /// her any more it switches back to All (r3 1228).
-    @ObservationIgnored private var didJumpToNeedsYou = false
-
     /// The first launch on this Mac opens the panel once with a line saying
     /// where mcpock lives (r3 ad7a): before, nothing showed and nothing said so.
     var showsWelcome = false
     nonisolated static let welcomeShownKey = "welcomeShown"
-    nonisolated static let welcomeText = "mcpock checks the MCP servers your agents use. A red diamond is broken, "
-        + "an amber ring needs a look. Click the row to see why and what to do.\n"
+    nonisolated static let welcomeText = "mcpock checks the MCP servers your agents use. What needs you is at the "
+        + "top of the list, with a dot and a word. Click the row to see why and what to do.\n"
         + "It lives in the menu bar: click its icon to open this panel; right-click it, or use the gear below, "
         + "for Settings and Quit."
 
@@ -257,36 +158,15 @@ final class PanelState {
     init(monitor: HealthMonitor, defaults: UserDefaults = .standard) {
         self.monitor = monitor
         self.defaults = defaults
-        filter = defaults.string(forKey: AppPreferences.panelFilterKey)
-            .flatMap(PanelFilter.init(rawValue:)) ?? .all
-        sort = defaults.string(forKey: AppPreferences.panelSortKey)
-            .flatMap(PanelSort.init(rawValue:)) ?? .name
     }
 
     // MARK: - Derived
 
-    var sections: [PanelSection] {
-        PanelSections.build(
-            groups: monitor.visibleGroups,
-            pinned: monitor.pinnedNames,
-            filter: filter,
-            query: query,
-            sort: activeSort,
-            calls: { self.serverCalls($0) }
-        )
-    }
-
     /// The Usage window, as Settings > General saved it.
     var usageWindow: UsageWindow { AppPreferences.loadUsageWindow(from: defaults) }
 
-    /// Calls can order the list only while they are counted: with Usage off
-    /// the list keeps its name order, and her pick waits.
-    var canSortByCalls: Bool { usageStore != nil && usageWindow != .off }
-    var activeSort: PanelSort { canSortByCalls ? sort : .name }
-
     /// A server's calls in the Usage window, across its agents' records: the
-    /// number on its row, the one the list sorts by and the one the top of
-    /// the panel adds up. Nil with Usage off, before the first count, or when
+    /// number on its row and the one the top of the panel adds up. Nil with Usage off, before the first count, or when
     /// none of its agents keeps a record (never a fake 0).
     func serverCalls(_ group: ServerGroup, window: UsageWindow? = nil) -> Int? {
         usageStore?.count(server: group.name,
@@ -294,92 +174,14 @@ final class PanelState {
                           window: window ?? usageWindow)
     }
 
-    /// The Agents tab, built from the same visible rows, search text and
-    /// attention toggle.
-    var agentSections: [AgentSection] {
-        AgentSections.build(groups: monitor.visibleGroups, query: query, filter: filter,
-                            emptyAgents: monitor.serverlessAgentsOnPanel)
-    }
-
-    /// Every agent, whatever the toggle and the search say: the footer's summary
-    /// and the toggle's count describe the whole setup.
+    /// Every agent and its servers: what the list's model is built from.
     var allAgentSections: [AgentSection] {
         AgentSections.build(groups: monitor.visibleGroups, emptyAgents: monitor.serverlessAgentsOnPanel)
-    }
-
-    /// The open agent: the one she opened, while it is in the list. nil until
-    /// she opens one (round 8: nothing starts open, not even the worst agent),
-    /// when she closed it, or when it left the list (the attention toggle can
-    /// take it out; it comes back open when the toggle lets it back in).
-    func openAgent(in sections: [AgentSection]) -> String? {
-        Self.openAgent(in: sections, expanded: expandedAgent)
-    }
-
-    nonisolated static func openAgent(in sections: [AgentSection], expanded: String?) -> String? {
-        guard let expanded else { return nil }
-        return sections.contains { $0.agent == expanded } ? expanded : nil
-    }
-
-    /// Rows in on-screen order, for the arrow keys: the server list, or the open
-    /// agent's servers in the Agents tab.
-    var orderedNames: [String] {
-        switch tab {
-        case .servers:
-            return sections.filter { $0.kind != .turnedOff || turnedOffIsOpen }.flatMap { $0.groups.map(\.name) }
-        case .agents:
-            let agents = agentSections
-            return Self.agentServerNames(in: agents, open: openAgent(in: agents))
-        }
-    }
-
-    /// One place the arrow keys can stop on the Agents tab.
-    enum AgentStop: Equatable {
-        case agent(String)
-        case server(String)
-    }
-
-    /// Every agent in order, with the open agent's servers right under it. Pure.
-    nonisolated static func agentStops(in sections: [AgentSection], open: String?) -> [AgentStop] {
-        sections.flatMap { section -> [AgentStop] in
-            let servers = section.agent == open ? section.listed.map { AgentStop.server($0.name) } : []
-            return [.agent(section.agent)] + servers
-        }
-    }
-
-    /// The servers the open agent lists, in order. Pure.
-    nonisolated static func agentServerNames(in sections: [AgentSection], open: String?) -> [String] {
-        sections.first { $0.agent == open }?.listed.map(\.name) ?? []
-    }
-
-    /// The fold is open when she opened it, or while a search is on (a match
-    /// in it must be seen).
-    var turnedOffIsOpen: Bool {
-        showsTurnedOff || !query.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var selectedGroup: ServerGroup? {
         guard let selectedName else { return nil }
         return monitor.groups.first { $0.name == selectedName }
-    }
-
-    /// Rows that need you, ignoring the search text: the attention toggle
-    /// describes the whole setup while the list narrows. On the Agents tab,
-    /// the agents that need you.
-    var needsYouCount: Int {
-        switch tab {
-        case .servers: return monitor.visibleGroups.filter(PanelSections.needsYou).count
-        case .agents: return allAgentSections.filter { !$0.problems.isEmpty }.count
-        }
-    }
-
-    /// 0 broken, 1 degraded, 2 differs; nil when nothing needs you. Tints the
-    /// attention toggle while it is off. On the Agents tab it follows the
-    /// per-agent rule (1.5.3), like the count beside it.
-    var worstNeedsYouRank: Int? {
-        switch tab {
-        case .servers: return PanelSections.worstNeedsYouRank(monitor.visibleGroups)
-        case .agents: return AgentSections.worstRank(allAgentSections)
-        }
     }
 
     func isChecking(_ name: String) -> Bool {
@@ -388,37 +190,19 @@ final class PanelState {
 
     // MARK: - Panel lifecycle
 
-    /// The panel window just opened. Something broken jumps the list to Needs you
-    /// (spec: the icon's diamond brought you here, so show the reason first).
+    /// The panel window just opened.
     func panelOpened() {
         installKeyMonitor()
         isPanelOpen = true
-        // Always the Agents tab on opening (22 Nov). A notification that
-        // asked for a server's card switches to Servers further down.
-        tab = .agents
         // A server an open session lost shows without waiting for the timer (1.12).
         Task { await monitor.refreshSessionDrops() }
         // The account's connectors, when she asked for them and the list is old.
         refreshConnectorsIfDue()
         refreshManagedOnlineIfDue()
         refreshClaudeProjectOff()
-        userPickedFilter = false
-        didJumpToNeedsYou = false
-        // Start from her own saved choice: an earlier automatic jump to Needs
-        // you is not remembered, so without this the panel stayed on it after
-        // every server recovered (review 2026-10-16 #11).
-        let saved = defaults.string(forKey: AppPreferences.panelFilterKey).flatMap(PanelFilter.init(rawValue:)) ?? .all
-        if filter != saved {
-            isAutoFiltering = true
-            filter = saved
-            isAutoFiltering = false
-        }
-        jumpToNeedsYouIfBroken()
-        // The open agent is kept (round 8): she comes back to where she was.
-        if let selectedName, !orderedNames.contains(selectedName) {
+        if let selectedName, !listIDs.contains(MapModel.serverID(selectedName)) {
             self.selectedName = nil
         }
-        dropStaleAgentSelection()
         // A notification asked for a server's card (1.16): once the panel's
         // window is there to hang it on.
         if serverToOpen != nil {
@@ -510,8 +294,10 @@ final class PanelState {
         set { defaults.set(newValue, forKey: Self.connectorsListedKey) }
     }
 
-    /// The saved list, shown at once after a launch.
-    private func loadSavedConnectors() {
+    /// The saved list, shown at once after a launch: the app calls it at
+    /// launch, so the menu bar's number counts a connector that needs her
+    /// before the panel was ever opened.
+    func loadSavedConnectors() {
         guard includesConnectors, connectors.isEmpty, let data = defaults.data(forKey: Self.connectorsListKey),
               let saved = try? JSONDecoder().decode([ClaudeConnector].self, from: data) else { return }
         connectors = saved
@@ -662,28 +448,13 @@ final class PanelState {
         closeSearch()
     }
 
-    /// A filter she chose. Remembered (the `filter` setter persists it) and it
-    /// stops the panel from switching the filter on its own until it next opens.
-    func pickFilter(_ newFilter: PanelFilter) {
-        userPickedFilter = true
-        filter = newFilter
-        dropRowsNoLongerListed()
-    }
-
-    /// The search or the attention toggle took the selected row out of the list:
-    /// its card goes with it, instead of staying open over a list that no
-    /// longer shows it (review 2026-10-30, 462c).
+    /// The search took the open card's row out of the list: the card goes
+    /// with it, instead of staying open over a list that no longer shows it
+    /// (review 2026-10-30, 462c). A row still listed keeps its card.
     private func dropRowsNoLongerListed() {
-        if let selectedName, !orderedNames.contains(selectedName) {
-            closeCard()
-            self.selectedName = nil
-        }
-        dropStaleAgentSelection()
-    }
-
-    /// The footer's attention toggle: Needs you on, or back to All.
-    func toggleNeedsYou() {
-        pickFilter(filter == .problems ? .all : .problems)
+        guard let id = currentSquareID, !listIDs.contains(id) else { return }
+        closeCard()
+        selectedName = nil
     }
 
     // MARK: - Search
@@ -705,46 +476,6 @@ final class PanelState {
         if isSearchOpen { closeSearch() } else { openSearch() }
     }
 
-    /// Results changed while the panel is open. On the first open after launch
-    /// the panel appears before the first check has found anything, so the jump
-    /// in `panelOpened` sees nothing broken; this makes it happen once the
-    /// results arrive, as long as she hasn't pressed the toggle herself.
-    func resultsChanged() {
-        guard isPanelOpen else { return }
-        jumpToNeedsYouIfBroken()
-        // The last broken server is fixed: the jump is undone, rather than
-        // leaving "Nothing needs you" with no way out.
-        if Self.shouldReturnToAll(didJump: didJumpToNeedsYou, filter: filter,
-                                  userPickedFilter: userPickedFilter, needsYouCount: needsYouCount) {
-            isAutoFiltering = true
-            filter = .all
-            isAutoFiltering = false
-            didJumpToNeedsYou = false
-        }
-    }
-
-    /// Whether to undo the panel's own jump to Needs you. Pure.
-    nonisolated static func shouldReturnToAll(didJump: Bool, filter: PanelFilter,
-                                              userPickedFilter: Bool, needsYouCount: Int) -> Bool {
-        didJump && filter == .problems && !userPickedFilter && needsYouCount == 0
-    }
-
-    private func jumpToNeedsYouIfBroken() {
-        let hasBroken = monitor.visibleGroups.contains { $0.state == .broken }
-        guard Self.shouldJumpToNeedsYou(hasBroken: hasBroken, filter: filter, userPickedFilter: userPickedFilter) else {
-            return
-        }
-        isAutoFiltering = true
-        filter = .problems
-        isAutoFiltering = false
-        didJumpToNeedsYou = true
-        dropRowsNoLongerListed()
-    }
-
-    /// Whether the panel should switch itself to Needs you. Pure.
-    nonisolated static func shouldJumpToNeedsYou(hasBroken: Bool, filter: PanelFilter, userPickedFilter: Bool) -> Bool {
-        hasBroken && filter != .problems && !userPickedFilter
-    }
 
     // MARK: - The map (redesign, 22 Dec 2026)
 
@@ -762,6 +493,54 @@ final class PanelState {
         }
         return MapModel.build(groups: monitor.visibleGroups, sections: allAgentSections,
                               connectors: includesConnectors ? connectors : [], online: online)
+    }
+
+    /// The visible servers by name, as the list and its search look them up.
+    var groupsByName: [String: ServerGroup] {
+        Dictionary(monitor.visibleGroups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The Hidden fold at the end of the list is open.
+    var showsHidden = false {
+        didSet { if showsHidden != oldValue { dropRowsNoLongerListed() } }
+    }
+
+    /// The list's rows in on-screen order, as row ids, with the search the
+    /// list has: what needs her, the rest, the turned-off ones while their
+    /// fold is open, the hidden ones while theirs is. For the arrow keys, and
+    /// to know when a search took the open card's row away.
+    var listIDs: [String] {
+        let model = mapModel
+        let groups = groupsByName
+        let order = PanelEntry.order(model, groups: groups, pinned: monitor.isPinned)
+        let matches = Self.searchMatches(model, groups: groups, query: query)
+        let keep: (PanelEntry) -> Bool = { matches?.contains($0.id) ?? true }
+        let off = showsTurnedOff || matches != nil ? order.off : []
+        let shown = (order.needs + order.rest + off).filter(keep).map(\.id)
+        let hidden = showsHidden || matches != nil ? Self.hiddenListed(monitor.hiddenGroups, query: query).map { MapModel.serverID($0.name) } : []
+        return shown + hidden
+    }
+
+    /// The hidden servers the Hidden fold lists: by name, the search kept.
+    nonisolated static func hiddenListed(_ groups: [ServerGroup], query: String) -> [ServerGroup] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return groups
+            .filter { needle.isEmpty || $0.name.localizedStandardContains(needle) || PanelSections.matches($0, query: needle) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// What the search keeps: rows whose name, agents or tools match. Nil
+    /// with no search. Pure.
+    nonisolated static func searchMatches(_ model: MapModel, groups: [String: ServerGroup], query: String) -> Set<String>? {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return nil }
+        var squares = Set<String>()
+        for square in model.squares.values {
+            let hit = square.name.localizedStandardContains(needle)
+                || (groups[square.name].map { PanelSections.matches($0, query: needle) } ?? false)
+            if hit { squares.insert(square.id) }
+        }
+        return squares
     }
 
     /// A press on the map: the same thing again, the empty map or nil lets go.
@@ -816,60 +595,24 @@ final class PanelState {
         card.hide()
     }
 
-    /// Arrow keys. With nothing selected, either key lands on the first row.
+    /// Arrow keys: the next row of the list opens its card (the open card is
+    /// the selection). With nothing open, either key lands on the first row.
     func moveSelection(by delta: Int) {
-        if tab == .agents {
-            moveAgentStop(by: delta)
-            return
-        }
-        if let next = Self.nextSelection(in: orderedNames, from: selectedName, by: delta) {
-            selectedName = next
-        }
+        guard let next = Self.nextSelection(in: listIDs, from: currentSquareID, by: delta) else { return }
+        show(square: next)
     }
 
-    /// The Agents tab's walk: agent rows, and the open agent's servers.
-    private func moveAgentStop(by delta: Int) {
-        let sections = agentSections
-        let stops = Self.agentStops(in: sections, open: openAgent(in: sections))
-        let current: AgentStop? = selectedName.map(AgentStop.server) ?? selectedAgent.map(AgentStop.agent)
-        switch Self.nextSelection(in: stops, from: current, by: delta) {
-        case .agent(let agent):
-            closeCard()
-            selectedName = nil
-            selectedAgent = agent
-        case .server(let name):
-            selectedName = name
-        case nil:
-            break
-        }
+    /// The row the keys are on: the open card's, or the server picked last.
+    var currentSquareID: String? {
+        if case .square(let id)? = mapSelection { return id }
+        return selectedName.map(MapModel.serverID)
     }
 
-    /// An agent row the list no longer shows (the filter or search left it
-    /// out) keeps no arrow-key mark.
-    private func dropStaleAgentSelection() {
-        if let selectedAgent, !agentSections.contains(where: { $0.agent == selectedAgent }) {
-            self.selectedAgent = nil
-        }
-    }
-
-    /// Right (or Return on an agent row) opens the agent the arrows are on,
-    /// Left closes the open one and puts the arrows back on its row. False
-    /// when there was nothing to do, so the key travels on.
-    func openAgentFromKeyboard(_ open: Bool) -> Bool {
-        let sections = agentSections
-        let current = openAgent(in: sections)
-        if open {
-            guard selectedName == nil, let agent = selectedAgent ?? sections.first?.agent,
-                  current != agent else { return false }
-            toggleAgent(agent, in: sections)
-            selectedAgent = agent
-        } else {
-            guard let current else { return false }
-            toggleAgent(current, in: sections)
-            selectedName = nil
-            selectedAgent = current
-        }
-        return true
+    /// Opens one row's card, by its id in the list.
+    func show(square id: String) {
+        if mapSelection != .square(id) { mapSelection = .square(id) }
+        selectedName = id.hasPrefix("s:") ? String(id.dropFirst(2)) : nil
+        openCard()
     }
 
     /// The row the arrow keys land on: one step along the list, stopping at either
@@ -881,23 +624,13 @@ final class PanelState {
         return names[min(max(index + delta, 0), names.count - 1)]
     }
 
-    /// A click on an agent: open it, or close it when it's open. The selection
-    /// (and its card) belonged to the agent that was open, so it goes.
-    func toggleAgent(_ agent: String, in sections: [AgentSection]) {
-        let wasOpen = openAgent(in: sections) == agent
-        expandedAgent = wasOpen ? nil : agent
-        if let selectedName, !Self.agentServerNames(in: sections, open: expandedAgent).contains(selectedName) {
-            closeCard()
-            self.selectedName = nil
-        }
-    }
-
     /// The row's actions, for both tabs' rows and their right-click menus.
     func rowActions(for name: String) -> ServerRowActions {
         ServerRowActions(
             select: { [weak self] in self?.rowClicked(name) },
             checkAgain: { [weak self] in self?.checkAgain(name) },
             hide: { [weak self] in self?.hide(name) },
+            unhide: { [weak self] in self?.unhide(name) },
             togglePause: { [weak self] in self?.togglePause(name) },
             allowFile: { [weak self] in self?.allowFile(name) },
             togglePin: { [weak self] in self?.togglePin(name) },
@@ -931,6 +664,15 @@ final class PanelState {
             try? await Task.sleep(for: .seconds(Self.undoSeconds))
             guard !Task.isCancelled else { return }
             self?.undoHideName = nil
+        }
+    }
+
+    /// "Show in the list" on a hidden server (22 Dec 2026): back where it was.
+    func unhide(_ name: String) {
+        monitor.setHidden(false, name: name)
+        if undoHideName == name {
+            undoTask?.cancel()
+            undoHideName = nil
         }
     }
 
@@ -1063,7 +805,6 @@ final class PanelState {
     func showAsk(server: String) {
         guard let group = monitor.groups.first(where: { HealthMonitor.normalizedName($0.name) == HealthMonitor.normalizedName(server) })
         else { return }
-        tab = .servers
         selectedName = group.name
         if isPanelOpen, panelWindow?.isVisible == true {
             openCard()
@@ -1076,7 +817,6 @@ final class PanelState {
     func openAskedCard() {
         guard let name = serverToOpen else { return }
         serverToOpen = nil
-        tab = .servers
         selectedName = name
         openCard()
     }
@@ -1212,8 +952,6 @@ final class PanelState {
         static let enter: UInt16 = 76
         static let down: UInt16 = 125
         static let up: UInt16 = 126
-        static let left: UInt16 = 123
-        static let right: UInt16 = 124
     }
 
     /// Escape peels one layer at a time: compare, card, search, then (in the
@@ -1258,7 +996,7 @@ final class PanelState {
         if command && key == "r" {
             // ⌘R (1.10): Check again on the selected row, right after a fix;
             // with nothing selected, the footer's Refresh (every server).
-            if let name = selectedGroup?.name {
+            if isCardOpen, let name = selectedGroup?.name {
                 checkAgain(name)
             } else if !monitor.isRefreshing {
                 monitor.startRefreshAll()
@@ -1270,7 +1008,7 @@ final class PanelState {
             if let editor = window.firstResponder as? NSTextView, editor.selectedRange().length > 0 {
                 return false
             }
-            guard let group = selectedGroup else { return false }
+            guard isCardOpen, let group = selectedGroup else { return false }
             Self.copyToPasteboard(Self.copyText(for: group, servers: monitor.servers))
             return true
         }
@@ -1284,32 +1022,22 @@ final class PanelState {
         case KeyCode.down, KeyCode.up:
             moveSelection(by: event.keyCode == KeyCode.down ? 1 : -1)
             return true
-        case KeyCode.left, KeyCode.right:
-            // In the search field they move the text cursor.
-            guard tab == .agents, !(window.firstResponder is NSTextView) else { return false }
-            return openAgentFromKeyboard(event.keyCode == KeyCode.right)
         case KeyCode.returnKey, KeyCode.enter:
             // With the search open, Return closes and clears it (1.4.1). A row she
-            // arrowed to in the results keeps its selection and opens its card:
-            // clearing the search only widens the list, so the row stays in it.
+            // arrowed to in the results keeps its card: clearing the search only
+            // widens the list, so the row stays in it.
             if isSearchOpen {
+                let id = currentSquareID
                 closeSearch()
-                if selectedName != nil { openCard() }
+                if let id { show(square: id) }
                 return true
             }
-            // On an agent row (Agents tab) Return opens or closes that agent.
-            if tab == .agents, selectedName == nil {
-                if let agent = selectedAgent {
-                    let sections = agentSections
-                    toggleAgent(agent, in: sections)
-                    selectedAgent = agent
-                } else {
-                    moveSelection(by: 1)
-                }
-                return true
+            // Return opens the row the keys are on, or closes its open card.
+            if isCardOpen {
+                closeCard()
+            } else if let id = currentSquareID ?? listIDs.first {
+                show(square: id)
             }
-            if selectedName == nil { moveSelection(by: 1) }
-            openCard()
             return true
         default:
             return false

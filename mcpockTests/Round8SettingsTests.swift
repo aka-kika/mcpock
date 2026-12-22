@@ -103,14 +103,6 @@ final class Round8SettingsTests: XCTestCase {
 
     // MARK: - Servers pane
 
-    func testShowAsIsThreeIcons() {
-        XCTAssertEqual(ServerVisibility.allCases.map(\.systemImage), ["pin", "eye", "eye.slash"])
-        XCTAssertEqual(ServerVisibility.allCases.map(\.title), ["Pinned", "Shown", "Hidden"])
-        for symbol in ServerVisibility.allCases.map(\.systemImage) {
-            XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), symbol)
-        }
-    }
-
     // MARK: - Counts, and the status file (in Connect since 1.13)
 
     func testStatusTexts() {

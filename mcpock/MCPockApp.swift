@@ -135,6 +135,9 @@ struct MCPockApp: App {
         // Her own server icons, from her own folder: never in a demo picture, never in a test.
         if !isDemo && !isHostingTests { ServerIcons.userDirectory = ServerIcons.defaultUserDirectory }
         panel.usageStore = usageStore
+        // The last connector list, so the menu bar counts one that needs her
+        // from the start (review 22 Dec 2026). A hosted test run reads none.
+        if !isHostingTests { panel.loadSavedConnectors() }
         // The last run's counts are on the rows from the first frame; the
         // first read of the agents' history still waits for discovery, below
         // (review 12 Dec, A4). A hosted test run reads no file of hers.
@@ -146,9 +149,12 @@ struct MCPockApp: App {
         usageStore.onCountsChanged = { [weak monitor] in monitor?.usageCountsChanged() }
         // The widgets' calls strip and most used servers (22 Dec 2026).
         monitor.widgetCalls = { [weak usageStore] groups in
-            guard let store = usageStore, let daily = store.daily(servers: groups.map(\.name), days: 60) else { return nil }
+            // Usage off: the widgets show no calls, never the last ones kept.
+            guard AppPreferences.loadUsageWindow(from: monitorDefaults) != .off,
+                  let store = usageStore, let daily = store.daily(servers: groups.map(\.name), days: 60),
+                  let totals = store.totals(days: 30) else { return nil }
             let top = groups
-                .map { ($0, store.daily(servers: [$0.name], days: 30)?.reduce(0, +) ?? 0) }
+                .map { ($0, totals[HealthMonitor.normalizedName($0.name)] ?? 0) }
                 .filter { $0.1 > 0 }
                 .sorted { $0.1 > $1.1 }
                 .prefix(3)
