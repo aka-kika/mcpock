@@ -41,6 +41,24 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.fineCount, 3)
     }
 
+    /// 22 Dec 2026: the widgets' calls. The app hands over 60 days; the
+    /// snapshot keeps the last 30, their sum, and the 30 before.
+    func testCallsSplitIntoThisMonthAndTheOneBefore() {
+        let servers = [ServerSnapshot(config: config("s", agent: "Cursor"), state: .healthy, lastChecked: now)]
+        let daily = Array(repeating: 2, count: 30) + Array(repeating: 1, count: 30)
+        let top = [MCPockWidgetSnapshot.TopServer(name: "photka", calls: 30, logo: "server-glyph")]
+        let snapshot = MCPockWidgetSnapshot.build(from: status(servers), tools: 7,
+                                                  calls: .init(daily: daily, top: top))
+        XCTAssertEqual(snapshot.callsPerDay?.count, 30)
+        XCTAssertEqual(snapshot.callsThisMonth, 30)
+        XCTAssertEqual(snapshot.callsMonthBefore, 60)
+        XCTAssertEqual(snapshot.toolCount, 7)
+        XCTAssertEqual(snapshot.topServers?.first?.name, "photka")
+        let none = MCPockWidgetSnapshot.build(from: status(servers))
+        XCTAssertNil(none.callsPerDay, "Usage off: no strip, never a row of zeros")
+        XCTAssertNil(none.callsMonthBefore)
+    }
+
     func testProblemsAreWorstFirstAndLimitedToFour() {
         let servers: [ServerSnapshot] = [
             ServerSnapshot(config: config("broken1", agent: "Cursor"), state: .broken,

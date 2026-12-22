@@ -55,14 +55,20 @@ final class HealthMonitor {
     /// Writes the widgets' snapshot into the App Group container (round 8).
     /// Set by the app at launch; nil in tests, same reason as `statusWriter`.
     @ObservationIgnored var widgetSnapshotWriter: WidgetSnapshotWriter?
+    /// The widgets' calls, from the usage store (22 Dec 2026). Set by the
+    /// app; nil in tests and with Usage off.
+    @ObservationIgnored var widgetCalls: (([ServerGroup]) -> MCPockWidgetSnapshot.Calls?)?
 
     /// Schedule a status-file write (coalesced; see `StatusWriter`).
     private func statusDidChange() {
         statusWriter?.schedule { [weak self] in self?.statusSnapshot() }
         widgetSnapshotWriter?.schedule { [weak self] in
             self.map {
-                MCPockWidgetSnapshot.build(from: $0.statusSnapshot(), toolsOff: $0.hiddenToolsInUse(),
-                                           attentionColor: AttentionColor.current.rawValue, logo: Self.widgetLogo)
+                let inUse = $0.visibleGroups.filter { !$0.isOffEverywhere }
+                return MCPockWidgetSnapshot.build(from: $0.statusSnapshot(), toolsOff: $0.hiddenToolsInUse(),
+                                                  attentionColor: AttentionColor.current.rawValue,
+                                                  tools: inUse.reduce(0) { $0 + $1.tools.count },
+                                                  calls: $0.widgetCalls?(inUse), logo: Self.widgetLogo)
             }
         }
     }

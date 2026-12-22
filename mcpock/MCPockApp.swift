@@ -144,6 +144,17 @@ struct MCPockApp: App {
             usageStore?.toolUsage(server: server, window: window)
         }
         usageStore.onCountsChanged = { [weak monitor] in monitor?.usageCountsChanged() }
+        // The widgets' calls strip and most used servers (22 Dec 2026).
+        monitor.widgetCalls = { [weak usageStore] groups in
+            guard let store = usageStore, let daily = store.daily(servers: groups.map(\.name), days: 60) else { return nil }
+            let top = groups
+                .map { ($0, store.daily(servers: [$0.name], days: 30)?.reduce(0, +) ?? 0) }
+                .filter { $0.1 > 0 }
+                .sorted { $0.1 > $1.1 }
+                .prefix(3)
+                .map { MCPockWidgetSnapshot.TopServer(name: $0.0.name, calls: $0.1, logo: ServerIcons.widgetLogo(for: $0.0)) }
+            return MCPockWidgetSnapshot.Calls(daily: daily, top: Array(top))
+        }
         _monitor = State(initialValue: monitor)
         _panel = State(initialValue: panel)
         _usageStore = State(initialValue: usageStore)

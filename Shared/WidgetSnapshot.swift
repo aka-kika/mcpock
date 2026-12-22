@@ -39,6 +39,30 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
     /// The colour of what needs her (`AttentionColor`, 22 Dec 2026); nil
     /// in older snapshots, which keep the amber.
     var attentionColor: String? = nil
+    /// The widgets Kika picked on 22 Dec 2026 (small A, medium and large C):
+    /// every tool of the servers in use, the calls of each of the last 30
+    /// days (oldest first), this 30 days against the 30 before, and the
+    /// most used servers. All nil with Usage off, and in older snapshots.
+    var toolCount: Int? = nil
+    var callsPerDay: [Int]? = nil
+    var callsThisMonth: Int? = nil
+    var callsMonthBefore: Int? = nil
+    var topServers: [TopServer]? = nil
+
+    struct TopServer: Codable, Equatable, Sendable, Identifiable {
+        var name: String
+        var calls: Int
+        /// The server's logo: an asset name, or "sf:" and an SF Symbol name.
+        var logo: String? = nil
+        var id: String { name }
+    }
+
+    /// What the app hands over about calls (`HealthMonitor.widgetCalls`).
+    struct Calls: Equatable, Sendable {
+        /// The last 60 days, oldest first.
+        var daily: [Int]
+        var top: [TopServer]
+    }
 
     struct Problem: Codable, Equatable, Sendable, Identifiable {
         var name: String
@@ -144,8 +168,12 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
         from status: MCPockStatus, problemLimit: Int = 4, agentLimit: Int = 5,
         toolsOff: Int? = nil,
         attentionColor: String? = nil,
+        tools: Int? = nil,
+        calls: Calls? = nil,
         logo: (String) -> String? = { _ in nil }
     ) -> MCPockWidgetSnapshot {
+        let last30 = calls.map { Array($0.daily.suffix(30)) }
+        let before = calls.map { Array($0.daily.dropLast(30).suffix(30)).reduce(0, +) }
         let allProblems = StatusReport.problems(in: status)
         let problems = allProblems.prefix(problemLimit).map {
             Problem(name: $0.name, status: plainWord(for: $0.status), isBroken: $0.status == "broken",
@@ -169,7 +197,12 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
             inUse: status.counts.total - (status.counts.turnedOff ?? 0),
             toolsOff: toolsOff,
             agentCount: status.perAgent?.count,
-            attentionColor: attentionColor
+            attentionColor: attentionColor,
+            toolCount: tools,
+            callsPerDay: last30,
+            callsThisMonth: last30?.reduce(0, +),
+            callsMonthBefore: (calls?.daily.count ?? 0) >= 60 ? before : nil,
+            topServers: calls?.top
         )
     }
 

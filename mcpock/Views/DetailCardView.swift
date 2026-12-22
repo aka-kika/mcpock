@@ -59,9 +59,6 @@ struct DetailCardView: View {
     /// How many days the health strip shows: 7 or 30, kept between cards.
     @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
     @State private var contentHeight: CGFloat = 0
-    /// About or Tools (redesign, 22 Dec 2026, Kika: "tabs ... the split
-    /// between the tools use and hide to the health"). Fresh per server.
-    @State private var tab: CardTab = .about
     /// "Copied", for a moment, after the copy icon.
     @State private var copiedNote: String?
     /// The tools search, opened from the footer's magnifier on the Tools tab
@@ -152,9 +149,8 @@ struct DetailCardView: View {
                     actions: state.rowActions(for: group.name)
                 )
             }
-            if tab == .tools {
-                tools
-            } else {
+            // One window, no tabs (Kika, 22 Dec 2026: "merge to one window
+            // not 2 tabs"): what happened, health, used by, then the tools.
             ForEach(CardText.problems(for: group), id: \.self) { problem in
                 switch problem {
                 case .why: whyBox
@@ -189,7 +185,7 @@ struct DetailCardView: View {
             askRows
             health
             usedBy
-            }
+            tools
         }
     }
 
@@ -287,10 +283,7 @@ struct DetailCardView: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
             Spacer(minLength: 8)
-            // About | Tools: two small icons in the corner, like the map's
-            // own switch (Kika, 22 Dec 2026: "so clean").
-            // No x: Esc, the map or the same thing again closes it (Kika, 22 Dec 2026).
-            CardTabIcons(selection: $tab, toolCount: group.tools.count, theme: theme)
+            // No x: Esc or the same row again closes it (Kika, 22 Dec 2026).
         }
     }
 
@@ -701,7 +694,7 @@ struct DetailCardView: View {
                     iconButton(.allowFile, labeled: true) { state.allowFile(group.name) }
                 }
                 // Search, check again, copy: the panel footer's order (search first).
-                if tab == .tools && !group.tools.isEmpty {
+                if !group.tools.isEmpty {
                     FooterGlyphButton(systemImage: "magnifyingglass", title: "Search tools", theme: theme) {
                         searchingTools.toggle()
                         toolQuery = ""

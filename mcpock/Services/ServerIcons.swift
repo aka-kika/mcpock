@@ -320,4 +320,15 @@ enum ServerIcons {
               let h = URL(string: t)?.host?.lowercased() else { return nil }
         return h
     }
+
+    /// The logo a widget can draw: the asset's name, or "sf:" and a symbol
+    /// (22 Dec 2026). Her own pictures stay in the app: the widget can't read
+    /// her folder, so it shows the plain server mark.
+    static func widgetLogo(for group: ServerGroup) -> String {
+        switch icon(name: group.name, targets: group.sources.map(\.target)) {
+        case .asset(let name): return name
+        case .symbol(let name): return "sf:" + name
+        case .fallback, .file: return "server-glyph"
+        }
+    }
 }

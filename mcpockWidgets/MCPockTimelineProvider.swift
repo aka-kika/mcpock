@@ -20,7 +20,7 @@ struct MCPockTimelineProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MCPockWidgetEntry) -> Void) {
-        let snapshot = context.isPreview ? .placeholderSample : currentSnapshot()
+        let snapshot = context.isPreview ? .placeholderAllFine : currentSnapshot()
         completion(MCPockWidgetEntry(date: .now, snapshot: snapshot))
     }
 
@@ -67,10 +67,21 @@ extension MCPockWidgetSnapshot {
         brokenCount: 1,
         inUse: 46,
         toolsOff: 12,
-        agentCount: 7
+        agentCount: 7,
+        toolCount: 312,
+        callsPerDay: MCPockWidgetSnapshot.sampleDays,
+        callsThisMonth: MCPockWidgetSnapshot.sampleDays.reduce(0, +),
+        callsMonthBefore: 4100,
+        topServers: [.init(name: "github", calls: 1280, logo: "server-github"),
+                     .init(name: "notion", calls: 940, logo: "server-notion"),
+                     .init(name: "context7", calls: 610, logo: "server-upstash")]
     )
 
-    /// The same setup with nothing wrong, for the gallery's second look.
+    /// A month of made-up calls for the gallery: quiet days and busy ones.
+    static let sampleDays = [90, 40, 160, 210, 60, 20, 180, 120, 70, 150, 200, 90, 50, 230,
+                             110, 30, 190, 170, 40, 140, 220, 80, 260, 60, 50, 200, 70, 90, 150, 120]
+
+    /// The same setup with nothing wrong: the gallery's look (22 Dec 2026).
     static let placeholderAllFine = MCPockWidgetSnapshot(
         generated: .now.addingTimeInterval(-120),
         checking: false,
@@ -89,6 +100,13 @@ extension MCPockWidgetSnapshot {
         brokenCount: 0,
         inUse: 46,
         toolsOff: 12,
-        agentCount: 7
+        agentCount: 7,
+        toolCount: 312,
+        callsPerDay: MCPockWidgetSnapshot.sampleDays,
+        callsThisMonth: MCPockWidgetSnapshot.sampleDays.reduce(0, +),
+        callsMonthBefore: 4100,
+        topServers: [.init(name: "github", calls: 1280, logo: "server-github"),
+                     .init(name: "notion", calls: 940, logo: "server-notion"),
+                     .init(name: "context7", calls: 610, logo: "server-upstash")]
     )
 }
