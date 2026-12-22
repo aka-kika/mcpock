@@ -64,17 +64,16 @@ struct DetailCardView: View {
     @State private var tab: CardTab = .about
     /// "Copied", for a moment, after the copy icon.
     @State private var copiedNote: String?
+    /// The tools search, opened from the footer's magnifier on the Tools tab
+    /// (Kika, 22 Dec 2026: "add also the search like the main window").
+    @State private var searchingTools = false
+    @State private var toolQuery = ""
+    @FocusState private var toolSearchFocused: Bool
 
     /// The card is as tall as its content, plus the sheet's pinned buttons.
     private func reportHeight() {
         onHeight(contentHeight + (state.pendingSwitch == nil ? 0 : SwitchSheetButtons.height)
-                 + (showsDraftBar ? ToolDraftBar.height
-                    : (state.pendingSwitch == nil && !state.isComparing ? Self.footerHeight : 0)))
-    }
-
-    /// The tool grid has changes the files do not say yet, and no sheet is open.
-    private var showsDraftBar: Bool {
-        state.pendingSwitch == nil && state.pendingToolChangeCount(server: group.name) > 0
+                 + (state.pendingSwitch == nil && !state.isComparing ? Self.footerHeight : 0))
     }
 
     var body: some View {
@@ -87,14 +86,11 @@ struct DetailCardView: View {
             scrollingContent
             if let plan = state.pendingSwitch {
                 SwitchSheetButtons(plan: plan, state: state, theme: theme)
-            } else if showsDraftBar {
-                ToolDraftBar(server: group.name, columns: state.toolGridColumns(for: group), state: state, theme: theme)
             } else if !state.isComparing {
                 actions
             }
         }
         .onChange(of: contentHeight) { _, _ in reportHeight() }
-        .onChange(of: showsDraftBar) { _, _ in reportHeight() }
         .onChange(of: state.pendingSwitch != nil) { _, _ in reportHeight() }
         .animation(.easeInOut(duration: 0.16), value: state.isComparing)
         .animation(.easeInOut(duration: 0.16), value: state.pendingSwitch != nil)
@@ -355,24 +351,6 @@ struct DetailCardView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
             }
-            // Layout B (1.5.3): one row of two equal-width buttons. Not on a Not
-            // checked row: nothing is failing there, and Ask copied nothing
-            // (review 2026-10-30, f241).
-            if !group.notCheckedHere {
-                HStack(spacing: Self.buttonGap) {
-                    askAgentButton
-                    CopyFlashButton(
-                        title: "Copy",
-                        help: "Copy the error report, ready to paste",
-                        theme: theme
-                    ) {
-                        PanelState.copyToPasteboard(group.copyText)
-                        return true
-                    }
-                    // "Open log" would sit here; no probe keeps a log file yet, so it
-                    // is left out rather than shown disabled.
-                }
-            }
         }
         .modifier(ToneBox(tone: tone))
     }
@@ -393,16 +371,6 @@ struct DetailCardView: View {
 
     /// Gap between the problem boxes' buttons, across and down.
     private static let buttonGap: CGFloat = 8
-
-    private var askAgentButton: some View {
-        CopyFlashButton(
-            title: CardText.askAgentButton,
-            help: "Copy a prompt that asks an agent to look into this and advise, without changing anything",
-            theme: theme,
-            copiedTitle: CardText.askAgentCopied,
-            prominent: true
-        ) { state.askAgent(group.name) }
-    }
 
     private var differsBox: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -427,12 +395,6 @@ struct DetailCardView: View {
                     help: "The agents are meant to differ. mcpock stops flagging it until a setup changes.",
                     theme: theme
                 ) { state.setMarkedAsIntended(true, name: group.name) }
-                CopyFlashButton(
-                    title: "Ask",
-                    help: "Ask an agent: copy a prompt that asks it to look into this and advise, without changing anything",
-                    theme: theme,
-                    copiedTitle: CardText.askAgentCopied
-                ) { state.askAgent(group.name) }
             }
         }
         .modifier(ToneBox(tone: theme.statusDegraded))
@@ -569,23 +531,27 @@ struct DetailCardView: View {
     /// first with their calls, the ones not used in the Usage window folded
     /// with one "Hide all" button, the hidden ones folded last. A switch
     /// never writes: it opens the sheet.
+    /// The Tools tab (Kika, 22 Dec 2026): the tools used in the Usage window
+    /// first, with their calls; the ones not used folded under one line with
+    /// an "All" switch. A switch beside each tool hides it from every agent
+    /// that can hide tools ("just do toggles like it was before per tool").
+    /// A hidden tool stays where it is, its switch off. No switch writes:
+    /// each opens the sheet that asks first.
     @ViewBuilder
     private var tools: some View {
         let hidden = state.hiddenTools(for: group.name)
-        let canHide = state.monitor.switchesEnabled && !hidden.isEmpty && group.state != .off
-        // Demo mode writes nothing, but its pictures show the grid (22 Dec 2026).
-        let showsGrid = (canHide || state.monitor.demoHiddenTools != nil) && !hidden.isEmpty && group.state != .off
-        let columns = showsGrid ? state.toolGridColumns(for: group) : []
+        // Demo mode writes nothing, but its pictures show the switches.
+        let canHide = (state.monitor.switchesEnabled || state.monitor.demoHiddenTools != nil)
+            && !hidden.isEmpty && group.state != .off
         let usage = state.usageStore?.toolUsage(server: group.name, window: usageWindow)
-        let sections = CardText.toolSections(tools: group.tools, usage: usage, hidden: hidden,
-                                             labels: Dictionary(group.sources.map { ($0.configID, $0.label) },
-                                                                uniquingKeysWith: { first, _ in first }))
+        let lists = CardText.toolLists(tools: group.tools, usage: usage, hidden: hidden,
+                                       labels: Dictionary(group.sources.map { ($0.configID, $0.label) },
+                                                          uniquingKeysWith: { first, _ in first }),
+                                       query: toolQuery)
         VStack(alignment: .leading, spacing: 8) {
-            SectionHeader(title: [CardText.toolsTitle(count: group.tools.count, hidden: sections.hidden.count),
-                                  usage == nil ? nil : CardText.callsWindowTitle(window: usageWindow)]
-                .compactMap { $0 }.joined(separator: " \u{00B7} "), count: nil, theme: theme)
-            // For agents that can't hide single tools (22 Nov, Kika's pick):
-            // one line and a button, right where she turns tools off.
+            if searchingTools {
+                toolSearchField
+            }
             // Its tool list changed since she last looked (18 Dec): what, and one OK.
             if let change = group.toolChange {
                 FilterNotice(text: CardText.toolChangeText(change, tools: group.tools), button: CardText.toolChangeButton,
@@ -594,43 +560,47 @@ struct DetailCardView: View {
                 }
                 .help(CardText.toolChangeHelp)
             }
+            // For agents that can't hide single tools (22 Nov, Kika's pick).
             if state.monitor.switchesEnabled, let notice = CardText.filterNotice(for: group) {
                 FilterNotice(text: notice, button: "Set up", prominent: true, theme: theme) {
                     state.askFilter(group.name, setUp: true)
                 }
-            }
-            if !columns.isEmpty && !group.tools.isEmpty {
-                ToolGridHeader(columns: columns, tools: group.tools.map(\.name), server: group.name, state: state, theme: theme)
             }
             if group.tools.isEmpty {
                 Text(group.state == .unknown ? "Tools show up after the first check." : "No tools reported.")
                     .font(Theme.caption)
                     .foregroundStyle(theme.textTertiary)
             } else {
-                let (shown, folded) = CardText.toolRows(sections.used, expanded: showsAllTools)
-                toolRows(shown, canHide: canHide)
-                if folded > 0 || showsAllTools && sections.used.count > CardText.toolsLimit {
-                    ShowMoreRow(
-                        title: showsAllTools ? CardText.showLessTitle : CardText.showMoreTitle(folded: folded),
-                        expanded: showsAllTools,
-                        help: showsAllTools ? "Show only the first \(CardText.toolsLimit)" : CardText.showMoreHelp(folded: folded),
-                        theme: theme
-                    ) {
-                        showsAllTools.toggle()
+                if canHide {
+                    Text(CardText.toolSwitchNote)
+                        .font(Theme.caption)
+                        .foregroundStyle(theme.textTertiary)
+                }
+                if !lists.used.isEmpty {
+                    SectionHeader(title: CardText.usedTitle(window: usageWindow, hasCounts: usage != nil),
+                                  count: lists.used.count, theme: theme)
+                    let (shown, folded) = CardText.toolRows(lists.used, expanded: showsAllTools || !toolQuery.isEmpty)
+                    toolRows(shown, canHide: canHide)
+                    if folded > 0 || showsAllTools && lists.used.count > CardText.toolsLimit {
+                        ShowMoreRow(
+                            title: showsAllTools ? CardText.showLessTitle : CardText.showMoreTitle(folded: folded),
+                            expanded: showsAllTools,
+                            help: showsAllTools ? "Show only the first \(CardText.toolsLimit)" : CardText.showMoreHelp(folded: folded),
+                            theme: theme
+                        ) {
+                            showsAllTools.toggle()
+                        }
                     }
                 }
-                if !sections.unused.isEmpty {
-                    toolFold(title: "\(CardText.unusedTitle(window: usageWindow)) \u{00B7} \(sections.unused.count)",
-                             expanded: showsUnusedTools,
-                             hideAll: canHide ? sections.unused.map(\.tool.name) : nil) { showsUnusedTools.toggle() }
-                    if showsUnusedTools { toolRows(sections.unused, canHide: canHide) }
+                if !lists.unused.isEmpty {
+                    let open = showsUnusedTools || !toolQuery.isEmpty
+                    unusedFold(lists.unused, open: open, canHide: canHide)
+                    if open { toolRows(lists.unused, canHide: canHide) }
                 }
-                if !sections.hidden.isEmpty {
-                    toolFold(title: "Hidden \u{00B7} \(sections.hidden.count)", expanded: showsHiddenTools,
-                             showAll: canHide ? sections.hidden.map(\.tool.name) : nil) {
-                        showsHiddenTools.toggle()
-                    }
-                    if showsHiddenTools { toolRows(sections.hidden, canHide: canHide) }
+                if lists.used.isEmpty && lists.unused.isEmpty {
+                    Text("No tool matches \u{201C}\(toolQuery)\u{201D}")
+                        .font(Theme.caption)
+                        .foregroundStyle(theme.textTertiary)
                 }
             }
             // The way back: the filter is hers to remove.
@@ -643,15 +613,28 @@ struct DetailCardView: View {
         .task(id: "\(group.name)|\(group.tools.count)|\(group.sources.count)") { state.loadHiddenTools(for: group.name) }
     }
 
+    private var toolSearchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: Tokens.typeNote, weight: .light))
+                .foregroundStyle(theme.textTertiary)
+            TextField("Search \(group.tools.count) tools", text: $toolQuery)
+                .textFieldStyle(.plain)
+                .font(Tokens.rowFont)
+                .foregroundStyle(theme.textPrimary)
+                .focused($toolSearchFocused)
+                .onAppear { toolSearchFocused = true }
+        }
+        .padding(.horizontal, Tokens.rowPadding)
+        .frame(height: 26)
+        .background {
+            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
+                .fill(theme.fieldFill)
+        }
+    }
+
     private func toolRows(_ rows: [CardText.ToolRow], canHide: Bool) -> some View {
-        let demo = state.monitor.demoHiddenTools != nil
-        let columns = canHide || demo ? state.toolGridColumns(for: group) : []
-        return VStack(alignment: .leading, spacing: 0) {
-            if !columns.isEmpty {
-                ForEach(rows) { row in
-                    ToolGridRow(row: row, columns: columns, server: group.name, state: state, theme: theme)
-                }
-            } else {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
                 ToolSwitchRow(row: row, theme: theme, flip: canHide ? {
                     if row.hiddenEverywhere {
@@ -661,30 +644,34 @@ struct DetailCardView: View {
                     }
                 } : nil)
             }
-            }
         }
     }
 
-    /// "Not used in 30 days · 22   [Hide all 22…]" / "Hidden · 1", a line
-    /// that opens its tools in place.
-    private func toolFold(title: String, expanded: Bool, hideAll: [String]? = nil, showAll: [String]? = nil,
-                          toggle: @escaping () -> Void) -> some View {
-        VStack(spacing: 8) {
+    /// "Not used in 30 days · 22  ⌄        All 22 [switch]": the line opens its
+    /// tools in place; the switch hides them all, or shows them all again.
+    private func unusedFold(_ rows: [CardText.ToolRow], open: Bool, canHide: Bool) -> some View {
+        let hiddenNames = rows.filter(\.hiddenEverywhere).map(\.tool.name)
+        let shownNames = rows.filter { !$0.hiddenEverywhere }.map(\.tool.name)
+        let allOn = hiddenNames.isEmpty
+        return VStack(spacing: 8) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
             HStack(spacing: 8) {
-                ShowMoreRow(title: title, expanded: expanded, help: expanded ? "Fold these tools" : "Show these tools",
-                            theme: theme, action: toggle)
-                if let hideAll {
-                    CardButton(title: "Hide all \(hideAll.count)", help: "Hide every tool in this group", theme: theme) {
-                        state.askToolSwitch(group.name, hide: hideAll)
-                    }
-                    .fixedSize()
+                ShowMoreRow(title: "\(CardText.unusedTitle(window: usageWindow)) \u{00B7} \(rows.count)", expanded: open,
+                            help: open ? "Fold these tools" : "Show these tools", theme: theme) {
+                    showsUnusedTools.toggle()
                 }
-                if let showAll {
-                    CardButton(title: "Show all \(showAll.count)", help: "Show every hidden tool again", theme: theme) {
-                        state.askToolSwitch(group.name, show: showAll)
+                if canHide {
+                    Text("All \(rows.count)")
+                        .font(Theme.caption)
+                        .foregroundStyle(theme.textTertiary)
+                    MiniSwitch(isOn: allOn, theme: theme) {
+                        if allOn {
+                            state.askToolSwitch(group.name, hide: shownNames)
+                        } else {
+                            state.askToolSwitch(group.name, show: hiddenNames)
+                        }
                     }
-                    .fixedSize()
+                    .help(allOn ? "Hide all \(rows.count) from every agent" : "Show them all again")
                 }
             }
         }
@@ -714,6 +701,14 @@ struct DetailCardView: View {
                 if group.awaitsFileOK {
                     iconButton(.allowFile, labeled: true) { state.allowFile(group.name) }
                 }
+                // Search, check again, copy: the panel footer's order (search first).
+                if tab == .tools && !group.tools.isEmpty {
+                    FooterGlyphButton(systemImage: "magnifyingglass", title: "Search tools", theme: theme) {
+                        searchingTools.toggle()
+                        toolQuery = ""
+                        if searchingTools { toolSearchFocused = true }
+                    }
+                }
                 if group.state == .paused {
                     if group.isPausedByUser {
                         FooterGlyphButton(systemImage: CardAction.resume.systemImage, title: CardAction.resume.title, theme: theme) {
@@ -727,8 +722,8 @@ struct DetailCardView: View {
                         state.checkAgain(group.name)
                     }
                 }
-                FooterGlyphButton(systemImage: "doc.on.doc", title: "Copy what is wrong and what to do", theme: theme) {
-                    PanelState.copyToPasteboard(group.copyText + (NextStep.line(for: group).map { "\n\nWhat to do: \($0)" } ?? ""))
+                FooterGlyphButton(systemImage: "doc.on.doc", title: CardText.copyHelp(for: group), theme: theme) {
+                    PanelState.copyToPasteboard(state.askAgentText(group.name) ?? CardText.copyReport(for: group))
                     copiedNote = "Copied"
                     Task { @MainActor in
                         try? await Task.sleep(for: .seconds(1.6))

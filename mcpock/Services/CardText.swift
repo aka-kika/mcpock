@@ -522,6 +522,61 @@ enum CardText {
         return sections
     }
 
+    // MARK: - The Tools tab (Kika, 22 Dec 2026)
+
+    /// The two lists of the Tools tab: used in the Usage window, most calls
+    /// first, and not used. A hidden tool stays in its own list (its switch is
+    /// off) instead of moving to a third one. With Usage off nothing is
+    /// counted, so every tool is "used" (one list, no numbers), never "not used".
+    static func toolLists(tools: [MCPToolInfo], usage: [String: ToolUsage]?, hidden: [String: Set<String>],
+                          labels: [String: String], query: String = "") -> (used: [ToolRow], unused: [ToolRow]) {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let picked = needle.isEmpty ? tools : tools.filter { $0.name.localizedStandardContains(needle) }
+        let sections = toolSections(tools: picked, usage: usage, hidden: hidden, labels: labels)
+        var used = sections.used
+        var unused = sections.unused
+        for row in sections.hidden {
+            if let calls = row.calls, calls == 0 { unused.append(row) } else { used.append(row) }
+        }
+        if usage != nil {
+            used = used.enumerated()
+                .sorted { ($0.element.calls ?? 0, -$0.offset) > ($1.element.calls ?? 0, -$1.offset) }
+                .map(\.element)
+        }
+        let order = Dictionary(picked.enumerated().map { ($1.name, $0) }, uniquingKeysWith: { first, _ in first })
+        unused.sort { (order[$0.tool.name] ?? 0) < (order[$1.tool.name] ?? 0) }
+        return (used, unused)
+    }
+
+    /// The first list's heading: "Used in 30 days", "Used, all time", or
+    /// "Tools" while nothing is counted.
+    static func usedTitle(window: UsageWindow, hasCounts: Bool) -> String {
+        guard hasCounts else { return "Tools" }
+        switch window {
+        case .off: return "Tools"
+        case .allTime: return "Used, all time"
+        default: return "Used in \(window.days ?? 0) days"
+        }
+    }
+
+    /// The line over the switches: what a switch does, said once.
+    static let toolSwitchNote = "Turning a tool off hides it from all agents."
+
+    /// The card's one Copy (Kika, 22 Dec 2026: "the copy and copy for agent
+    /// can be 1. just copy"): the prompt for an agent when something is
+    /// wrong, the server's report otherwise.
+    static func copyHelp(for group: ServerGroup) -> String {
+        ServerReport.canAskAgent(group)
+            ? "Copy what is wrong and what to do, ready to paste to an agent"
+            : "Copy this server's report"
+    }
+
+    /// The report Copy puts on the clipboard when there is nothing to ask:
+    /// the error report, with the next step when there is one.
+    static func copyReport(for group: ServerGroup) -> String {
+        group.copyText + (NextStep.line(for: group).map { "\n\nWhat to do: \($0)" } ?? "")
+    }
+
     /// "Not used in 30 days" / "Not used in 7 days" / "Never used".
     static func unusedTitle(window: UsageWindow) -> String {
         guard let days = window.days else { return "Never used" }

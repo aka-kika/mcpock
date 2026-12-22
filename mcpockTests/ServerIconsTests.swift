@@ -51,7 +51,8 @@ final class ServerIconsTests: XCTestCase {
         XCTAssertEqual(ServerIcons.lookUp(name: "icon-composer", targets: []), .symbol("square.3.layers.3d"))
         XCTAssertEqual(ServerIcons.lookUp(name: "iconcomposer", targets: []), .symbol("square.3.layers.3d"))
         // Brands whose mark has no clear license stay on the plain icon (22 Nov).
-        for name in ["slack", "openai", "azure", "aws", "salesforce", "twilio", "canva", "apify", "ahrefs", "postiz"] {
+        // Postiz left this list on 22 Dec 2026: Simple Icons 16.41.0 carries it (CC0).
+        for name in ["slack", "openai", "azure", "aws", "salesforce", "twilio", "canva", "apify", "ahrefs"] {
             XCTAssertEqual(ServerIcons.lookUp(name: name, targets: []), .fallback, name)
         }
     }

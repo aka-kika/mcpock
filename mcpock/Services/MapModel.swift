@@ -9,7 +9,8 @@ import Foundation
 /// small labeled groups under the main squares, never as agents of their own
 /// (her word on folders under Claude Code: "it's cluster").
 ///
-/// Pure, so `MapModelTests` covers what goes where; `MapLayout` places it.
+/// Pure, so `MapModelTests` covers what goes where. Since Kika's pick of
+/// 22 Dec 2026 the panel draws it as one list (`PanelServerList`).
 struct MapModel: Equatable, Sendable {
     enum AgentKind: Equatable, Sendable {
         /// An agent with a config file on this Mac.

@@ -47,7 +47,7 @@ enum ServerIcons {
         Entry(icon: a("notion"), names: ["notion"], packages: ["@notionhq/notion-mcp-server"], hosts: ["mcp.notion.com"]),
         Entry(icon: a("figma"), names: ["figma"], packages: ["figma-developer-mcp"], hosts: ["mcp.figma.com"]),
         Entry(icon: s("terminal"), names: ["desktop-commander"], packages: ["@wonderwhy-er/desktop-commander"], hosts: []),
-        Entry(icon: s("flame"), names: ["firecrawl"], packages: ["firecrawl-mcp"], hosts: ["mcp.firecrawl.dev"]),
+        Entry(icon: a("firecrawl"), names: ["firecrawl"], packages: ["firecrawl-mcp"], hosts: ["mcp.firecrawl.dev"]),
         Entry(icon: s("magnifyingglass"), names: ["exa"], packages: ["exa-mcp-server"], hosts: ["mcp.exa.ai"]),
         Entry(icon: s("checklist"), names: ["task-master", "taskmaster"], packages: ["task-master-ai"], hosts: []),
         Entry(icon: s("wand.and.rays"), names: ["magic"], packages: ["@21st-dev/magic"], hosts: []),
@@ -112,11 +112,22 @@ enum ServerIcons {
         Entry(icon: a("reddit"), names: ["reddit"], packages: [], hosts: []),
         Entry(icon: a("monday"), names: ["monday", "monday-com"], packages: ["@mondaydotcomorg/monday-api-mcp"], hosts: ["mcp.monday.com"]),
         Entry(icon: s("square.3.layers.3d"), names: ["icon-composer", "iconcomposer"], packages: [], hosts: []),
+        // 22 Dec 2026 (Kika: "find more icons"): Simple Icons and LobeHub marks.
+        Entry(icon: a("googleanalytics"), names: ["google-analytics", "googleanalytics"], packages: ["analytics-mcp"], hosts: []),
+        Entry(icon: a("googlesearchconsole"), names: ["google-search-console", "googlesearchconsole", "search-console", "gsc"],
+              packages: ["mcp-gsc"], hosts: []),
+        Entry(icon: a("googlegemini"), names: ["gemini", "gemini-app", "geminidocs", "gemini-docs", "gemini-api-docs"],
+              packages: [], hosts: ["gemini-api-docs-mcp.dev"]),
+        Entry(icon: a("google"), names: ["google-workspace", "googleworkspace", "workspace"], packages: ["workspace-mcp"],
+              hosts: ["googleapis.com"]),
+        Entry(icon: a("postiz"), names: ["postiz"], packages: [], hosts: []),
+        Entry(icon: a("goose"), names: ["goose", "goosedocs", "goose-docs"], packages: [], hosts: []),
     ]
 
     /// Ordered, first hit wins. A keyword matches a whole `-` part of the name.
     static let keywords: [(word: String, icon: ServerIcon)] = [
         ("notes", .symbol("note.text")),
+        ("gemini", .asset("server-googlegemini")),
         ("mail", .symbol("envelope")),
         ("obsidian", .asset("server-obsidian")),
         ("safari", .asset("server-safari")),

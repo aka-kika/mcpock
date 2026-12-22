@@ -140,51 +140,6 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(model.lit(.folder("/Users/k/ISRAEL"))?.agents, ["Code"])
     }
 
-    // MARK: - Where it stands
-
-    private func assertNoOverlap(_ layout: MapLayout, file: StaticString = #filePath, line: UInt = #line) {
-        let points = Array(layout.squares.values)
-        for i in points.indices {
-            for j in points.indices where j > i {
-                let (a, b) = (points[i], points[j])
-                XCTAssertTrue(abs(a.x - b.x) >= MapLayout.square || abs(a.y - b.y) >= MapLayout.square,
-                              "squares overlap at \(a) and \(b)", file: file, line: line)
-            }
-            // Inside the panel, past the text's edge.
-            XCTAssertLessThanOrEqual(points[i].x + MapLayout.square / 2, MenuBarPanelView.panelWidth - Tokens.edge + 2,
-                                     file: file, line: line)
-        }
-        for label in layout.labels {
-            XCTAssertLessThanOrEqual(label.origin.x + MapLayout.labelWidth(label.title),
-                                     MenuBarPanelView.panelWidth - 8, "\(label.title) runs off the panel", file: file, line: line)
-        }
-    }
-
-    func testTheLayoutKeepsSquaresApartAndInThePanel() {
-        let layout = MapLayout.compute(build(sample), minHeight: 200)
-        assertNoOverlap(layout)
-        XCTAssertEqual(layout.squares["s:sentry"], CGPoint(x: MapLayout.gridX, y: MapLayout.top + MapLayout.square / 2))
-        XCTAssertEqual(layout.labels.map(\.title), ["fmd", "ISRAEL"])   // one each: by name
-        // Small blocks share a shelf.
-        XCTAssertEqual(layout.labels[0].origin.y, layout.labels[1].origin.y)
-    }
-
-    func testKikasSizeFitsWithoutOverlap() {
-        // 33 servers everywhere, 15 in four folders, eight agents (22 Dec 2026).
-        let agents = ["Code", "Goose", "OpenCode", "Grok", "Hermes", "Hermes · capture", "Hermes · scribe", "Claude Desktop"]
-        var groups = (0..<33).map { i in group("server\(i)", [src(agents[i % agents.count]), src("Code")]) }
-        let folders = [("/Users/k/ISRAEL", 12), ("/Users/k/fmd", 1), ("/Users/k/socials", 1), ("/Users/k/kika_hub", 1)]
-        for (path, count) in folders {
-            for i in 0..<count { groups.append(group("\(MapModel.folderName(path))-\(i)", [src("Code", folder: path)])) }
-        }
-        let model = build(groups)
-        let layout = MapLayout.compute(model, minHeight: 300)
-        XCTAssertEqual(layout.squares.count, 48)
-        XCTAssertEqual(layout.agents.count, 8)
-        assertNoOverlap(layout)
-        let ys = layout.agents.values.map(\.y).sorted()
-        for (a, b) in zip(ys, ys.dropFirst()) { XCTAssertGreaterThanOrEqual(b - a, MapLayout.agentPitchMin) }
-    }
 }
 
 /// What a claude.ai connector says and copies (handoff 18 Dec 2026).
@@ -209,40 +164,5 @@ final class ConnectorTextTests: XCTestCase {
         let out = ClaudeConnectors.parse("claude.ai Linear: https://mcp.linear.app/mcp - ! Needs authentication\n")
         XCTAssertEqual(out.first?.said, "! Needs authentication")
         XCTAssertEqual(out.first?.state, .needsSignIn)
-    }
-}
-
-/// The tool grid's draft (redesign, 22 Dec 2026): nothing is written until
-/// Review, and a change leaves once the file says the same.
-final class ToolDraftTests: XCTestCase {
-    private let file: [String: Set<String>] = ["goose": ["get_tag"], "hermes": []]
-
-    func testAPressHidesInOneAgentOnly() {
-        let draft = ToolDraft.flipped([:], tool: "get_issue", column: "hermes", onFile: file)
-        let pending = ToolDraft.pending(draft, onFile: file)
-        XCTAssertEqual(pending["hermes"]?.hide, ["get_issue"])
-        XCTAssertNil(pending["goose"])
-    }
-
-    func testAPressOnAHiddenToolShowsIt() {
-        let pending = ToolDraft.pending(ToolDraft.flipped([:], tool: "get_tag", column: "goose", onFile: file), onFile: file)
-        XCTAssertEqual(pending["goose"]?.show, ["get_tag"])
-        XCTAssertEqual(pending["goose"]?.hide, [])
-    }
-
-    func testPressingTwiceLeavesNothingToSave() {
-        let once = ToolDraft.flipped([:], tool: "get_issue", column: "hermes", onFile: file)
-        XCTAssertTrue(ToolDraft.flipped(once, tool: "get_issue", column: "hermes", onFile: file).isEmpty)
-    }
-
-    func testASavedChangeDropsOut() {
-        let draft = ToolDraft.flipped([:], tool: "get_issue", column: "hermes", onFile: file)
-        XCTAssertTrue(ToolDraft.pending(draft, onFile: ["goose": ["get_tag"], "hermes": ["get_issue"]]).isEmpty)
-    }
-
-    func testAToolNameWithTheSeparatorSurvives() {
-        let key = ToolDraft.key("a", "b\u{1F}c")
-        XCTAssertEqual(ToolDraft.split(key).0, "a")
-        XCTAssertEqual(ToolDraft.split(key).1, "b\u{1F}c")
     }
 }

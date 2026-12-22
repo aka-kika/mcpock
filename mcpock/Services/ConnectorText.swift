@@ -45,4 +45,15 @@ enum ConnectorText {
         \(copyText(connector))
         """
     }
+
+    /// The card's one Copy: a prompt for an agent while it needs her, its
+    /// details otherwise (Kika, 22 Dec 2026: "just copy").
+    static func copy(_ connector: ClaudeConnector) -> String {
+        connector.needsYou ? askAgentText(connector) : copyText(connector)
+    }
+
+    static func copyHelp(_ connector: ClaudeConnector) -> String {
+        connector.needsYou ? "Copy what is wrong and what to do, ready to paste to an agent"
+            : "Copy its name, address and what Claude Code said"
+    }
 }

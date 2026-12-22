@@ -72,45 +72,36 @@ struct MenuBarPanelView: View {
         panelHeight - chromeHeight(searchOpen: searchOpen, needsYou: needsYou)
     }
 
-    /// The map's header line (redesign, 22 Dec 2026): what needs her, then how much is fine.
-    nonisolated static let mapHeaderHeight: CGFloat = 44
-
-    /// What the map gets: the panel less the header, the search field while
-    /// open, Needs you, the footer and the two rules. It scrolls inside that.
-    static func mapHeight(searchOpen: Bool) -> CGFloat {
-        panelHeight - mapHeaderHeight - (searchOpen ? searchHeight : 0) - MapNeedsView.height - footerHeight - dividersHeight
+    /// The list gets what the top, the search field while open, the footer
+    /// and the two rules leave, and scrolls inside that (22 Dec 2026).
+    static func serverListHeight(searchOpen: Bool, hasCalls: Bool) -> CGFloat {
+        panelHeight - PanelTopView.height(hasCalls: hasCalls) - (searchOpen ? searchHeight : 0) - footerHeight - dividersHeight
     }
 
     var body: some View {
         let model = panel.mapModel
         let groupsByName = Dictionary(monitor.visibleGroups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
-        let mapHeight = Self.mapHeight(searchOpen: panel.isSearchOpen)
-        let layout = MapLayout.compute(model, minHeight: mapHeight - 2 * MapLayout.top)
+        let summary = overview
+        let top = PanelTopView(model: model, overview: summary, checking: !monitor.hasCompletedFirstPass,
+                               window: usageWindow, theme: theme) { id in panel.selectOnMap(.square(id)) }
         return VStack(spacing: 0) {
-            mapHeader(model)
-                .frame(height: Self.mapHeaderHeight)
+            top
+            rule
             if panel.isSearchOpen {
                 searchField
                     .padding(.horizontal, Tokens.rowInset)
-                    .padding(.bottom, 8)
+                    .padding(.top, 8)
                     .frame(height: Self.searchHeight)
             }
             VStack(spacing: 0) {
-                ScrollView(.vertical) {
-                    MapView(model: model, layout: layout, selection: panel.mapSelection,
-                            matches: searchMatches(model, groups: groupsByName),
-                            theme: theme, groupsByName: groupsByName, panel: panel) { selection in
-                        panel.selectOnMap(selection)
-                    }
-                }
-                .panelScrollIndicators()
-                .frame(maxHeight: .infinity)
+                PanelServerList(model: model, groups: groupsByName,
+                                matches: searchMatches(model, groups: groupsByName)?.squares,
+                                panel: panel, theme: theme)
+                    .frame(maxHeight: .infinity)
                 if panel.showsUsageNote { usageNote }
                 if panel.showsWelcome { welcomeLine }
             }
-            .frame(height: mapHeight)
-            rule
-            MapNeedsView(model: model, groupsByName: groupsByName, panel: panel, theme: theme)
+            .frame(height: Self.serverListHeight(searchOpen: panel.isSearchOpen, hasCalls: top.hasCalls))
             rule
             footer
                 .frame(height: Self.footerHeight)
@@ -169,40 +160,6 @@ struct MenuBarPanelView: View {
         )
     }
 
-    // MARK: - The map's header
-
-    /// "4 need you · 47 fine", "All fine · 48 servers", or how far the first check is.
-    private func mapHeader(_ model: MapModel) -> some View {
-        let servers = model.squares.values.filter { $0.kind == .server }
-        let fine = servers.filter { $0.state == .healthy && !$0.needsYou }.count
-        let needs = model.needs.count
-        let title: String
-        let detail: String
-        if !monitor.hasCompletedFirstPass {
-            title = "Checking"
-            detail = PanelText.compactSummary(monitor.visibleGroups, checking: true)
-        } else if needs > 0 {
-            title = needs == 1 ? "1 needs you" : "\(needs) need you"
-            detail = "\(fine) fine"
-        } else {
-            title = "All fine"
-            detail = "\(servers.count) server\(servers.count == 1 ? "" : "s") \u{00B7} \(model.agents.count) agent\(model.agents.count == 1 ? "" : "s")"
-        }
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
-            Text(detail)
-                .font(Tokens.noteFont)
-                .foregroundStyle(theme.textTertiary)
-                .lineLimit(1)
-            Spacer()
-        }
-        .padding(.horizontal, Tokens.edge)
-        .frame(maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-
     /// What the search keeps lit: servers whose name, agents or tools match,
     /// and agents whose name matches or that have such a server.
     private func searchMatches(_ model: MapModel, groups: [String: ServerGroup]) -> (agents: Set<String>, squares: Set<String>)? {
@@ -224,7 +181,7 @@ struct MenuBarPanelView: View {
     // MARK: - Search
 
     private var searchPlaceholder: String {
-        "Search agents, servers or tools"
+        "Search servers, tools or agents"
     }
 
     /// Opens from the footer's magnifier or ⌘F. Escape and Return (handled by

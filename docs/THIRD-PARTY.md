@@ -220,6 +220,14 @@ used only to name the server.
   (MIT License, monday.com). The three colors were flattened to one.
 - **Apple Icon Composer:** an SF Symbol (`square.3.layers.3d`); no Apple
   artwork is copied.
+- **Google, Google Analytics, Google Search Console, Google Gemini, Postiz:**
+  Simple Icons 16.41.0 (CC0 1.0), `icons/google.svg`, `googleanalytics.svg`,
+  `googlesearchconsole.svg`, `googlegemini.svg`, `postiz.svg` (fetched
+  2026-12-22).
+- **Firecrawl, Goose:** LobeHub Icons, `@lobehub/icons-static-svg` 1.107.0
+  (MIT, the license text below), `icons/firecrawl.svg` and `icons/goose.svg`
+  (fetched 2026-12-22). Reduced to one path in a 24 × 24 box, like the agent
+  logos.
 
 Brands whose mark has no clear license for this use (the ones Simple Icons
 no longer carries, and marks only found on a company's own site) show

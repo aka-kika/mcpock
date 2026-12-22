@@ -381,14 +381,9 @@ private struct ConnectorCard: View {
                                prominent: connector.needsYou) {
                         if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) }
                     }
-                    CardButton(title: "Copy", help: "Copy its name, address, what Claude Code said and what to do", theme: theme) {
-                        PanelState.copyToPasteboard(ConnectorText.copyText(connector))
-                    }
-                    if connector.needsYou {
-                        CardButton(title: "Ask an agent", help: "Copy a prompt for an agent: what is wrong, and a request to look into it",
-                                   theme: theme) {
-                            PanelState.copyToPasteboard(ConnectorText.askAgentText(connector))
-                        }
+                    // One Copy (22 Dec 2026): the prompt for an agent when it needs her.
+                    CardButton(title: "Copy", help: ConnectorText.copyHelp(connector), theme: theme) {
+                        PanelState.copyToPasteboard(ConnectorText.copy(connector))
                     }
                 }
             }
@@ -414,13 +409,8 @@ struct ConnectorMenu: View {
     let connector: ClaudeConnector
 
     var body: some View {
-        Button { PanelState.copyToPasteboard(ConnectorText.copyText(connector)) } label: {
+        Button { PanelState.copyToPasteboard(ConnectorText.copy(connector)) } label: {
             Label("Copy", systemImage: "doc.on.doc")
-        }
-        if connector.needsYou {
-            Button { PanelState.copyToPasteboard(ConnectorText.askAgentText(connector)) } label: {
-                Label("Ask an Agent", systemImage: "sparkles")
-            }
         }
         Divider()
         Button { if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) } } label: {
