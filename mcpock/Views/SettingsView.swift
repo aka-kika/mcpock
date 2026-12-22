@@ -46,8 +46,6 @@ struct SettingsView: View {
         case .general:
             // A grouped Form (round 8), which scrolls itself.
             SettingsGeneralPane(monitor: monitor, theme: theme)
-        case .servers:
-            SettingsServersPane(monitor: monitor, theme: theme)
         case .agents:
             SettingsAgentsPane(monitor: monitor, theme: theme)
         case .connect:

@@ -506,8 +506,7 @@ struct DetailCardView: View {
             calls: agentCalls(source),
             window: usageWindow,
             flip: source.canSwitch && state.monitor.switchesEnabled
-                ? { state.askSwitch(group.name, source: source, turnOn: source.isOff) } : nil,
-            open: { state.selectOnMap(.agent(source.agent)) }
+                ? { state.askSwitch(group.name, source: source, turnOn: source.isOff) } : nil
         )
     }
 
@@ -1135,13 +1134,18 @@ private struct UsedByRow: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                // A folder icon and the path, its end always in view (Kika, 22 Dec 2026).
                 if let folderLine = CardText.folderLine(for: source) {
-                    Text(folderLine)
-                        .font(.system(size: 11))
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(source.folder.map { "This agent has the server only when it works in \($0)." } ?? "")
+                    HStack(spacing: 4) {
+                        Image(systemName: "folder")
+                            .font(.system(size: 10))
+                        Text(folderLine)
+                            .font(.system(size: 11))
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                    }
+                    .foregroundStyle(theme.textSecondary)
+                    .help(source.folder.map { "This agent has the server only when it works in \($0)." } ?? "")
                 }
                 if let toolNote {
                     Text(toolNote)

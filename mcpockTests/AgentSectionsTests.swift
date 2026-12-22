@@ -94,7 +94,7 @@ final class AgentSectionsTests: XCTestCase {
     func testTheCardNamesTheFolderWhenTheFileIsElsewhere() {
         let home = NSHomeDirectory()
         let local = inFolder(src("Code", path: home + "/.claude.json", project: "shop"), home + "/code/shop")
-        XCTAssertEqual(CardText.folderLine(for: local), "For the folder ~/code/shop")
+        XCTAssertEqual(CardText.folderLine(for: local), "~/code/shop")
         let project = inFolder(src("Code", path: home + "/code/shop/.mcp.json", project: "shop"), home + "/code/shop")
         XCTAssertNil(CardText.folderLine(for: project), "its own path shows the folder already")
         XCTAssertNil(CardText.folderLine(for: src("Code")))

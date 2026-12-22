@@ -45,6 +45,20 @@ final class PanelListTests: XCTestCase {
         XCTAssertEqual(o.off, ["photka"])
     }
 
+    func testPinnedServersComeFirstAfterWhatNeedsHer() {
+        let groups = [group("zeta", [src("Code")]), group("alpha", [src("Code")]),
+                      group("sentry", [src("Codex", .broken, reason: "boom")])]
+        let model = MapModel.build(groups: groups, sections: AgentSections.build(groups: groups))
+        let byName = Dictionary(groups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let o = PanelEntry.order(model, groups: byName, pinned: { $0 == "zeta" })
+        XCTAssertEqual(o.needs.map(\.name), ["sentry"])
+        XCTAssertEqual(o.rest.map(\.name), ["zeta", "alpha"])
+    }
+
+    func testTheToolListSaysNowAndWithEveryToolOn() {
+        XCTAssertEqual(CardText.toolListLine(tokens: 315, full: 2500), "Tool list now: about 315 tokens\nWith every tool on: about 2.5k tokens")
+    }
+
     func testAConnectorThatNeedsSignInIsWithWhatNeedsHer() {
         let linear = ClaudeConnector(name: "Linear", host: "mcp.linear.app", state: .needsSignIn, said: "! Needs authentication")
         let o = order([group("github", [src("Code")])], connectors: [linear])

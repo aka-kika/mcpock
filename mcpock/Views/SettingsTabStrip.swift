@@ -1,12 +1,12 @@
 import SwiftUI
 import Observation
 
-/// The Preferences panes. General is the app's own settings; Servers takes
-/// over pinning and hiding from the panel; Agents lists what discovery found,
+/// The Preferences panes. General is the app's own settings (the Servers pane
+/// left on 22 Dec 2026: the panel is the list, and pinning and hiding live
+/// in its right-click menu); Agents lists what discovery found,
 /// read-only; Connect (round 7) hands out the mcpock-mcp snippets; About is last.
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
-    case servers
     case agents
     case connect
     case about
@@ -16,7 +16,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .general: return "General"
-        case .servers: return "Servers"
         case .agents: return "Agents"
         case .connect: return "Connect"
         case .about: return "About"
@@ -26,7 +25,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: return "gearshape"
-        case .servers: return "server.rack"
         case .agents: return "person.2"
         case .connect: return "point.3.connected.trianglepath.dotted"
         case .about: return "info.circle"

@@ -184,6 +184,8 @@ struct AgentBadge: Hashable, Sendable {
         "aka": "agent-aka",
         // Muse, from a later LobeHub Icons (1.107.0); see `docs/THIRD-PARTY.md`.
         "Muse Code": "agent-muse", "Muse": "agent-muse",
+        // Antigravity, from LobeHub Icons 1.107.0 (22 Dec 2026); see `docs/THIRD-PARTY.md`.
+        "Antigravity": "agent-antigravity",
     ]
 
     /// Spellings the scanner derives from folder names (`~/.gemini` gives

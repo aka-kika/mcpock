@@ -16,8 +16,10 @@ struct PanelEntry: Identifiable, Equatable {
     let isOff: Bool
 
     /// The list's order (Kika's rule): what needs her first, in the map's
-    /// order, then the rest by name, then the ones turned off.
-    static func order(_ model: MapModel, groups: [String: ServerGroup]) -> (needs: [PanelEntry], rest: [PanelEntry], off: [PanelEntry]) {
+    /// order, then the pinned ones, then the rest by name, then the ones
+    /// turned off.
+    static func order(_ model: MapModel, groups: [String: ServerGroup],
+                      pinned: (String) -> Bool = { _ in false }) -> (needs: [PanelEntry], rest: [PanelEntry], off: [PanelEntry]) {
         let entries = model.squares.values.map { square -> PanelEntry in
             let off = square.kind == .server && (groups[square.name]?.isOffEverywhere ?? false)
             return PanelEntry(square: square, isOff: off && !square.needsYou)
@@ -25,7 +27,11 @@ struct PanelEntry: Identifiable, Equatable {
         let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let needs = model.needs.compactMap { byID[$0] }
         let sorted = entries.filter { !$0.square.needsYou }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .sorted { a, b in
+                let pa = a.square.kind == .server && pinned(a.name), pb = b.square.kind == .server && pinned(b.name)
+                if pa != pb { return pa }
+                return a.name.localizedStandardCompare(b.name) == .orderedAscending
+            }
         return (needs, sorted.filter { !$0.isOff }, sorted.filter(\.isOff))
     }
 }
@@ -199,9 +205,20 @@ struct PanelServerList: View {
     let matches: Set<String>?
     @Bindable var panel: PanelState
     let theme: ThemeColors
+    @State private var showsHidden = false
+
+    /// A hidden server's row: it is not on the map, so its square is made here.
+    static func square(for group: ServerGroup) -> MapModel.Square {
+        MapModel.Square(id: MapModel.serverID(group.name), name: group.name, kind: .server,
+                        state: HealthMark.markState(for: group), needsYou: false,
+                        agents: [], folders: [], targets: group.sources.map(\.target))
+    }
 
     var body: some View {
-        let order = PanelEntry.order(model, groups: groups)
+        let order = PanelEntry.order(model, groups: groups, pinned: panel.monitor.isPinned)
+        let hidden = panel.monitor.hiddenGroups
+            .filter { group in matches == nil || panel.query.isEmpty || group.name.localizedStandardContains(panel.query) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         let keep: (PanelEntry) -> Bool = { matches?.contains($0.id) ?? true }
         let needs = order.needs.filter(keep)
         let rest = order.rest.filter(keep)
@@ -221,6 +238,16 @@ struct PanelServerList: View {
                         panel.showsTurnedOff.toggle()
                     }
                     if offOpen { ForEach(off) { row($0) } }
+                }
+                // Hidden servers wait here, not in Settings (22 Dec 2026).
+                if !hidden.isEmpty {
+                    HiddenFold(count: hidden.count, isOpen: showsHidden, theme: theme) { showsHidden.toggle() }
+                    if showsHidden {
+                        ForEach(hidden) { group in
+                            PanelServerRow(entry: PanelEntry(square: Self.square(for: group), isOff: true), group: group,
+                                           connector: nil, onlineAgent: nil, panel: panel, theme: theme)
+                        }
+                    }
                 }
                 if needs.isEmpty && rest.isEmpty && off.isEmpty {
                     Text(matches == nil ? "No servers yet." : "Nothing matches \u{201C}\(panel.query)\u{201D}")
@@ -267,6 +294,12 @@ struct PanelServerRow: View {
                     .foregroundStyle(theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let group, panel.monitor.isPinned(group.name) {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9))
+                        .foregroundStyle(theme.textTertiary)
+                        .help("Pinned to the top. Right-click to unpin.")
+                }
                 Spacer(minLength: 8)
                 trailing
             }
@@ -306,6 +339,8 @@ struct PanelServerRow: View {
                     .foregroundStyle(theme.textTertiary)
                     .lineLimit(1)
             }
+        } else if let group, panel.monitor.isHidden(group.name) {
+            Text("Hidden").font(Tokens.noteFont).foregroundStyle(theme.textTertiary)
         } else if entry.isOff {
             Text("Off").font(Tokens.noteFont).foregroundStyle(theme.textTertiary)
         } else if let side {
@@ -350,5 +385,41 @@ struct PanelServerRow: View {
         let place = folders.isEmpty ? "" : " \u{00B7} only in \(folders.joined(separator: ", "))"
         let state = entry.square.needsYou ? word : (entry.isOff ? "Turned off" : "Fine")
         return "\(entry.name): \(state)\(place)"
+    }
+}
+
+/// "Hidden · 3": the servers she hid, folded at the end of the list. Right-click
+/// one to show it in the list again.
+struct HiddenFold: View {
+    let count: Int
+    let isOpen: Bool
+    let theme: ThemeColors
+    let toggle: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack {
+                Text("Hidden \u{00B7} \(count)")
+                    .font(Tokens.rowFont)
+                    .foregroundStyle(theme.textSecondary)
+                Spacer()
+                Image(systemName: "chevron.forward")
+                    .font(.system(size: Tokens.typeCode, weight: .semibold))
+                    .foregroundStyle(theme.textTertiary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+            }
+            .padding(.horizontal, Tokens.rowPadding)
+            .frame(height: Tokens.heightRow)
+            .background {
+                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .tokenHover($isHovered)
+        .padding(.top, 4)
+        .help(isOpen ? "Fold the hidden servers" : "Show the servers you hid. Right-click one to bring it back.")
+        .accessibilityLabel("Hidden, \(count) server\(count == 1 ? "" : "s")")
     }
 }

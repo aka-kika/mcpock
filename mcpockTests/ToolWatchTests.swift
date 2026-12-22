@@ -224,7 +224,7 @@ final class ToolWatchTests: XCTestCase {
         XCTAssertNil(CardText.toolListLine(tokens: nil, full: nil))
         XCTAssertEqual(CardText.toolListLine(tokens: 4230, full: 4230), "Tool list: about 4.2k tokens")
         XCTAssertEqual(CardText.toolListLine(tokens: 2100, full: 4230),
-                       "Tool list: about 2.1k tokens (4.2k with the hidden tools)")
+                       "Tool list now: about 2.1k tokens\nWith every tool on: about 4.2k tokens")
         XCTAssertEqual(RowCounts(tools: 7, tokens: 4230).sizeHelp, "Tool list: about 4.2k tokens in an agent")
         XCTAssertEqual(RowCounts(tools: 7).sizeHelp, "")
     }

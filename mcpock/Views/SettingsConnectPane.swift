@@ -27,6 +27,24 @@ struct SettingsConnectPane: View {
     @State private var resetTask: Task<Void, Never>?
     /// Each agent: connected, not connected, or not on this Mac (read off the main thread).
     @State private var statuses: [String: AgentHost.Status] = [:]
+    /// What to do after the last copied line: "Paste it in ~/.cursor/mcp.json, then restart Cursor."
+    @State private var afterLine: String?
+
+    /// A copy row for an agent mcpock can't read a status for: shown only
+    /// when the agent is on this Mac (Kika, 22 Dec 2026), or for any agent.
+    static func isOnThisMac(_ target: ConnectSnippets.Target) -> Bool {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        switch target.name {
+        case "Cline":
+            return FileManager.default.fileExists(atPath: home
+                .appendingPathComponent("Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev").path)
+        case "aka":
+            return FileManager.default.fileExists(atPath: "/Applications/aka.app")
+                || FileManager.default.fileExists(atPath: home.appendingPathComponent("Applications/aka.app").path)
+        default:
+            return true
+        }
+    }
 
     private static let claudeID = "claude"
 
@@ -78,6 +96,25 @@ struct SettingsConnectPane: View {
             }
 
             Section {
+                ForEach(AgentHost.all.filter { statuses[$0.id] != .notInstalled }) { host in
+                    agentRow(host)
+                }
+                ForEach(Self.otherTargets.filter(Self.isOnThisMac)) { target in
+                    row(target)
+                }
+            } header: {
+                Text("Your agents on this Mac")
+            } footer: {
+                // One line saying what to do next (Design Ops, agents.after).
+                if let after = afterLine {
+                    Text(after)
+                        .font(Theme.caption)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Section {
                 // An HStack, not LabeledContent: a long path must truncate on
                 // the row, not drop under its label.
                 HStack(spacing: 16) {
@@ -109,14 +146,9 @@ struct SettingsConnectPane: View {
                         .foregroundStyle(theme.badText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                ForEach(AgentHost.all) { host in
-                    agentRow(host)
-                }
-                ForEach(Self.otherTargets) { target in
-                    row(target)
-                }
+                // Only the agents on this Mac (Kika, 22 Dec 2026).
             } header: {
-                Text("Your agents, or copy the line for one")
+                Text("How agents read mcpock")
             } footer: {
                 Text(Self.footerText)
                     .font(Theme.caption)
@@ -161,19 +193,25 @@ struct SettingsConnectPane: View {
             case nil:
                 ProgressView().controlSize(.mini)
             }
-            Button {
-                copy(host.setup(helper: helperPath), id: host.id, for: Self.rowCopiedSeconds)
+            Menu {
+                Button("Copy the Line") {
+                    copy(host.setup(helper: helperPath), id: host.id, for: Self.rowCopiedSeconds)
+                    afterLine = "Copied the line for \(host.name). Goes in: \(destination). Then: \(host.after)"
+                }
             } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 12, weight: copied ? .semibold : .regular))
+                Image(systemName: copied ? "checkmark" : "ellipsis")
+                    .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(copied ? theme.statusHealthy : theme.textSecondary)
                     .frame(width: 24, height: 22)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
-            .help("Copy the line for \(host.name). Goes in: \(destination). Then: \(host.after)")
-            .accessibilityLabel("Copy the line for \(host.name)")
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("More for \(host.name)")
+            .accessibilityLabel("More for \(host.name)")
         }
+        // The grouped form makes this row 44 high (general.row.height).
     }
 
     nonisolated private static var home: URL { FileManager.default.homeDirectoryForCurrentUser }
@@ -257,20 +295,26 @@ struct SettingsConnectPane: View {
             }
             .lineLimit(1)
             Spacer(minLength: 8)
-            Button {
-                copy(ConnectSnippets.snippet(target.format, path: helperPath), id: target.id,
-                     for: Self.rowCopiedSeconds)
+            Menu {
+                Button("Copy the Line") {
+                    copy(ConnectSnippets.snippet(target.format, path: helperPath), id: target.id,
+                         for: Self.rowCopiedSeconds)
+                    afterLine = "Copied the line for \(target.name). Goes in: \(target.destination)."
+                }
             } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 12, weight: copied ? .semibold : .regular))
+                Image(systemName: copied ? "checkmark" : "ellipsis")
+                    .font(.system(size: 12, weight: .regular))
                     .foregroundStyle(copied ? theme.statusHealthy : theme.textSecondary)
                     .frame(width: 24, height: 22)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
             .help(help + ". Goes in: " + target.destination)
-            .accessibilityLabel(help)
+            .accessibilityLabel("More for \(target.name)")
         }
+        // The grouped form makes this row 44 high (general.row.height).
     }
 
     private func copy(_ text: String, id: String, for seconds: Double) {

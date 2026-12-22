@@ -111,7 +111,7 @@ final class Round7SettingsTests: XCTestCase {
     }
 
     func testTabsEndWithConnectThenAbout() {
-        XCTAssertEqual(SettingsTab.allCases, [.general, .servers, .agents, .connect, .about])
+        XCTAssertEqual(SettingsTab.allCases, [.general, .agents, .connect, .about], "the Servers pane left on 22 Dec 2026")
     }
 
     // MARK: - Config path menu (round 8 order and wording: Round8SettingsTests)

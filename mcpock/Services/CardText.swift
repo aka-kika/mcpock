@@ -56,12 +56,14 @@ enum CardText {
         return "\(RowCounts.grouped(inWindow)) call\(inWindow == 1 ? "" : "s") in \(days) days \u{00B7} \(RowCounts.grouped(overall)) since \(since)"
     }
 
-    /// "Tool list: about 4.2k tokens", or with hidden tools "Tool list: about
-    /// 2.1k tokens (4.2k with the hidden tools)"; nil with no measured list.
+    /// "Tool list: about 4.2k tokens", or with hidden tools two lines (Kika,
+    /// 22 Dec 2026: "how much it's now, and default"): "Tool list now: about
+    /// 2.1k tokens" and "With every tool on: about 4.2k tokens". Nil with no
+    /// measured list.
     static func toolListLine(tokens: Int?, full: Int?) -> String? {
         guard let tokens else { return nil }
         guard let full, full > tokens else { return "Tool list: \(ToolWatch.words(tokens))" }
-        return "Tool list: \(ToolWatch.words(tokens)) (\(ToolWatch.short(full)) with the hidden tools)"
+        return "Tool list now: \(ToolWatch.words(tokens))\nWith every tool on: \(ToolWatch.words(full))"
     }
 
     static let toolListHelp = "Roughly what its tool list takes in an agent's context when the agent loads all of it. "
@@ -202,7 +204,7 @@ enum CardText {
         return "\(list(odd)) \(verb) at a different \(one) than \(list(others))."
     }
 
-    /// "For the folder ~/Documents/shop" under an agent in "Used by": the
+    /// "~/Documents/shop", beside a folder icon under an agent in "Used by": the
     /// folder a declaration belongs to, when the file that holds it sits
     /// somewhere else (Claude Code keeps a folder's own servers in
     /// `~/.claude.json`). A project's `.mcp.json` shows its folder in its
@@ -211,7 +213,7 @@ enum CardText {
         guard let folder = source.folder, !folder.isEmpty else { return nil }
         let inside = (source.path as NSString).deletingLastPathComponent
         if !source.path.isEmpty, ConfigScanner.canonicalPath(inside) == ConfigScanner.canonicalPath(folder) { return nil }
-        return "For the folder \(shortPath(folder))"
+        return shortPath(folder)
     }
 
     /// The same sentence for a row she marked as intended (1.5.2), built from

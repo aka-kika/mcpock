@@ -120,7 +120,7 @@ final class SettingsWindowSizingTests: XCTestCase {
         }
         defer { settingsWindow.close() }
 
-        for tab in [SettingsTab.servers, .agents, .connect, .about, .general] {
+        for tab in [SettingsTab.agents, .connect, .about, .general] {
             SettingsLauncher.open(tab: tab)
             pumpRunLoop()
             XCTAssertEqual(SettingsLauncher.selection.tab, tab)
