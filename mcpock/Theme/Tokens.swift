@@ -60,8 +60,8 @@ enum Tokens {
 
     // MARK: Icons
 
-    /// What an agent's logo is drawn in.
-    static let iconRow: CGFloat = 14.5
+    /// What an agent's logo is drawn in (`AgentBadgeView.logoScale` of its box).
+    static let iconRow: CGFloat = 15
     /// What a server's icon is drawn in: the size of the name beside it
     /// (18 Dec, Kika: "can you make the servers icons bit smaller? feels too
     /// big"). Its box stays `iconBox`, so names still line up.

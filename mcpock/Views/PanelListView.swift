@@ -299,7 +299,8 @@ struct PanelServerRow: View {
                 // out of reading.
                 Text(entry.name)
                     .font(entry.square.needsYou ? Tokens.rowFont.weight(.medium) : Tokens.rowFont)
-                    .foregroundStyle(entry.isOff || entry.square.state == .paused ? theme.textSecondary : theme.textPrimary)
+                    .foregroundStyle(selected ? theme.textHeading
+                                     : entry.isOff || entry.square.state == .paused ? theme.textSecondary : theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let group, !(panel.asks?.asks(for: group.name).isEmpty ?? true) {
@@ -360,11 +361,12 @@ struct PanelServerRow: View {
         }
     }
 
-    /// On the open row it takes the name's ink: the fill behind it is darker.
+    /// The open row's words are full ink, both of them: the fill behind them
+    /// takes contrast away (measured on Glass, 22 Dec 2026).
     private func sideText(_ text: String) -> some View {
         Text(text)
             .font(Tokens.valueFont)
-            .foregroundStyle(selected ? theme.textPrimary : theme.textSecondary)
+            .foregroundStyle(selected ? theme.textHeading : theme.textSecondary)
             .lineLimit(1)
     }
 

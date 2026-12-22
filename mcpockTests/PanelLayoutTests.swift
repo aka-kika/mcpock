@@ -32,10 +32,10 @@ final class PanelLayoutTests: XCTestCase {
     /// make the servers icons bit smaller? feels too big").
     func testServerAndAgentIconsShareOneBox() {
         XCTAssertEqual(Tokens.iconBox, 20)
-        XCTAssertEqual(Tokens.iconRow, 14.5)
+        XCTAssertEqual(Tokens.iconRow, 15)
         XCTAssertEqual(Tokens.iconServer, Tokens.typeRow)
         XCTAssertLessThan(Tokens.iconServer, Tokens.iconRow)
-        XCTAssertEqual(Tokens.iconBox * AgentBadgeView.logoScale, Tokens.iconRow, accuracy: 0.11)
+        XCTAssertEqual(Tokens.iconBox * AgentBadgeView.logoScale, Tokens.iconRow, accuracy: 0.001)
     }
 
     /// Text starts where a row's content does: the row's inset plus its own padding.

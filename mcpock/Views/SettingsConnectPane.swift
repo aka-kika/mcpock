@@ -325,12 +325,12 @@ struct SettingsConnectPane: View {
 
     private func copy(_ text: String, id: String, for seconds: Double) {
         PanelState.copyToPasteboard(text)
-        withAnimation(.easeOut(duration: 0.15)) { copiedID = id }
+        withAnimation(.easeOut(duration: Tokens.hoverIn)) { copiedID = id }
         resetTask?.cancel()
         resetTask = Task { @MainActor in
             try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.45)) { copiedID = nil }
+            withAnimation(.easeOut(duration: Tokens.hoverOut)) { copiedID = nil }
         }
     }
 }

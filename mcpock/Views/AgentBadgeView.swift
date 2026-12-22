@@ -44,5 +44,5 @@ struct AgentBadgeView: View {
     /// The logo's box as a share of the badge. The marks fill their 24pt canvas
     /// edge to edge, so a touch under the badge keeps them the visual weight of
     /// the text beside them.
-    static let logoScale: CGFloat = 0.72
+    static let logoScale: CGFloat = 0.75
 }

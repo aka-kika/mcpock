@@ -154,14 +154,13 @@ struct ThemeColors: Equatable {
             goodText: goodText,
             rowHighlight: ink.opacity(0.05),
             chromeFill: light || forGlass ? .clear : ink.opacity(0.04),
-            // Softer on dark, so the open row's words stay readable on Glass.
-            rowSelected: accent.opacity(light ? 0.3 : 0.2),
+            rowSelected: accent.opacity(0.3),
             fieldFill: ink.opacity(0.06),
             selectedFill: ink.opacity(0.16),
             controlStroke: ink.opacity(increaseContrast ? 0.5 : 0.14),
             knobOff: light ? paper : muted,
             glyphRest: ink.opacity(increaseContrast ? 0.9 : (light ? 0.54 : 0.46)),
-            glyphHover: ink.opacity(increaseContrast ? 1 : (light ? 0.8 : 0.72)),
+            glyphHover: ink.opacity(increaseContrast ? 1 : 0.72),
             dotOff: ink.opacity(0.14),
             dotOn: ink.opacity(light ? 0.54 : 0.46)
         )

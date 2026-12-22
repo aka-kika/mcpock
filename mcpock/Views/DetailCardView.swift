@@ -81,8 +81,8 @@ struct DetailCardView: View {
                 actions
             }
         }
-        .animation(.easeInOut(duration: 0.16), value: state.isComparing)
-        .animation(.easeInOut(duration: 0.16), value: state.pendingSwitch != nil)
+        .animation(.easeOut(duration: Tokens.hoverIn), value: state.isComparing)
+        .animation(.easeOut(duration: Tokens.hoverIn), value: state.pendingSwitch != nil)
     }
 
     private func scrolling<Content: View>(@ViewBuilder content: () -> Content) -> some View {
