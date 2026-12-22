@@ -66,7 +66,6 @@ final class HealthMonitor {
             self.map {
                 let inUse = $0.visibleGroups.filter { !$0.isOffEverywhere }
                 return MCPockWidgetSnapshot.build(from: $0.statusSnapshot(), toolsOff: $0.hiddenToolsInUse(),
-                                                  attentionColor: AttentionColor.current.rawValue,
                                                   tools: inUse.reduce(0) { $0 + $1.tools.count },
                                                   calls: $0.widgetCalls?(inUse), logo: Self.widgetLogo)
             }
@@ -626,15 +625,15 @@ final class HealthMonitor {
         statusDidChange()
     }
 
-    /// The tokens a row's tool list takes for an agent that loads all of it,
-    /// without the tools every agent that can hide tools hides; nil with no
-    /// measured list (`ToolWatch.tokens`).
-    func toolTokens(groupName: String) -> Int? {
-        guard let group = groups.first(where: { Self.normalizedName($0.name) == Self.normalizedName(groupName) })
-        else { return nil }
-        let hiding = group.sources.compactMap { hiddenToolsByConfig[$0.configID] }
-        let hidden = hiding.isEmpty ? [] : Set(group.tools.map(\.name).filter { name in hiding.allSatisfy { $0.contains(name) } })
-        return ToolWatch.tokens(group.tools, without: hidden)
+    /// What the hidden tools of `group` save (`ToolWatch.saved`).
+    func saved(in group: ServerGroup) -> ToolWatch.Saved {
+        ToolWatch.Saved(ToolWatch.saved(group.tools, sources: group.sources, hidden: hiddenToolsByConfig))
+    }
+
+    /// The same over every server she can see and has on: the big number on
+    /// top of the panel.
+    func savedInUse() -> ToolWatch.Saved {
+        visibleGroups.filter { !$0.isOffEverywhere }.reduce(ToolWatch.Saved()) { $0 + saved(in: $1) }
     }
 
     /// How many of a row's tools are hidden: by every one of `configIDs`
@@ -705,15 +704,6 @@ final class HealthMonitor {
 
     func menuBarShowsChanged() {
         menuBarShows = AppPreferences.loadMenuBarShows(from: defaults)
-    }
-
-    /// The colour of what needs her, as Settings > General has it: the Glass
-    /// icon redraws when it changes, and the widgets get it at once.
-    private(set) var attentionColor: AttentionColor = .current
-
-    func attentionColorChanged() {
-        attentionColor = .current
-        statusDidChange()
     }
 
     /// The number beside the menu bar icon, or nil for the icon alone.

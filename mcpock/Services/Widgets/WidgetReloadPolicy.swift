@@ -64,8 +64,7 @@ enum WidgetReloadPolicy {
             || previous.inUse != next.inUse
             || previous.toolsOff != next.toolsOff
             || previous.agentCount != next.agentCount
-            // The one widget of 22 Dec 2026: its colour, counts and calls.
-            || previous.attentionColor != next.attentionColor
+            // The one widget of 22 Dec 2026: its counts and calls.
             || previous.toolCount != next.toolCount
             || previous.callsPerDay != next.callsPerDay
             || previous.callsThisMonth != next.callsThisMonth

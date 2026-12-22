@@ -163,6 +163,48 @@ final class HealthHistoryTests: XCTestCase {
         XCTAssertEqual(HealthHistoryText.lastProblem(all, now: Self.now, calendar: Self.calendar), "Last problem today: needs sign-in.")
     }
 
+    // MARK: - The line under the card's name (22 Dec 2026)
+
+    private func line(_ history: HealthHistory, _ state: HealthState, word: String? = nil) -> String {
+        HealthHistoryText.stateLine(word: word ?? HealthMark.word(for: state), state: state, marks: marks(history),
+                                    now: Self.now, calendar: Self.calendar)
+    }
+
+    func testTheLineSaysHowLongItHasBeenFine() {
+        var history = HealthHistory()
+        XCTAssertEqual(line(history, .healthy), "Healthy", "no day on record: the word alone")
+        record(&history, .fine, at: at(day: 18))
+        XCTAssertEqual(line(history, .healthy), "Healthy, first checked today")
+        history = HealthHistory()
+        for day in 15...18 { record(&history, .fine, at: at(day: day)) }
+        XCTAssertEqual(line(history, .healthy), "Healthy, no problem since 15 Dec")
+        for day in 12...14 { record(&history, .fine, at: at(day: day)) }
+        XCTAssertEqual(line(history, .healthy), "Healthy, no problem in 7 days")
+    }
+
+    func testTheLineNamesTheBadDays() {
+        var history = HealthHistory()
+        for day in 12...18 { record(&history, day == 14 ? .broken : .fine, at: at(day: day)) }
+        XCTAssertEqual(line(history, .healthy), "Healthy, 1 bad day, 14 Dec")
+        record(&history, .degraded, at: at(day: 16, hour: 12))
+        XCTAssertEqual(line(history, .healthy), "Healthy, 2 bad days, last 16 Dec")
+    }
+
+    func testTheLineSaysSinceWhenItIsBroken() {
+        var history = HealthHistory()
+        for day in 12...15 { record(&history, .fine, at: at(day: day)) }
+        record(&history, .broken, at: at(day: 16))
+        record(&history, .broken, at: at(day: 18))
+        var today = HealthHistory()
+        record(&today, .fine, at: at(day: 17))
+        record(&today, .broken, at: at(day: 18))
+        XCTAssertEqual(line(today, .broken), "Broken, started today")
+        XCTAssertEqual(line(history, .broken), "Broken since 16 Dec", "a day with no check in between does not end it")
+        XCTAssertEqual(line(history, .degraded, word: "Needs sign-in"), "Needs sign-in since 16 Dec")
+        XCTAssertEqual(line(history, .paused), "Paused", "not a word about a check")
+        XCTAssertEqual(line(history, .healthy, word: "Set up differently"), "Set up differently")
+    }
+
     func testHowLongIsRoundedAndOneCheckIsNotALength() {
         XCTAssertNil(HealthHistoryText.duration(0))
         XCTAssertNil(HealthHistoryText.duration(4 * 60))

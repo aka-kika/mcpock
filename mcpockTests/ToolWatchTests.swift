@@ -220,21 +220,58 @@ final class ToolWatchTests: XCTestCase {
         XCTAssertEqual(ToolWatch.words(4230), "about 4.2k tokens")
     }
 
-    func testTheCardAndTheTooltipSayTheSize() {
-        XCTAssertNil(CardText.toolListLine(tokens: nil, full: nil))
-        XCTAssertEqual(CardText.toolListLine(tokens: 4230, full: 4230), "Tool list: about 4.2k tokens")
-        XCTAssertEqual(CardText.toolListLine(tokens: 2100, full: 4230),
-                       "Tool list now: about 2.1k tokens\nWith every tool on: about 4.2k tokens")
+    func testTheTooltipSaysTheSize() {
         XCTAssertEqual(RowCounts(tools: 7, tokens: 4230).sizeHelp, "Tool list: about 4.2k tokens in an agent")
         XCTAssertEqual(RowCounts(tools: 7).sizeHelp, "")
     }
 
-    func testTheMonitorLeavesOutToolsEveryAgentHides() async throws {
-        let tools = try parsed([tool("list", String(repeating: "a", count: 400)), tool("add", String(repeating: "b", count: 400))])
+    // MARK: - What hiding saves (22 Dec 2026)
+
+    private func source(_ agent: String, off: Bool = false) -> GroupSource {
+        GroupSource(configID: agent, label: agent, agent: agent, path: "", transport: .stdio, target: "npx s", envKeys: [],
+                    headerKeys: [], state: off ? .off : .healthy, failureReason: nil)
+    }
+
+    private let sized = [MCPToolInfo(name: "a", description: "", size: 400), MCPToolInfo(name: "b", description: "", size: 800),
+                         MCPToolInfo(name: "c", description: "", size: 1_200)]
+
+    func testAToolSavesOnceHoweverManyAgentsHideIt() {
+        let both = ToolWatch.saved(sized, sources: [source("Code"), source("Cursor")], hidden: ["Code": ["a", "b"], "Cursor": ["b"]])
+        XCTAssertEqual(both.map(\.name), ["a", "b"], "one agent that skips it is enough; two do not count twice")
+        XCTAssertEqual(ToolWatch.Saved(both).tokens, 300)
+        XCTAssertEqual((ToolWatch.Saved(both) + ToolWatch.Saved([sized[2]])).tokens, 600)
+        XCTAssertEqual((ToolWatch.Saved(both) + ToolWatch.Saved([sized[2]])).tools, 3)
+    }
+
+    /// Hidden in an agent that has the whole server off: it loads none of it
+    /// anyway, so nothing is saved by hiding (it said 315 of 2.5k before).
+    func testAnAgentWithTheServerOffSavesNothingByHiding() {
+        let sources = [source("Goose", off: true), source("Hermes")]
+        let hidden: [String: Set<String>] = ["Goose": ["a", "b", "c"]]
+        XCTAssertTrue(ToolWatch.saved(sized, sources: sources, hidden: hidden).isEmpty)
+        XCTAssertTrue(ToolWatch.unseen(sized, sources: sources, hidden: hidden).isEmpty, "Hermes sees all three")
+        XCTAssertTrue(ToolWatch.unseen(sized, sources: [source("Goose", off: true)], hidden: hidden).isEmpty)
+    }
+
+    func testAToolIsUnseenOnlyWhenEveryAgentThatIsOnHidesIt() {
+        let sources = [source("Code"), source("Cursor")]
+        XCTAssertEqual(ToolWatch.unseen(sized, sources: sources, hidden: ["Code": ["a", "b"], "Cursor": ["b"]]), ["b"])
+        XCTAssertEqual(ToolWatch.unseen(sized, sources: sources, hidden: ["Code": ["a", "b"]]), [], "Cursor can't hide tools")
+    }
+
+    func testTheNumberSaysHowItIsCounted() {
+        let help = ToolWatch.savedHelp(ToolWatch.Saved(sized))
+        XCTAssertTrue(help.contains("3 tools"), help)
+        XCTAssertTrue(help.contains("counted once"), help)
+        XCTAssertTrue(help.contains("4 bytes a token"), help)
+        XCTAssertTrue(ToolWatch.savedHelp(ToolWatch.Saved([sized[0]])).contains("1 tool you"), "one tool")
+    }
+
+    func testNothingHiddenSavesNothing() async throws {
+        let tools = try parsed([tool("list", String(repeating: "a", count: 400))])
         let monitor = await monitor(answering: { tools })
         await monitor.refresh(groupName: "linear")
-        XCTAssertEqual(monitor.toolTokens(groupName: "linear"), ToolWatch.tokens(tools))
-        XCTAssertNil(monitor.toolTokens(groupName: "nothing"))
+        XCTAssertEqual(monitor.savedInUse(), ToolWatch.Saved())
     }
 
     // MARK: - The card's note

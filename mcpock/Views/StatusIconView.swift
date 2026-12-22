@@ -70,12 +70,9 @@ struct StatusIconView: View {
     static let askSize: CGFloat = 5.5
 
     private var kind: StatusBadgeKind { StatusBadgeKind.forAggregate(aggregate) }
-    /// Read so the icon redraws the moment she picks another colour.
-    @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
 
     var body: some View {
         Image(nsImage: Self.image(for: kind, asksYou: asksYou, text: text))
-            .id(attentionRaw)
             .accessibilityLabel(Self.accessibilityLabel(for: aggregate, asksYou: asksYou) + spoken)
     }
 

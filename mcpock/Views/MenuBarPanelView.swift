@@ -1,18 +1,18 @@
 import SwiftUI
 
 /// The menu-bar panel (22 Dec 2026, Kika's pick): one list of servers, no
-/// tabs. Top: one line that says if anything needs her, the counts, and the
+/// tabs. Top: if anything needs her, the counts, the tokens saved and the
 /// calls of the last days (`PanelTopView`). Then the search field while it is
-/// open, the list (`PanelServerList`), and one thin footer row: the summary on
+/// open, the list (`PanelServerList`), and one footer row: the summary on
 /// the left, then search, refresh and settings glyphs.
 ///
-/// One set of edges (1.19): text and icons start 16 pt from the window's
-/// side, hover fills 10 pt, and the two lines run between the text's edges.
+/// One set of edges (`Tokens.edge`): text and icons start 20 pt from the
+/// window's side, numbers and glyphs end 20 pt from the other, hover fills
+/// 10 pt, and the line runs between the text's edges.
 struct MenuBarPanelView: View {
     @Bindable var monitor: HealthMonitor
     @Bindable var panel: PanelState
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
-    @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
     @Environment(\.inGlassPanel) private var inGlassPanel
@@ -30,43 +30,45 @@ struct MenuBarPanelView: View {
     //
     // MenuBarExtra sizes its window ONCE (at launch) and never resizes it, and
     // SwiftUI clips an over-tall child rather than compressing it. So the panel is
-    // a fixed 380 × 560 and every block in it has a fixed height: the list gets
-    // exactly what the top, the search field while open, the footer and the
-    // two rules leave (`serverListHeight`), and scrolls inside that.
+    // a fixed 380 × 588 and every block in it has a fixed height: the list gets
+    // exactly what the top, the search field while open, its heading, the
+    // footer and the rule leave (`serverListHeight`), and scrolls inside that.
+    // The card beside it is always as tall (22 Dec 2026).
     // `PanelLayoutTests` checks the blocks add up to the panel every way.
 
     nonisolated static let panelWidth: CGFloat = 380
-    nonisolated static let panelHeight: CGFloat = 560
-    /// The 8pt over the search field and the field (26pt), only while it's open.
-    nonisolated static let searchHeight: CGFloat = 34
-    /// One thin row, like 1.4.1.
-    nonisolated static let footerHeight: CGFloat = 30
-    /// The two 1pt rules: under the top and above the footer.
-    nonisolated static let dividersHeight: CGFloat = 2
+    nonisolated static let panelHeight: CGFloat = 588
+    /// The 16pt over the search field and the field (26pt), only while it's open.
+    nonisolated static let searchHeight: CGFloat = 42
+    /// One row, the same in the card.
+    nonisolated static let footerHeight: CGFloat = 36
+    /// The 1pt rule above the footer.
+    nonisolated static let dividersHeight: CGFloat = 1
     /// The list must keep at least this much, or the panel stops being useful.
     nonisolated static let listMinHeight: CGFloat = 300
 
-    /// The list gets what the top, the search field while open, the footer
-    /// and the two rules leave, and scrolls inside that (22 Dec 2026).
+    /// The list gets what the other blocks leave, and scrolls inside that.
     static func serverListHeight(searchOpen: Bool, hasCalls: Bool) -> CGFloat {
-        panelHeight - PanelTopView.height(hasCalls: hasCalls) - (searchOpen ? searchHeight : 0) - footerHeight - dividersHeight
+        panelHeight - PanelTopView.height(hasCalls: hasCalls) - (searchOpen ? searchHeight : 0)
+            - PanelListHeader.height - footerHeight - dividersHeight
     }
 
     var body: some View {
         let model = panel.mapModel
         let groupsByName = panel.groupsByName
         let summary = overview
-        let top = PanelTopView(model: model, overview: summary, checking: !monitor.hasCompletedFirstPass,
+        let top = PanelTopView(model: model, overview: summary, saved: monitor.savedInUse(),
+                               checking: !monitor.hasCompletedFirstPass,
                                window: usageWindow, theme: theme) { id in panel.selectOnMap(.square(id)) }
         return VStack(spacing: 0) {
             top
-            rule
             if panel.isSearchOpen {
                 searchField
-                    .padding(.horizontal, Tokens.rowInset)
-                    .padding(.top, 8)
+                    .padding(.horizontal, Tokens.edge)
+                    .padding(.top, Self.searchHeight - SearchBox.height)
                     .frame(height: Self.searchHeight)
             }
+            PanelListHeader(window: usageWindow, theme: theme)
             VStack(spacing: 0) {
                 PanelServerList(model: model, groups: groupsByName,
                                 matches: PanelState.searchMatches(model, groups: groupsByName, query: panel.query),
@@ -104,7 +106,7 @@ struct MenuBarPanelView: View {
         .onAppear { panel.panelOpened() }
         .onDisappear { panel.panelClosed() }
         // Rebuild when preference changes so MenuBarExtra cannot cache old colors.
-        .id(themeRaw + "|" + attentionRaw)
+        .id(themeRaw)
         .applyAppTheme(appTheme, systemFallback: systemColorScheme)
     }
 
@@ -165,16 +167,7 @@ struct MenuBarPanelView: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, Tokens.rowPadding)
-        .frame(maxHeight: .infinity)
-        .background {
-            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                .fill(theme.fieldFill)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                .strokeBorder(theme.controlStroke, lineWidth: Tokens.hairline)
-        }
+        .modifier(SearchBox(theme: theme))
     }
 
     /// The first launch's one line (r3 ad7a), over the bottom of the list.
@@ -280,10 +273,9 @@ struct MenuBarPanelView: View {
                 StatusItemRightClick.showFromFooter()
             }
         }
-        // The text keeps the list's edge; the last glyph's drawing ends on
-        // its mirror (a 13.5 pt glyph in a 24 pt box, 10 pt from the side).
+        // The last glyph's drawing ends on the right edge, not its box.
         .padding(.leading, Tokens.edge)
-        .padding(.trailing, Tokens.rowInset)
+        .padding(.trailing, FooterGlyphButton.trailingInset)
         .frame(maxHeight: .infinity)
     }
 

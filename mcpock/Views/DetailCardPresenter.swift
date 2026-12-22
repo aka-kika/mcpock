@@ -3,10 +3,10 @@ import SwiftUI
 
 /// Shows the detail card as a borderless panel **beside** the menu-bar panel
 /// (v1.5 spec, Phase 3). The MenuBarExtra window is fixed size and can't grow to
-/// hold the card, so the card gets its own window: 340 wide, top edges aligned,
-/// 10pt to the left of the panel (to the right, or clamped to the screen edge,
-/// when there is no room on the left), its height fitted to the content up to the
-/// panel's height, scrolling past that.
+/// hold the card, so the card gets its own window: 340 wide, 10pt to the left of
+/// the panel (to the right, or clamped to the screen edge, when there is no room
+/// on the left), and always exactly as tall as the panel (Kika, 22 Dec 2026:
+/// "make both windows always to be same size"). What does not fit scrolls.
 ///
 /// It is a **child window** of the MenuBarExtra window, so it moves with it, and
 /// it can never become key: the MenuBarExtra window closes the moment it loses
@@ -17,13 +17,10 @@ import SwiftUI
 final class DetailCardPresenter {
     nonisolated static let width: CGFloat = 340
     nonisolated static let gap: CGFloat = 10
-    nonisolated static let cornerRadius: CGFloat = 12
-    /// Until the content reports its height.
-    nonisolated static let initialHeight: CGFloat = 240
+    nonisolated static let cornerRadius: CGFloat = Tokens.radiusWindow
 
     private var panel: CardPanel?
     private weak var parent: NSWindow?
-    private var contentHeight: CGFloat = initialHeight
 
     /// The card's window, for the panel's key handler.
     var window: NSWindow? { panel }
@@ -43,46 +40,25 @@ final class DetailCardPresenter {
         SidePanel.detach(panel)
     }
 
-    /// The card's content measured itself; refit the window (top edge fixed).
-    func contentHeightChanged(_ height: CGFloat) {
-        let rounded = ceil(height)
-        guard abs(rounded - contentHeight) >= 1 else { return }
-        contentHeight = rounded
-        if isVisible { layout() }
-    }
-
     /// Where the card goes, given the panel's frame and the screen. Pure, so
     /// `DetailCardPlacementTests` covers the left / right / clamp choice.
-    nonisolated static func frame(
-        besides parent: NSRect,
-        contentHeight: CGFloat,
-        screen: NSRect?
-    ) -> NSRect {
-        let height = min(max(contentHeight, 1), parent.height)
+    nonisolated static func frame(besides parent: NSRect, screen: NSRect?) -> NSRect {
         var x = parent.minX - gap - width
         if let screen, x < screen.minX {
             let right = parent.maxX + gap
             x = right + width <= screen.maxX ? right : screen.minX
         }
-        return NSRect(x: x, y: parent.maxY - height, width: width, height: height)
+        return NSRect(x: x, y: parent.minY, width: width, height: parent.height)
     }
 
     private func layout() {
         guard let panel, let parent else { return }
-        let frame = Self.frame(
-            besides: parent.frame,
-            contentHeight: contentHeight,
-            screen: parent.screen?.visibleFrame
-        )
-        panel.setFrame(frame, display: true)
+        panel.setFrame(Self.frame(besides: parent.frame, screen: parent.screen?.visibleFrame), display: true)
         panel.invalidateShadow()
     }
 
     private func makePanel(state: PanelState) -> CardPanel {
-        let root = DetailCardHost(state: state) { [weak self] height in
-            self?.contentHeightChanged(height)
-        }
-        return SidePanel.make(width: Self.width, height: Self.initialHeight, root: root)
+        SidePanel.make(width: Self.width, height: MenuBarPanelView.panelHeight, root: DetailCardHost(state: state))
     }
 }
 

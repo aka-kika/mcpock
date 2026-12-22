@@ -161,10 +161,31 @@ final class CardTextTests: XCTestCase {
 
     // MARK: Used by, paths, masking
 
-    func testUsedByCountsAgentsNotDeclarations() {
-        let g = group(sources: [source("Code (AppA)"), source("Code (AppB)"), source("Cursor")])
-        XCTAssertEqual(CardText.usedByTitle(for: g), "Used by \u{00B7} 2 agents")
-        XCTAssertEqual(CardText.usedByTitle(for: group(sources: [source("Code")])), "Used by \u{00B7} 1 agent")
+    /// "Hermes can't hide tools, so it sees all 3." Only when it matters.
+    func testAnAgentThatSeesEveryToolIsNamedOnlyWhenOneIsOff() {
+        let code = source("Code"), hermes = source("Hermes")
+        let g = group(tools: 3, sources: [code, hermes])
+        XCTAssertEqual(CardText.seesAllNote(for: g, hidden: [code.configID: ["t0"]]), "Hermes can't hide tools, so it sees all 3.")
+        XCTAssertNil(CardText.seesAllNote(for: g, hidden: [code.configID: []]), "nothing is off")
+        XCTAssertNil(CardText.seesAllNote(for: g, hidden: [code.configID: ["t0"], hermes.configID: []]), "both can hide")
+    }
+
+    func testTheHeadingsSayHowManyAreOn() {
+        XCTAssertEqual(CardText.agentsOn(group(sources: [source("Code"), source("Cursor")])), "All 2 on")
+        XCTAssertNil(CardText.agentsOn(group(sources: [source("Code")])), "one agent: its own switch says it")
+        XCTAssertEqual(CardText.toolsOn(count: 21, off: 19), "2 of 21 on")
+        XCTAssertEqual(CardText.toolsOn(count: 3, off: 0), "All 3 on")
+        XCTAssertEqual(CardText.toolsOn(count: 3, off: 3), "All 3 off")
+        XCTAssertEqual(CardText.toolsOn(count: 1, off: 0), "1")
+        XCTAssertEqual(CardText.toolsOn(count: 2, off: 0, partly: 1), "1 of 2 partly off", "off in one of its agents")
+        XCTAssertEqual(CardText.toolsOn(count: 6, off: 0, partly: 6), "All 6 partly off")
+        XCTAssertEqual(CardText.toolsOn(count: 1, off: 0, partly: 1), "Partly off")
+        XCTAssertEqual(CardText.toolsOn(count: 8, off: 2, partly: 1), "2 off, 1 partly")
+        XCTAssertEqual(CardText.unusedCount(6, off: 0, partly: 6), "6 partly off", "hiding them must leave a trace")
+        XCTAssertEqual(CardText.unusedCount(6, off: 2, partly: 1), "2 of 6 off")
+        XCTAssertEqual(CardText.unusedCount(19, off: 19), "19 off")
+        XCTAssertEqual(CardText.unusedCount(19, off: 3), "3 of 19 off")
+        XCTAssertEqual(CardText.unusedCount(19, off: 0), "19")
     }
 
     func testShortPathUsesTilde() {
@@ -220,37 +241,40 @@ final class CardTextTests: XCTestCase {
     }
 }
 
-/// Where the card window goes (`DetailCardPresenter.frame`): left of the panel,
-/// top edges aligned, 10pt gap; right when the left has no room; never taller
-/// than the panel.
+/// Where the card window goes (`DetailCardPresenter.frame`): left of the panel
+/// with a 10pt gap, right when the left has no room, and always exactly as tall.
 final class DetailCardPlacementTests: XCTestCase {
     private let screen = NSRect(x: 0, y: 0, width: 1920, height: 1055)
     private let panel = NSRect(x: 1400, y: 470, width: 380, height: 560)
 
-    func testCardSitsLeftOfThePanelTopAligned() {
-        let frame = DetailCardPresenter.frame(besides: panel, contentHeight: 300, screen: screen)
+    func testTheCardSitsLeftOfThePanel() {
+        let frame = DetailCardPresenter.frame(besides: panel, screen: screen)
         XCTAssertEqual(frame.maxX, panel.minX - DetailCardPresenter.gap)
         XCTAssertEqual(frame.width, DetailCardPresenter.width)
         XCTAssertEqual(frame.maxY, panel.maxY, "top edges aligned")
-        XCTAssertEqual(frame.height, 300, "fitted to its content")
     }
 
-    func testCardNeverGrowsPastThePanel() {
-        let frame = DetailCardPresenter.frame(besides: panel, contentHeight: 2000, screen: screen)
-        XCTAssertEqual(frame.height, panel.height)
-        XCTAssertEqual(frame.maxY, panel.maxY)
+    /// Kika, 22 Dec 2026: "make both windows always to be same size ... the
+    /// hight to be same hight". Whatever the card holds, wherever it goes.
+    func testTheCardIsAlwaysAsTallAsThePanel() {
+        for x in [100, 200, 1400] as [CGFloat] {
+            let parent = NSRect(x: x, y: 470, width: MenuBarPanelView.panelWidth, height: MenuBarPanelView.panelHeight)
+            let frame = DetailCardPresenter.frame(besides: parent, screen: screen)
+            XCTAssertEqual(frame.minY, parent.minY)
+            XCTAssertEqual(frame.maxY, parent.maxY)
+        }
     }
 
     func testCardMovesRightWhenTheLeftHasNoRoom() {
         let leftPanel = NSRect(x: 100, y: 470, width: 380, height: 560)
-        let frame = DetailCardPresenter.frame(besides: leftPanel, contentHeight: 300, screen: screen)
+        let frame = DetailCardPresenter.frame(besides: leftPanel, screen: screen)
         XCTAssertEqual(frame.minX, leftPanel.maxX + DetailCardPresenter.gap)
     }
 
     func testCardClampsToTheScreenWhenNeitherSideFits() {
         let narrow = NSRect(x: 0, y: 0, width: 700, height: 1055)
         let middle = NSRect(x: 200, y: 470, width: 380, height: 560)
-        let frame = DetailCardPresenter.frame(besides: middle, contentHeight: 300, screen: narrow)
+        let frame = DetailCardPresenter.frame(besides: middle, screen: narrow)
         XCTAssertEqual(frame.minX, narrow.minX)
     }
 
@@ -312,7 +336,7 @@ final class DetailCardPlacementTests: XCTestCase {
         XCTAssertEqual(CardText.lastUsed(today, now: now, calendar: calendar), "today")
         XCTAssertEqual(CardText.lastUsed(today - 1, now: now, calendar: calendar), "yesterday")
         XCTAssertEqual(CardText.lastUsed(today - 3, now: now, calendar: calendar), "3 days ago")
-        XCTAssertEqual(CardText.lastUsed(today - 8, now: now, calendar: calendar), "Nov 2")
+        XCTAssertEqual(CardText.lastUsed(today - 8, now: now, calendar: calendar), "2 Nov")
         XCTAssertNil(CardText.lastUsed(nil))
         XCTAssertEqual(CardText.toolNote(canHide: true, hiddenHere: 2, anyHidden: true, toolCount: 9), "2 tools hidden")
         XCTAssertNil(CardText.toolNote(canHide: true, hiddenHere: 0, anyHidden: true, toolCount: 9))
@@ -334,7 +358,7 @@ final class DetailCardPlacementTests: XCTestCase {
     }
 
 
-    // MARK: - The calls line (1.19)
+    // MARK: - The card's numbers (1.19, reworked 22 Dec 2026)
 
     private var utc: Calendar {
         var calendar = Calendar(identifier: .gregorian)
@@ -347,49 +371,40 @@ final class DetailCardPlacementTests: XCTestCase {
         return (date, UsageStore.dayIndex(for: date, calendar: utc))
     }
 
-    func testTheCallsLineSaysTheWindowAndHowFarTheRecordGoes() {
-        let now = day("2026-12-12")
-        let first = day("2026-06-18")
-        XCTAssertEqual(
-            CardText.callsLine(inWindow: 312, window: .thirtyDays, overall: 1_204, firstDay: first.index,
-                               now: now.date, calendar: utc),
-            "312 calls in 30 days \u{00B7} 1,204 since Jun 18")
-        XCTAssertEqual(
-            CardText.callsLine(inWindow: 1, window: .sevenDays, overall: 1, firstDay: first.index, now: now.date, calendar: utc),
-            "1 call in 7 days \u{00B7} 1 since Jun 18")
+    func testTheCornerSaysTheCallsInTheWindow() {
+        let now = day("2026-12-12"), first = day("2026-06-18").index
+        func corner(_ calls: Int?, _ window: UsageWindow, tools: Int = 0) -> TopNumber? {
+            CardText.cornerNumber(calls: calls, window: window, firstDay: first, tools: tools, now: now.date, calendar: utc)
+        }
+        XCTAssertEqual(corner(1_312, .thirtyDays)?.value, "1,312")
+        XCTAssertEqual(corner(1_312, .thirtyDays)?.label, "calls in 30 days")
+        XCTAssertEqual(corner(0, .thirtyDays)?.value, "0", "a real 0 is an answer")
+        XCTAssertEqual(corner(1_204, .allTime)?.label, "calls since 18 Jun", "the record starts with the agents' history, and says so")
+        XCTAssertEqual(corner(nil, .thirtyDays, tools: 21)?.label, "tools", "agents that keep no record: never a made-up 0")
+        XCTAssertEqual(corner(5, .off, tools: 1)?.label, "tool", "Usage off")
+        XCTAssertNil(corner(nil, .thirtyDays))
     }
 
-    func testTheCallsLineNeverSaysAllTime() {
-        let now = day("2026-12-12")
-        XCTAssertEqual(
-            CardText.callsLine(inWindow: 1_204, window: .allTime, overall: 1_204, firstDay: day("2026-06-18").index,
-                               now: now.date, calendar: utc),
-            "1,204 calls since Jun 18", "the record starts with the agents' history, and says so")
-        XCTAssertEqual(
-            CardText.callsLine(inWindow: 3, window: .allTime, overall: 3, firstDay: day("2025-11-02").index,
-                               now: now.date, calendar: utc),
-            "3 calls since Nov 2, 2025", "another year is named")
+    private func facts(calls: Int?, inWindow: Int?, window: UsageWindow = .thirtyDays, first: String?, size: Int? = nil,
+                       saved: ToolWatch.Saved = ToolWatch.Saved(), slow: Double? = nil) -> [String] {
+        CardText.facts(calls: calls, inWindow: inWindow, window: window, firstDay: first.map { day($0).index }, size: size,
+                       saved: saved, slowStart: slow, now: day("2026-12-12").date, calendar: utc).map { "\($0.label): \($0.value)" }
     }
 
-    func testARecordYoungerThanTheWindowIsOneNumber() {
-        let now = day("2026-12-12")
-        XCTAssertEqual(
-            CardText.callsLine(inWindow: 40, window: .thirtyDays, overall: 40, firstDay: day("2026-12-01").index,
-                               now: now.date, calendar: utc),
-            "40 calls since Dec 1")
+    func testTheFactsSayOnlyWhatTheCornerDoesNot() {
+        XCTAssertEqual(facts(calls: 1_204, inWindow: 312, first: "2026-06-18"), ["Calls since 18 Jun: 1,204"])
+        XCTAssertEqual(facts(calls: 3, inWindow: 1, first: "2025-11-02"), ["Calls since 2 Nov 2025: 3"], "another year is named")
+        XCTAssertEqual(facts(calls: 40, inWindow: 40, first: "2026-12-01"), [], "a young record: the corner said it")
+        XCTAssertEqual(facts(calls: 0, inWindow: 0, first: "2026-10-18"), [], "a 0 never gets a date (review 12 Dec, A1)")
+        XCTAssertEqual(facts(calls: 7, inWindow: 2, first: nil), ["Calls on record: 7"])
+        XCTAssertEqual(facts(calls: 9, inWindow: 9, window: .allTime, first: "2026-06-18"), [])
+        XCTAssertEqual(facts(calls: nil, inWindow: nil, window: .off, first: nil), [])
     }
 
-    func testNoCallsLineWithoutACount() {
-        let now = day("2026-12-12")
-        XCTAssertNil(CardText.callsLine(inWindow: nil, window: .off, overall: 5, firstDay: 1, now: now.date, calendar: utc))
-        XCTAssertNil(CardText.callsLine(inWindow: nil, window: .thirtyDays, overall: nil, firstDay: nil, now: now.date, calendar: utc),
-                     "agents that keep no record: no line, never a 0")
-        XCTAssertEqual(CardText.callsLine(inWindow: 0, window: .thirtyDays, overall: 0, firstDay: nil, now: now.date, calendar: utc),
-                       "No calls on record")
-        XCTAssertEqual(CardText.callsLine(inWindow: 0, window: .thirtyDays, overall: 0, firstDay: day("2026-10-18").index,
-                                          now: now.date, calendar: utc),
-                       "No calls on record", "a 0 never gets a date, whatever day comes with it (review 12 Dec, A1)")
-        XCTAssertEqual(CardText.callsLine(inWindow: 2, window: .thirtyDays, overall: 7, firstDay: nil, now: now.date, calendar: utc),
-                       "7 calls on record", "calls without a day still show, never \"No calls\"")
+    func testTheFactsSayTheSizeAndWhatIsSaved() {
+        let saved = ToolWatch.Saved([MCPToolInfo(name: "a", description: "", size: 4_000), MCPToolInfo(name: "b", description: "", size: 4_800)])
+        XCTAssertEqual(facts(calls: nil, inWindow: nil, first: nil, size: 4_230, saved: saved, slow: 19.6),
+                       ["Size of its tool list: about 4.2k tokens", "Saved by 2 tools turned off: about 2.2k tokens",
+                        "Slow to start: over 20 s"])
     }
 }

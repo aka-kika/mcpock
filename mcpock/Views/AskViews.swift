@@ -15,6 +15,7 @@ struct AskRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: Tokens.iconGap) {
                 AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: Tokens.iconBox)
+                    .onLeftEdge()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(AskText.title(ask, namesServer: namesServer))
                         .font(Tokens.rowFont)
@@ -25,7 +26,7 @@ struct AskRow: View {
                         .foregroundStyle(theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(AskText.when(ask, now: Date()))
-                        .font(.system(size: 11))
+                        .font(Tokens.noteFont)
                         .foregroundStyle(theme.textSecondary)
                 }
             }
@@ -39,11 +40,7 @@ struct AskRow: View {
             }
             .padding(.leading, Tokens.iconBox + Tokens.iconGap)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
-        }
+        .modifier(CardBox(theme: theme))
         .accessibilityElement(children: .contain)
     }
 }
@@ -133,7 +130,7 @@ private struct AskWindowView: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(Tokens.edge)
                 .frame(width: DetailCardPresenter.width, alignment: .leading)
             }
             if let plan = state.pendingSwitch {

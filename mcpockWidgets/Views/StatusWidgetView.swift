@@ -16,7 +16,6 @@ struct StatusWidgetView: View {
         Group {
             if let snapshot = entry.snapshot {
                 content(snapshot)
-                    .environment(\.attentionColor, snapshot.attentionColor)
                     .widgetStale(snapshot.isStale(now: entry.date))
             } else {
                 WidgetEmptyState()
@@ -40,7 +39,7 @@ struct StatusWidgetView: View {
 
     private func tone(_ s: MCPockWidgetSnapshot) -> Color {
         guard s.problemCount > 0 else { return WidgetColors.healthy(scheme) }
-        return s.markIsRed ? WidgetColors.broken(scheme) : WidgetColors.degraded(scheme, s.attentionColor)
+        return s.markIsRed ? WidgetColors.broken(scheme) : WidgetColors.degraded(scheme)
     }
 
     private func servers(_ s: MCPockWidgetSnapshot) -> Int { s.inUse ?? s.totalServers }

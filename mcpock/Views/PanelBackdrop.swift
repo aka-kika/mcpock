@@ -5,7 +5,7 @@ import SwiftUI
 /// the detail card and the Settings window too (2026-09-24: every view must
 /// look right in both looks, and users switch between them).
 ///
-/// - **Dark = soft dark, always.** The solid `#2B2B30` background token. No
+/// - **Dark = soft dark, always.** The solid paper of `ThemeColors`. No
 ///   translucency in dark.
 /// - **Light = solid, like Dark** (1.21, Kika, 18 Dec: "why glass light mode
 ///   is same as no glass bright mode?"). Until then Light was the native
@@ -15,8 +15,11 @@ import SwiftUI
 ///   `scheme` entirely: `.glassEffect(.regular, in: …)`, never a hand-made
 ///   blur. macOS 26.1+ lets the person pick System Settings > Appearance >
 ///   Liquid Glass: Clear or Tinted, and Accessibility > Reduce Transparency;
-///   the system glass follows both on its own, so nothing here sets a
-///   clarity value.
+///   the system glass follows both on its own.
+///   A veil of the theme's paper lies on it (`veil`, 22 Dec 2026): with half
+///   a dark window behind it the bare glass turned dark on one side and
+///   white on the other, and grey text on it read badly. The veil keeps both
+///   sides within a few shades and still lets the desktop through.
 ///
 /// One treatment, no tint split. The translucent panel shipped once (44f2e73) with
 /// a 0.55 tint on the list and 0.6 on the footer, and was reverted the same
@@ -27,7 +30,7 @@ import SwiftUI
 /// Use it as `.background { PanelBackdrop(scheme: …) }` on the window's root view.
 struct PanelBackdrop: View {
     /// The resolved look (`AppTheme.resolvedScheme(systemFallback:)`), so System
-    /// follows macOS and picks one of the two. Ignored when `isGlass` is true.
+    /// follows macOS and picks one of the two; on Glass it picks the veil.
     let scheme: ColorScheme
     /// The Glass theme: paint Liquid Glass instead of `scheme`'s dark/light
     /// treatment. A separate flag rather than a third `scheme` case, because
@@ -45,11 +48,18 @@ struct PanelBackdrop: View {
     /// this itself.
     var clearsHostWindow: Bool = true
 
+    /// How much of the paper lies over the glass.
+    static let veil: Double = 0.74
+
     var body: some View {
         if isGlass {
             GlassMaterialView(cornerRadius: cornerRadius, clearsHostWindow: clearsHostWindow)
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(ThemeColors.resolve(scheme == .dark ? .dark : .light).background.opacity(Self.veil))
+                }
         } else {
-            // Solid in both: soft dark, or the window's own light grey.
+            // Solid in both looks.
             ThemeColors.resolve(scheme == .dark ? .dark : .light).background
         }
     }

@@ -7,10 +7,10 @@ import SwiftUI
 enum Tokens {
     // MARK: Type
 
-    /// A screen's own name: the server's name on top of its card.
+    /// A window's own name: "All fine", the server's name on its card.
     static let typeField: CGFloat = 16
-    /// The big numbers on top of the panel.
-    static let typeNumber: CGFloat = 20
+    /// The one big number in each window's corner.
+    static let typeNumber: CGFloat = 22
     /// Body and row text.
     static let typeRow: CGFloat = 12.5
     /// A row's value on the right ("5/7 tools"), buttons.
@@ -28,21 +28,34 @@ enum Tokens {
     static let rowGap: CGFloat = 2
     /// Under a heading, before its rows.
     static let spaceLabel: CGFloat = 10
-    /// Over and under a line, and between the card's blocks.
+    /// Over and under a line.
     static let spaceDivider: CGFloat = 14
+    /// Between two blocks of a window.
+    static let spaceBlock: CGFloat = 20
+    /// An icon is drawn about this much inside its box. A row's icon moves
+    /// left by it, so the drawing starts on the edge, not the empty box.
+    static let iconInset: CGFloat = 3
     /// A row's hover fill starts this far from the window's edge.
     static let rowInset: CGFloat = 10
-    /// Where text and icons start: every block keeps this edge, and the
-    /// lines run between it and its mirror on the right.
-    static let edge: CGFloat = 16
+    /// The one left edge, and its mirror on the right (22 Dec 2026): every
+    /// title, heading, icon and line starts here, every number, switch and
+    /// glyph ends on the other side. The same in both windows.
+    static let edge: CGFloat = 20
     /// Inside a row: from its fill's edge to its content (`edge - rowInset`).
-    static let rowPadding: CGFloat = 6
+    static let rowPadding: CGFloat = 10
     static let heightRow: CGFloat = 28
+    /// A row with a second line: an agent on the card.
+    static let heightTallRow: CGFloat = 40
+    /// The small switch at the end of a row; a row with none leaves its room,
+    /// so the numbers before it stay in one column.
+    static let switchWidth: CGFloat = 28
 
     // MARK: Corners and lines
 
     static let radiusRow: CGFloat = 6
     static let radiusCard: CGFloat = 9
+    /// Both windows: the panel (when mcpock draws it) and the card.
+    static let radiusWindow: CGFloat = 13
     static let hairline: CGFloat = 1
 
     // MARK: Icons

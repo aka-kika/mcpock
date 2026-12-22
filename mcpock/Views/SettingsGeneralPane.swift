@@ -12,8 +12,6 @@ struct SettingsGeneralPane: View {
     let theme: ThemeColors
 
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
-    @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
-    @Environment(\.colorScheme) private var colorScheme
     @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
     @AppStorage(AppPreferences.probeIntervalKey, store: AppPreferences.store) private var probeIntervalRaw = ProbeInterval.default.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
@@ -94,13 +92,6 @@ struct SettingsGeneralPane: View {
                     )
                     // 240, not 200: four stops now (Glass, 1.8).
                     .frame(width: 240)
-                }
-                // The colour of what needs her (22 Dec 2026, Kika: "Have few
-                // option to choose in settings"). Red stays broken, green fine.
-                HStack {
-                    Text("Needs you")
-                    Spacer(minLength: 12)
-                    AttentionSwatches(selection: $attentionRaw, scheme: colorScheme, theme: theme)
                 }
                 // How many days a server's health shows (22 Dec 2026, Kika:
                 // "choose in settings globally and remove from the front end").
@@ -226,9 +217,6 @@ struct SettingsGeneralPane: View {
             SettingsLauncher.usageStore?.usageWindowChanged(knownServers: MCPockApp.knownServerNames(monitor))
             // The widgets drop or show their calls at once.
             monitor.usageCountsChanged()
-        }
-        .onChange(of: attentionRaw) { _, _ in
-            monitor?.attentionColorChanged()
         }
     }
 
@@ -374,35 +362,5 @@ struct ShortcutRecorder: View {
         monitor = nil
         isRecording = false
         GlobalHotKey.shared.isRecording = false
-    }
-}
-
-
-/// One round swatch per `AttentionColor`, in the panel's light or dark shade.
-struct AttentionSwatches: View {
-    @Binding var selection: String
-    let scheme: ColorScheme
-    let theme: ThemeColors
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(AttentionColor.allCases) { color in
-                let selected = AttentionColor.from(selection) == color
-                Button { selection = color.rawValue } label: {
-                    Circle()
-                        .fill(Color(hex: scheme == .dark ? color.darkHex : color.lightHex))
-                        .frame(width: 16, height: 16)
-                        .padding(3)
-                        .overlay {
-                            Circle().strokeBorder(selected ? theme.textPrimary : .clear, lineWidth: 1.5)
-                        }
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help(color == .amber ? "Amber, as before 1.21" : color.title)
-                .accessibilityLabel(color.title)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
     }
 }

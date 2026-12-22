@@ -8,33 +8,16 @@ struct MapCardView: View {
     let selection: MapSelection
     @Bindable var state: PanelState
     let theme: ThemeColors
-    let onHeight: (CGFloat) -> Void
-    @State private var contentHeight: CGFloat = 0
 
     var body: some View {
         let model = state.mapModel
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-                content(model)
-            }
-            .padding(16)
-            .frame(width: DetailCardPresenter.width, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-        }
-        .panelScrollIndicators()
-        .onChange(of: contentHeight) { _, height in onHeight(height) }
-        .onAppear { if contentHeight > 0 { onHeight(contentHeight) } }
-    }
-
-    @ViewBuilder
-    private func content(_ model: MapModel) -> some View {
         switch selection {
         case .square(let id):
             if let square = model.squares[id] {
                 switch square.kind {
                 case .connector:
                     if let connector = state.connectors.first(where: { MapModel.connectorID($0.name) == id }) {
-                        ConnectorCard(connector: connector, state: state, theme: theme)
+                        ConnectorCard(connector: connector, theme: theme)
                     }
                 case .online:
                     OnlineServerCard(square: square, model: model, state: state, theme: theme)
@@ -48,109 +31,55 @@ struct MapCardView: View {
 
 // MARK: - Shared parts
 
-/// The card's first line: its mark or logo, its name, a word on the right,
-/// and the close button.
-struct MapCardTitle<Icon: View>: View {
+/// The same three parts as the server card: the top both windows share, what
+/// there is to say, and the footer on the panel's own line with one Copy.
+private struct MapCardFrame<Content: View>: View {
+    let mark: HealthState
     let title: String
-    var word: String? = nil
-    var wordColor: Color? = nil
+    let line: String
+    /// It needs her: the line is read before the rest, as on a server's card.
+    let needsYou: Bool
+    /// The footer's words: who looks at this one.
+    let source: String
+    let copyHelp: String
     let theme: ThemeColors
-    @Bindable var state: PanelState
-    @ViewBuilder var icon: () -> Icon
+    let copy: () -> Void
+    @ViewBuilder let content: () -> Content
+    @State private var copied = false
 
     var body: some View {
-        HStack(spacing: Tokens.iconGap) {
-            icon()
-            Text(title)
-                .font(.system(size: Tokens.typeField, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-            Spacer(minLength: 8)
-            if let word {
-                Text(word)
-                    .font(.system(size: Tokens.typeNote, weight: .semibold))
-                    .foregroundStyle(wordColor ?? theme.textSecondary)
-                    .fixedSize()
+        VStack(spacing: 0) {
+            WindowTop(mark: mark, title: title, line: line, lineStands: needsYou, theme: theme)
+                .padding(.horizontal, Tokens.edge)
+                .padding(.top, Tokens.edge)
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: Tokens.spaceBlock) { content() }
+                    .padding(.horizontal, Tokens.edge)
+                    .padding(.top, Tokens.spaceBlock)
+                    .padding(.bottom, 12)
+                    .frame(width: DetailCardPresenter.width, alignment: .leading)
             }
-        }
-    }
-}
-
-/// A plain row inside a card: mark, logo, name, a word on the right. A press
-/// opens that thing's card in this one's place.
-struct MapCardRow: View {
-    let state: HealthState
-    let name: String
-    var word: String? = nil
-    var wordColor: Color? = nil
-    var icon: ServerIcon? = nil
-    var badgeLabel: String? = nil
-    let theme: ThemeColors
-    let action: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                HealthMark(state: state, theme: theme)
-                if let icon {
-                    ServerIconView(icon: icon, theme: theme, size: 16, glyphSize: 11)
-                } else if let badgeLabel {
-                    AgentBadgeView(badge: AgentBadge.forLabel(badgeLabel), theme: theme, size: 16)
-                }
-                Text(name)
-                    .font(Tokens.rowFont)
-                    .foregroundStyle(theme.textPrimary)
+            .panelScrollIndicators()
+            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
+                .padding(.horizontal, Tokens.edge)
+            HStack(spacing: 4) {
+                Text(copied ? "Copied" : source)
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textSecondary)
                     .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer(minLength: 8)
-                if let word {
-                    Text(word)
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(wordColor ?? theme.textTertiary)
-                        .lineLimit(1)
+                Spacer(minLength: 0)
+                FooterGlyphButton(systemImage: "doc.on.doc", title: copyHelp, theme: theme) {
+                    copy()
+                    copied = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(1.6))
+                        copied = false
+                    }
                 }
             }
-            .padding(.horizontal, Tokens.rowPadding)
-            .frame(maxWidth: .infinity, minHeight: Tokens.heightRow, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                    .fill(isHovered ? theme.rowHighlight : .clear)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .tokenHover($isHovered)
-    }
-}
-
-/// "EVERYWHERE · 24" over a card's list.
-struct MapCardSection<Content: View>: View {
-    let title: String
-    let count: Int?
-    let theme: ThemeColors
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.rowGap) {
-            SectionHeader(title: title, count: count, theme: theme) { EmptyView() }
-                .padding(.horizontal, Tokens.rowPadding)
-                // With the row gap: the manual's 10 from a label to its first row.
-                .padding(.bottom, Tokens.spaceLabel - Tokens.rowGap)
-            content()
-        }
-    }
-}
-
-extension ThemeColors {
-    /// A status word's colour: the problem's own, quiet otherwise.
-    func word(for state: HealthState) -> Color {
-        switch state {
-        case .broken: return badText
-        case .degraded: return warnText
-        default: return textTertiary
+            .padding(.leading, Tokens.edge)
+            .padding(.trailing, FooterGlyphButton.trailingInset)
+            .frame(height: MenuBarPanelView.footerHeight)
         }
     }
 }
@@ -159,22 +88,14 @@ extension ThemeColors {
 
 private struct ConnectorCard: View {
     let connector: ClaudeConnector
-    @Bindable var state: PanelState
     let theme: ThemeColors
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 8) {
-                MapCardTitle(title: connector.name, word: connector.word ?? "Connected",
-                             wordColor: theme.word(for: connector.mark), theme: theme, state: state) {
-                    HealthMark(state: connector.mark, theme: theme)
-                }
-                Text(MapText.connectorSubLine(connector))
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textSecondary)
-                    .textSelection(.enabled)
-                    .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
-            }
+        MapCardFrame(mark: connector.mark, title: connector.name, line: MapText.connectorLine(connector),
+                     needsYou: connector.needsYou,
+                     source: "Checked by Claude Code", copyHelp: ConnectorText.copyHelp(connector), theme: theme,
+                     copy: { PanelState.copyToPasteboard(ConnectorText.copy(connector)) }) {
+            // One Copy, in the footer like the server card's (22 Dec 2026).
             VStack(alignment: .leading, spacing: 8) {
                 if let said = connector.said, !said.isEmpty {
                     BoxLabel(title: "What Claude Code said", theme: theme)
@@ -184,30 +105,22 @@ private struct ConnectorCard: View {
                 }
                 if let step = ConnectorText.step(for: connector) {
                     BoxLabel(title: "What to do", theme: theme)
-                    Text(step).font(Tokens.noteFont).foregroundStyle(theme.textPrimary)
+                        .padding(.top, 2)
+                    Text(step).font(Tokens.rowFont).foregroundStyle(theme.textPrimary)
                 }
-                HStack(spacing: 8) {
-                    CardButton(title: "Open claude.ai", help: "Open your connectors on claude.ai to sign in", theme: theme,
-                               prominent: connector.needsYou) {
-                        if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) }
-                    }
-                    // One Copy (22 Dec 2026): the prompt for an agent when it needs her.
-                    CardButton(title: "Copy", help: ConnectorText.copyHelp(connector), theme: theme) {
-                        PanelState.copyToPasteboard(ConnectorText.copy(connector))
-                    }
+                CardButton(title: "Open claude.ai", help: "Open your connectors on claude.ai to sign in", theme: theme,
+                           prominent: connector.needsYou) {
+                    if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) }
                 }
+                .padding(.top, 2)
             }
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
-            // The same box as the server card's: 16 across, the manual's 10 down.
-            .padding(.horizontal, 16)
-            .padding(.vertical, Tokens.spaceLabel)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .modifier(CardBox(theme: theme))
             if !connector.offProjects.isEmpty {
                 Text("Off in \(CardText.list(connector.offProjects)).")
                     .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textTertiary)
+                    .foregroundStyle(theme.textSecondary)
             }
         }
         .contextMenu { ConnectorMenu(connector: connector) }
@@ -241,32 +154,25 @@ private struct OnlineServerCard: View {
         let agent = model.agents.first { $0.id == square.agents.first }
         let url = square.targets.first
         let check = url.flatMap { state.managedOnlineChecks[$0] }
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 8) {
-                MapCardTitle(title: square.name, word: MapText.onlineWord(square), wordColor: theme.word(for: square.state),
-                             theme: theme, state: state) {
-                    HealthMark(state: square.state, theme: theme)
-                }
-                Text([agent?.name, url.flatMap(ManagedOnlineServer.host(of:))].compactMap { $0 }.joined(separator: " \u{00B7} "))
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textSecondary)
-                    .textSelection(.enabled)
-                    .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
-            }
+        MapCardFrame(mark: square.state, title: square.name,
+                     line: [MapText.onlineWord(square), agent?.name, url.flatMap(ManagedOnlineServer.host(of:))]
+                         .compactMap { $0 }.joined(separator: " \u{00B7} "),
+                     needsYou: square.needsYou,
+                     source: url == nil ? "Not checked" : "Checked by mcpock",
+                     copyHelp: "Copy its name, the agent and what the address answered", theme: theme,
+                     copy: { PanelState.copyToPasteboard(MapText.onlineCopyText(square, agent: agent?.name, reason: check?.reason)) }) {
             if let reason = check?.reason {
                 Text(reason)
                     .font(.system(size: Tokens.typeCode, design: .monospaced))
                     .foregroundStyle(theme.textPrimary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
+                    .modifier(CardBox(theme: theme))
             }
             Text(url == nil ? MapText.onlineNoAddress : MapText.onlineChecked)
-                .font(Theme.caption)
-                .foregroundStyle(theme.textTertiary)
+                .font(Tokens.noteFont)
+                .foregroundStyle(theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            CardButton(title: "Copy", help: "Copy its name, the agent and what the address answered", theme: theme) {
-                PanelState.copyToPasteboard(MapText.onlineCopyText(square, agent: agent?.name, reason: check?.reason))
-            }
         }
     }
 }
@@ -311,12 +217,12 @@ enum MapText {
         return lines.joined(separator: "\n")
     }
 
-    /// "mcp.linear.app · claude.ai connector"
-    static func connectorSubLine(_ connector: ClaudeConnector) -> String {
-        [connector.host.isEmpty ? nil : connector.host, "claude.ai connector"].compactMap { $0 }.joined(separator: " \u{00B7} ")
+    /// Under its name: "Needs sign-in · mcp.linear.app", "Connected · …".
+    static func connectorLine(_ connector: ClaudeConnector) -> String {
+        [connector.word ?? "Connected", connector.host.isEmpty ? "claude.ai connector" : connector.host]
+            .joined(separator: " \u{00B7} ")
     }
 }
-
 
 // MARK: - The server card's tabs (22 Dec 2026)
 

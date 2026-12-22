@@ -36,9 +36,6 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
     var toolsOff: Int? = nil
     /// All agents, not only the listed few: "4 more agents". nil in older snapshots.
     var agentCount: Int? = nil
-    /// The colour of what needs her (`AttentionColor`, 22 Dec 2026); nil
-    /// in older snapshots, which keep the amber.
-    var attentionColor: String? = nil
     /// The widgets Kika picked on 22 Dec 2026 (small A, medium and large C):
     /// every tool of the servers in use, the calls of each of the last 30
     /// days (oldest first), this 30 days against the 30 before, and the
@@ -167,7 +164,6 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
     static func build(
         from status: MCPockStatus, problemLimit: Int = 4, agentLimit: Int = 5,
         toolsOff: Int? = nil,
-        attentionColor: String? = nil,
         tools: Int? = nil,
         calls: Calls? = nil,
         logo: (String) -> String? = { _ in nil }
@@ -197,7 +193,6 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
             inUse: status.counts.total - (status.counts.turnedOff ?? 0),
             toolsOff: toolsOff,
             agentCount: status.perAgent?.count,
-            attentionColor: attentionColor,
             toolCount: tools,
             callsPerDay: last30,
             callsThisMonth: last30?.reduce(0, +),

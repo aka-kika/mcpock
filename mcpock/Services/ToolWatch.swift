@@ -119,11 +119,58 @@ enum ToolWatch {
 
     /// The tokens a tool list takes when an agent loads all of it, leaving
     /// out the tools named in `without`; nil when no tool carries a size
-    /// (the demo, a test).
+    /// (a test).
     static func tokens(_ tools: [MCPToolInfo], without hidden: Set<String> = []) -> Int? {
         guard tools.contains(where: { $0.size > 0 }) else { return nil }
         let bytes = tools.filter { !hidden.contains($0.name) }.reduce(0) { $0 + $1.size }
         return (bytes + bytesPerToken - 1) / bytesPerToken
+    }
+
+    // MARK: - What hiding tools saves (22 Dec 2026)
+
+    /// The tools of a server that hiding really keeps out of an agent: at
+    /// least one agent that has the server on leaves the tool out. Each tool
+    /// is counted once, however many agents hide it. An agent that has the
+    /// server off saves nothing by hiding (it loads none of it anyway), and
+    /// one that can't hide tools is not in `hidden` at all.
+    static func saved(_ tools: [MCPToolInfo], sources: [GroupSource], hidden: [String: Set<String>]) -> [MCPToolInfo] {
+        let hiding = sources.filter { !$0.isOff }.compactMap { hidden[$0.configID] }
+        return tools.filter { tool in hiding.contains { $0.contains(tool.name) } }
+    }
+
+    /// The names no agent with the server on sees: every one of them hides
+    /// it. Empty with no such agent, or when one of them can't hide tools.
+    static func unseen(_ tools: [MCPToolInfo], sources: [GroupSource], hidden: [String: Set<String>]) -> Set<String> {
+        let on = sources.filter { !$0.isOff }
+        guard !on.isEmpty else { return [] }
+        return Set(tools.map(\.name).filter { name in on.allSatisfy { hidden[$0.configID]?.contains(name) ?? false } })
+    }
+
+    /// What is saved, over one server or all of them.
+    struct Saved: Equatable, Sendable {
+        /// How many tools, each once.
+        var tools = 0
+        var bytes = 0
+        var tokens: Int { (bytes + bytesPerToken - 1) / bytesPerToken }
+
+        init(_ saved: [MCPToolInfo] = []) {
+            tools = saved.count
+            bytes = saved.reduce(0) { $0 + $1.size }
+        }
+
+        static func + (a: Saved, b: Saved) -> Saved {
+            var sum = a
+            sum.tools += b.tools
+            sum.bytes += b.bytes
+            return sum
+        }
+    }
+
+    /// The hover text of the number.
+    static func savedHelp(_ saved: Saved) -> String {
+        "The size of the \(saved.tools == 1 ? "1 tool" : "\(saved.tools) tools") you turned off, each counted once, "
+            + "when an agent that has the server on really skips it. Estimated at \(bytesPerToken) bytes a token. "
+            + "An agent that only loads a tool when it needs it saves less."
     }
 
     /// "850", "4.2k", "38k", "1.2M": short enough for a row.

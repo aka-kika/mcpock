@@ -89,43 +89,69 @@ final class ThemeTests: XCTestCase {
         )
     }
 
-    /// Dark Glass: the tab switch and search field are a faint tint, not the
-    /// Dark theme's solid graphite, so the glass shows through (
-    /// 2026-09-26). Plain Dark keeps its solid track.
-    func testDarkGlassTrackIsTranslucent() {
-        let glass = ThemeColors.resolve(.dark, forGlass: true)
-        XCTAssertEqual(glass.fieldFill, Color.white.opacity(0.08))
-        XCTAssertEqual(glass.selectedFill, Color.white.opacity(0.16))
-        XCTAssertEqual(ThemeColors.resolve(.dark).fieldFill, Color(hex: 0x323238))
+    /// Fields and tracks are the ink at a strength, so on glass the veiled
+    /// paper shows through them, in every theme (Linen & Ink, 22 Dec 2026).
+    func testFieldsAreInkOverThePaper() {
+        for scheme in [ColorScheme.light, .dark] {
+            let ink = Color(hex: scheme == .light ? ThemeColors.inkHex.light : ThemeColors.inkHex.dark)
+            let theme = ThemeColors.resolve(scheme, increaseContrast: false)
+            XCTAssertEqual(theme.fieldFill, ink.opacity(0.06))
+            XCTAssertEqual(theme.selectedFill, ink.opacity(0.16))
+            XCTAssertEqual(ThemeColors.resolve(scheme, forGlass: true, increaseContrast: false).fieldFill, theme.fieldFill)
+        }
+    }
+
+    /// One reason per text colour (22 Dec 2026): a window's own name, the name
+    /// of a thing, what is said about it. Nothing under 0.74.
+    func testTextHasThreeStrengthsAndNoneUnderTheFloor() {
+        for scheme in [ColorScheme.light, .dark] {
+            let ink = Color(hex: scheme == .light ? ThemeColors.inkHex.light : ThemeColors.inkHex.dark)
+            let theme = ThemeColors.resolve(scheme, increaseContrast: false)
+            XCTAssertEqual(theme.textHeading, ink)
+            XCTAssertEqual(theme.textPrimary, ink.opacity(0.85))
+            XCTAssertEqual(theme.textSecondary, ink.opacity(0.74))
+            XCTAssertEqual(theme.textTertiary, theme.textSecondary, "the third grey was too weak on glass")
+            let strong = ThemeColors.resolve(scheme, increaseContrast: true)
+            XCTAssertEqual(strong.textPrimary, ink.opacity(1))
+            XCTAssertEqual(strong.textSecondary, ink.opacity(0.9), "Increase Contrast is on")
+        }
+    }
+
+    /// The words on the solid paper read 4.5:1 or better in both looks.
+    func testTheQuietestTextReadsOnThePaper() {
+        func luminance(_ hex: UInt32, over paper: UInt32, alpha: Double) -> Double {
+            func channel(_ shift: UInt32) -> Double {
+                let mixed = (Double((hex >> shift) & 0xFF) * alpha + Double((paper >> shift) & 0xFF) * (1 - alpha)) / 255
+                return mixed <= 0.03928 ? mixed / 12.92 : pow((mixed + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+        }
+        for (ink, paper) in [(ThemeColors.inkHex.light, ThemeColors.paperHex.light), (ThemeColors.inkHex.dark, ThemeColors.paperHex.dark)] {
+            let text = luminance(ink, over: paper, alpha: 0.74), back = luminance(paper, over: paper, alpha: 1)
+            XCTAssertGreaterThanOrEqual((max(text, back) + 0.05) / (min(text, back) + 0.05), 4.5)
+        }
     }
 
     /// 1.16.1 (Kika's pick, 10 Nov): in Light, words that warn are the
     /// darker grey; the dots and bars keep their colours. Dark keeps pastels.
     func testStatusWordsAreGreyInLightAndPastelInDark() {
-        let light = ThemeColors.resolve(.light, forGlass: true, attention: .amber)
+        let light = ThemeColors.resolve(.light, forGlass: true)
         XCTAssertEqual(light.warnText, light.textSecondary)
         XCTAssertEqual(light.badText, light.textSecondary)
         XCTAssertEqual(light.goodText, light.textSecondary)
-        XCTAssertEqual(light.textSecondary, Color.black.opacity(0.62))
-        XCTAssertEqual(light.statusDegraded, Color(hex: 0xB8860B), "amber, when she picks it")
         let dark = ThemeColors.resolve(.dark)
         XCTAssertEqual(dark.warnText, dark.statusDegraded)
         XCTAssertEqual(dark.badText, dark.statusBroken)
-        XCTAssertEqual(dark.textTertiary, Color.white.opacity(0.56))
     }
 
-    /// 22 Dec 2026 (Kika: the yellow "make it look bad"): the colour of what
-    /// needs her is hers to pick; lavender until she does. Red and green stay.
-    func testTheNeedsYouColorIsHerPick() {
-        XCTAssertEqual(AttentionColor.from(nil), .lavender)
-        XCTAssertEqual(AttentionColor.from("nonsense"), .lavender)
-        for color in AttentionColor.allCases {
-            let light = ThemeColors.resolve(.light, attention: color)
-            let dark = ThemeColors.resolve(.dark, attention: color)
-            XCTAssertEqual(light.statusDegraded, Color(hex: color.lightHex), color.title)
-            XCTAssertEqual(dark.statusDegraded, Color(hex: color.darkHex), color.title)
-            XCTAssertEqual(dark.warnText, dark.statusDegraded, "dark words wear it too")
-            XCTAssertEqual(light.statusBroken, Color(hex: 0xB54545), "red stays")
-        }
+    /// 22 Dec 2026: what needs her is one blue. For a day it was a choice of
+    /// five in Settings; Kika kept the blue and took the choice out. Red and
+    /// green stay.
+    func testWhatNeedsYouIsOneBlue() {
+        let light = ThemeColors.resolve(.light), dark = ThemeColors.resolve(.dark)
+        XCTAssertEqual(light.statusDegraded, Color(hex: 0x4A7CA6))
+        XCTAssertEqual(dark.statusDegraded, Color(hex: 0x9CC1DC))
+        XCTAssertEqual(light.statusBroken, Color(hex: 0xB54545))
+        XCTAssertEqual(light.statusHealthy, Color(hex: 0x38824F))
     }
 }

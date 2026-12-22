@@ -528,9 +528,7 @@ final class ReviewNov22Tests: XCTestCase {
         XCTAssertTrue(WidgetReloadPolicy.displayDiffers(before, a))
         a = before; a.agentCount = 8
         XCTAssertTrue(WidgetReloadPolicy.displayDiffers(before, a))
-        // The one widget of 22 Dec 2026 (review 22 Dec): its colour, tools and calls.
-        a = before; a.attentionColor = "peach"
-        XCTAssertTrue(WidgetReloadPolicy.displayDiffers(before, a))
+        // The one widget of 22 Dec 2026 (review 22 Dec): its tools and calls.
         a = before; a.toolCount = 312
         XCTAssertTrue(WidgetReloadPolicy.displayDiffers(before, a))
         a = before; a.callsPerDay = [1, 2]

@@ -9,7 +9,7 @@ import Foundation
 /// It keeps a state, a short reason with secrets hidden and a number of
 /// seconds: never a command, an address, a tool or anything a server sent
 /// besides the reason's short head. 90 days are kept, older days are dropped.
-/// A day mcpock did not run has no entry, and is drawn as a small dot.
+/// A day mcpock did not run has no entry, and its dot is not lit.
 struct HealthHistory: Codable, Equatable, Sendable {
     /// What a day is drawn as. Only checked states count: a paused, off or
     /// not yet checked server leaves no mark.
@@ -162,7 +162,6 @@ struct HealthHistory: Codable, Equatable, Sendable {
 
 /// The words beside the strip. Pure, so `HealthHistoryTests` pins them.
 enum HealthHistoryText {
-    static let title = "Health"
     static let spans = [7, 30]
     static let defaultSpan = 30
 
@@ -177,6 +176,39 @@ enum HealthHistoryText {
             ? "Fine \(fine) of \(checked.count) \(days)."
             : "Fine \(fine) of \(checked.count) \(days) on record."
     }
+
+    /// What the days add to the state's word on top of the card: "Healthy,
+    /// no problem in 30 days", "Healthy, first checked today", "Healthy, 2
+    /// bad days, last 19 Dec", "Broken since 20 Dec". Only for a word about
+    /// a check: a paused or an off server says its word alone.
+    static func stateLine(word: String, state: HealthState, marks: [HealthHistory.Mark],
+                          now: Date = Date(), calendar: Calendar = .current) -> String {
+        guard HealthHistory.Level(state) != nil else { return word }
+        let day = { (index: Int) in dayText(index, now: now, calendar: calendar, capital: false) }
+        let checked = marks.filter { $0.level != nil }
+        if state != .healthy {
+            // Back from today to the last fine day; a day with no check in
+            // between does not end the stretch.
+            var first: Int?
+            for mark in checked.reversed() {
+                guard mark.level != .fine else { break }
+                first = mark.day
+            }
+            guard let first else { return word }
+            return first == marks.last?.day ? "\(word), started today" : "\(word) since \(day(first))"
+        }
+        // "Set up differently" and the like say something else than the days.
+        guard word == HealthMark.word(for: .healthy), let start = checked.first else { return word }
+        let bad = checked.filter { $0.level != .fine }
+        if let last = bad.last {
+            return bad.count == 1 ? "\(word), 1 bad day, \(day(last.day))" : "\(word), \(bad.count) bad days, last \(day(last.day))"
+        }
+        if start.day == marks.last?.day { return "\(word), first checked today" }
+        return start.day == marks.first?.day ? "\(word), no problem in \(marks.count) days" : "\(word), no problem since \(day(start.day))"
+    }
+
+    /// Under the strip, between its first day and today: what the dots are.
+    static let axisName = "Health, day by day"
 
     /// "Last problem 3 Dec: could not start, about 2 h." Nil with no problem
     /// day in the strip.

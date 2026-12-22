@@ -2,9 +2,9 @@ import SwiftUI
 
 // The panel as Kika picked it on 22 Dec 2026, from the clickable prototype
 // with her own servers: one list of servers, no tabs, the card beside it.
-// On top (her pick B, ideas from RepoBar and Fanito): one line that says if
-// anything needs her, the three counts, and the calls of the last days as
-// small dot columns.
+// On top (her pick B, ideas from RepoBar and Fanito): if anything needs her,
+// the three counts, what hiding tools saves, and the calls of the last days
+// as small dot columns.
 
 /// One line in the list: a server, a claude.ai connector, or a name she typed
 /// for an agent managed online. Built from `MapModel`, which knows them all.
@@ -38,9 +38,11 @@ struct PanelEntry: Identifiable, Equatable {
 
 // MARK: - The top
 
+/// Every server at a glance: `WindowTop` with the calls of the last days.
 struct PanelTopView: View {
     let model: MapModel
     let overview: PanelOverview
+    let saved: ToolWatch.Saved
     let checking: Bool
     let window: UsageWindow
     let theme: ThemeColors
@@ -48,69 +50,41 @@ struct PanelTopView: View {
 
     /// How tall the top is, with the calls or without them.
     static func height(hasCalls: Bool) -> CGFloat {
-        hasCalls ? 108 : 46
+        let head = Tokens.edge + WindowTop<EmptyView>.headHeight
+        let strip = Tokens.spaceBlock + CallsStrip.height + DayStrip<EmptyView>.gap + DayStrip<EmptyView>.axisHeight
+        return hasCalls ? head + strip : head
     }
 
     var hasCalls: Bool { overview.callsPerDay.contains { $0 > 0 } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let tone {
-                    Circle().fill(tone).frame(width: 8, height: 8)
-                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                }
-                titleView
-                Spacer(minLength: 8)
-                counts
-            }
-            .frame(height: 18)
+        let number = Self.number(saved: saved, overview: overview, window: window)
+        WindowTop(mark: mark, checking: checking && needs == 0, title: titleText,
+                  openTitle: needs == 1 ? { open(model.needs[0]) } : nil,
+                  line: Self.countsText(overview, toolsInCorner: number?.label.hasPrefix("tool") == true && !hasSaved),
+                  number: number, theme: theme) {
             if hasCalls {
-                CallsStrip(days: overview.callsPerDay, theme: theme)
-                    .frame(height: 30)
-                    .padding(.top, 12)
-                    .help(callsLine)
-                HStack {
-                    callsText
-                    Spacer()
-                    Text("Today")
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(theme.textTertiary)
+                let days = overview.callsPerDay
+                DayStrip(firstDay: Self.firstDay(days: days.count),
+                         name: Self.axisName(total: hasSaved ? total : nil), theme: theme) {
+                    CallsStrip(days: days, theme: theme)
                 }
-                .frame(height: 14)
-                .padding(.top, 6)
+                .help(callsHelp)
             }
         }
         .padding(.horizontal, Tokens.edge)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
+        .padding(.top, Tokens.edge)
         .frame(height: Self.height(hasCalls: hasCalls), alignment: .top)
         .accessibilityElement(children: .contain)
     }
 
     private var needs: Int { model.needs.count }
+    private var hasSaved: Bool { saved.bytes > 0 }
+    private var total: Int { overview.calls ?? overview.callsPerDay.reduce(0, +) }
 
-    private var tone: Color? {
-        if checking && needs == 0 { return nil }
-        if needs == 0 { return theme.statusHealthy }
-        let broken = model.needs.contains { model.squares[$0]?.state == .broken }
-        return broken ? theme.statusBroken : theme.statusDegraded
-    }
-
-    @ViewBuilder
-    private var titleView: some View {
-        let title = Text(titleText)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(theme.textPrimary)
-            .lineLimit(1)
-            .truncationMode(.middle)
-        if needs == 1, let id = model.needs.first {
-            Button { open(id) } label: { title }
-                .buttonStyle(.plain)
-                .help("Show \(model.squares[id]?.name ?? "it")")
-        } else {
-            title
-        }
+    private var mark: HealthState {
+        guard needs > 0 else { return checking ? .unknown : .healthy }
+        return model.needs.contains { model.squares[$0]?.state == .broken } ? .broken : .degraded
     }
 
     private var titleText: String {
@@ -122,35 +96,43 @@ struct PanelTopView: View {
         }
     }
 
-    /// "40 servers · 393 tools · 8 agents", each number said once.
-    private var counts: some View {
-        let parts: [(Int, String)] = [
-            (overview.inUse, overview.inUse == 1 ? "server" : "servers"),
-            (overview.toolsTotal, overview.toolsTotal == 1 ? "tool" : "tools"),
-            (overview.agents, overview.agents == 1 ? "agent" : "agents"),
-        ]
-        return parts.enumerated().reduce(Text("")) { text, item in
-            let (index, part) = item
-            let number = Text("\(part.0)").fontWeight(.semibold).foregroundColor(theme.textPrimary)
-            let word = Text(" \(part.1)").foregroundColor(theme.textTertiary)
-            let dot = index == 0 ? Text("") : Text(" \u{00B7} ").foregroundColor(theme.textTertiary)
-            return text + dot + number + word
+    // MARK: Words
+
+    /// The corner: the tokens her hidden tools save. With none hidden it is
+    /// her calls, and with nothing counted her tools, so the corner is never
+    /// a 0 made of nothing.
+    static func number(saved: ToolWatch.Saved, overview: PanelOverview, window: UsageWindow) -> TopNumber? {
+        if saved.bytes > 0 {
+            return TopNumber(value: ToolWatch.short(saved.tokens), label: "tokens saved", isAbout: true,
+                             help: ToolWatch.savedHelp(saved))
         }
-        .font(Tokens.noteFont)
-        .lineLimit(1)
-        .layoutPriority(1)
+        if let calls = overview.calls {
+            return TopNumber(value: calls.formatted(), label: callsWords(window: window, count: calls))
+        }
+        guard overview.toolsTotal > 0 else { return nil }
+        return TopNumber(value: overview.toolsTotal.formatted(), label: overview.toolsTotal == 1 ? "tool" : "tools")
     }
 
-    private var total: Int { overview.calls ?? overview.callsPerDay.reduce(0, +) }
-
-    private var callsText: some View {
-        (Text(total.formatted()).fontWeight(.semibold).foregroundColor(theme.textPrimary)
-            + Text(" " + PanelTopView.callsWords(window: window, count: total)).foregroundColor(theme.textTertiary))
-            .font(Tokens.noteFont)
+    /// "43 servers · 418 tools · 8 agents", each number said once.
+    static func countsText(_ overview: PanelOverview, toolsInCorner: Bool = false) -> String {
+        func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
+        return [count(overview.inUse, "server"), toolsInCorner ? nil : count(overview.toolsTotal, "tool"), count(overview.agents, "agent")]
+            .compactMap { $0 }.joined(separator: " \u{00B7} ")
     }
 
-    private var callsLine: String {
-        "\(total.formatted()) \(PanelTopView.callsWords(window: window, count: total)), by the agents mcpock can read"
+    /// Under the strip: "8,863 calls, day by day", or without the total when
+    /// the corner says it.
+    static func axisName(total: Int?) -> String {
+        guard let total else { return "Calls, day by day" }
+        return "\(total.formatted()) call\(total == 1 ? "" : "s"), day by day"
+    }
+
+    static func firstDay(days: Int, now: Date = Date(), calendar: Calendar = .current) -> String {
+        HealthHistoryText.dayText(UsageStore.dayIndex(for: now, calendar: calendar) - (days - 1), now: now, calendar: calendar, capital: true)
+    }
+
+    private var callsHelp: String {
+        "\(total.formatted()) \(Self.callsWords(window: window, count: total)), by the agents mcpock can read"
     }
 
     /// "calls in 30 days", "calls in 7 days", "calls, all time".
@@ -163,37 +145,27 @@ struct PanelTopView: View {
     }
 }
 
-/// The calls of each day as a column of up to six small dots, oldest on the
-/// left; today's column in ink (Kika's pick B, from Fanito's dot meters).
-struct CallsStrip: View {
-    let days: [Int]
+/// The two columns of the list, named once: the rows under it are a name and
+/// a number, with no word repeated on every line.
+struct PanelListHeader: View {
+    let window: UsageWindow
     let theme: ThemeColors
-    static let dots = 6
 
-    static func lit(_ value: Int, max: Int) -> Int {
-        guard max > 0 else { return 1 }
-        return Swift.max(1, Int((Double(value) / Double(max) * Double(dots)).rounded()))
-    }
+    static let height: CGFloat = Tokens.spaceBlock + 14 + 8
 
     var body: some View {
-        let top = days.max() ?? 0
-        HStack(alignment: .bottom, spacing: 3) {
-            ForEach(Array(days.enumerated()), id: \.offset) { index, value in
-                let on = Self.lit(value, max: top)
-                let today = index == days.count - 1
-                VStack(spacing: 2) {
-                    ForEach(0..<Self.dots, id: \.self) { row in
-                        let isOn = Self.dots - row <= on
-                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
-                            .fill(isOn ? (today ? theme.textPrimary : theme.textSecondary) : theme.divider)
-                            .opacity(isOn ? (today ? 0.9 : 0.55) : 0.7)
-                            .frame(height: 3)
-                    }
-                }
-                .frame(maxWidth: .infinity)
+        SectionHeader(title: "Servers", count: nil, theme: theme) {
+            if window != .off {
+                // The letter spacing also stands after the last letter.
+                Text("CALLS")
+                    .padding(.trailing, -0.6)
+                    .foregroundStyle(theme.textSecondary)
+                    .help("Each server's " + PanelTopView.callsWords(window: window, count: 2))
             }
         }
-        .accessibilityHidden(true)
+        .padding(.horizontal, Tokens.edge)
+        .padding(.bottom, 8)
+        .frame(height: Self.height, alignment: .bottom)
     }
 }
 
@@ -227,11 +199,8 @@ struct PanelServerList: View {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: Tokens.rowGap) {
                 ForEach(needs) { row($0) }
-                if !needs.isEmpty && !rest.isEmpty {
-                    Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-                        .padding(.horizontal, Tokens.rowPadding)
-                        .padding(.vertical, 6)
-                }
+                // Space makes the group: no line.
+                if !needs.isEmpty && !rest.isEmpty { Color.clear.frame(height: 8) }
                 ForEach(rest) { row($0) }
                 if !off.isEmpty {
                     TurnedOffFold(count: off.count, isOpen: offOpen, theme: theme) {
@@ -278,13 +247,14 @@ struct PanelServerList: View {
                 }
             }
             .padding(.horizontal, Tokens.rowInset)
-            .padding(.vertical, 8)
+            .padding(.bottom, 8)
         }
         .panelScrollIndicators()
         // The arrow keys can land on a row out of sight: bring it in.
         .onChange(of: panel.mapSelection) { _, selection in
             guard case .square(let id)? = selection else { return }
-            proxy.scrollTo(id)
+            // The first and the last row take the list's own edge with them.
+            proxy.scrollTo(id, anchor: id == (needs + rest).first?.id ? .top : nil)
         }
         }
     }
@@ -324,9 +294,12 @@ struct PanelServerRow: View {
         Button { panel.selectOnMap(selected ? nil : .square(entry.id)) } label: {
             HStack(spacing: Tokens.iconGap) {
                 ServerIconView(icon: icon, theme: theme, badge: nil, size: Tokens.iconBox, glyphSize: Tokens.iconServer)
+                    .onLeftEdge()
+                // A server that is off or paused is said softer, never dimmed
+                // out of reading.
                 Text(entry.name)
                     .font(entry.square.needsYou ? Tokens.rowFont.weight(.medium) : Tokens.rowFont)
-                    .foregroundStyle(theme.textPrimary)
+                    .foregroundStyle(entry.isOff || entry.square.state == .paused ? theme.textSecondary : theme.textPrimary)
                     .lineLimit(1)
                     .truncationMode(.middle)
                 if let group, !(panel.asks?.asks(for: group.name).isEmpty ?? true) {
@@ -349,13 +322,12 @@ struct PanelServerRow: View {
             .frame(height: Tokens.heightRow)
             .background {
                 RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                    .fill(selected ? theme.selectedFill : (isHovered ? theme.rowHighlight : .clear))
+                    .fill(selected ? theme.rowSelected : (isHovered ? theme.rowHighlight : .clear))
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .tokenHover($isHovered)
-        .opacity(entry.isOff || entry.square.state == .paused ? 0.45 : 1)
         .help(help)
         .accessibilityLabel(help)
         .contextMenu {
@@ -377,18 +349,23 @@ struct PanelServerRow: View {
             HStack(spacing: 6) {
                 Circle().fill(entry.square.state == .broken ? theme.statusBroken : theme.statusDegraded)
                     .frame(width: 8, height: 8)
-                Text(word)
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
+                sideText(word)
             }
         } else if let group, panel.monitor.isHidden(group.name) {
-            Text("Hidden").font(Tokens.noteFont).foregroundStyle(theme.textTertiary)
+            sideText("Hidden")
         } else if entry.isOff {
-            Text("Off").font(Tokens.noteFont).foregroundStyle(theme.textTertiary)
+            sideText("Off")
         } else if let side {
-            Text(side).font(Tokens.noteFont).foregroundStyle(theme.textTertiary).lineLimit(1)
+            sideText(side)
         }
+    }
+
+    /// On the open row it takes the name's ink: the fill behind it is darker.
+    private func sideText(_ text: String) -> some View {
+        Text(text)
+            .font(Tokens.valueFont)
+            .foregroundStyle(selected ? theme.textPrimary : theme.textSecondary)
+            .lineLimit(1)
     }
 
     /// The word for what needs her: "Could not start", "Needs sign-in".
@@ -398,8 +375,8 @@ struct PanelServerRow: View {
         return MapText.onlineWord(entry.square)
     }
 
-    /// A fine row's right side: its calls ("57 calls", "no calls", "not
-    /// known"), or where a connector or a typed address lives.
+    /// A fine row's right side: its calls ("57", "0", "not known"), or where
+    /// a connector or a typed address lives.
     private var side: String? {
         switch entry.square.kind {
         case .server:
@@ -412,22 +389,20 @@ struct PanelServerRow: View {
         }
     }
 
-    /// Calls as a row says them. Nil (no agent of it keeps a record) is
-    /// "not known", never 0 (Kika, 22 Dec 2026).
+    /// Calls as a row says them, under the column's own heading. Nil (no agent
+    /// of it keeps a record) is "not known", never 0 (Kika, 22 Dec 2026).
     static func callsText(_ calls: Int?) -> String {
-        guard let calls else { return "not known" }
-        switch calls {
-        case 0: return "no calls"
-        case 1: return "1 call"
-        default: return "\(calls.formatted()) calls"
-        }
+        calls.map { $0.formatted() } ?? "not known"
     }
 
     private var help: String {
         let folders = entry.square.folders.map(MapModel.folderName)
         let place = folders.isEmpty ? "" : " \u{00B7} only in \(folders.joined(separator: ", "))"
         let state = entry.square.needsYou ? word : (entry.isOff ? "Turned off" : "Fine")
-        return "\(entry.name): \(state)\(place)"
+        let calls = entry.square.kind == .server && !entry.isOff
+            ? group.flatMap { panel.usageWindow == .off ? nil : panel.serverCalls($0) }
+                .map { ", \($0.formatted()) " + PanelTopView.callsWords(window: panel.usageWindow, count: $0) } : nil
+        return "\(entry.name): \(state)\(place)\(calls ?? "")"
     }
 }
 

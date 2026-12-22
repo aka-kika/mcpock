@@ -59,12 +59,14 @@ final class SwitchPanelTests: XCTestCase {
         let mixed = groups([config("s", "Code"), config("s", "Cursor", off: true), config("s", "Continue")])[0]
         XCTAssertEqual(mixed.sources.map(\.canSwitch), [true, true, false])
         let on = try XCTUnwrap(CardText.everywhereSwitch(for: mixed))
-        XCTAssertEqual(on.label, "All 2", "only the agents with a switch")
+        XCTAssertEqual(on.count, 2, "only the agents with a switch")
+        XCTAssertEqual(CardText.agentsOn(mixed), "2 of 3 on", "beside a switch that is on, how many really are")
         XCTAssertEqual(on.actionTitle, "Turn off in all 2")
         XCTAssertFalse(on.turnOn, "on while any of them is on")
         let allOff = groups([config("s", "Code", off: true), config("s", "Cursor", off: true), config("s", "Continue")])[0]
         XCTAssertEqual(CardText.everywhereSwitch(for: allOff)?.turnOn, true)
         XCTAssertEqual(CardText.everywhereSwitch(for: allOff)?.actionTitle, "Turn on in all 2")
+        XCTAssertEqual(CardText.agentsOn(allOff), "1 of 3 on")
         XCTAssertNil(CardText.everywhereSwitch(for: groups([config("s", "Cursor"), config("s", "Continue")])[0]),
                      "one switch only: the row's own does it")
         XCTAssertEqual(CardText.switchLine(isOff: true, note: nil), "Turned off")

@@ -34,39 +34,62 @@ enum CardText {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// The card's second line (1.19): a server's calls across every agent's
-    /// records, in the Usage window and on record. "312 calls in 30 days ·
-    /// 1,204 since Jun 18". The agents keep their history for a while only,
-    /// so the second number names the day of this server's first call on
-    /// record and never says "all time". One number when both would be the
-    /// same: the window is All time, or the first call is inside the window.
-    /// "No calls on record" only for a real 0. Nil with no count (Usage off,
-    /// or agents that keep no record).
-    static func callsLine(inWindow: Int?, window: UsageWindow, overall: Int?, firstDay: Int?,
-                          now: Date = Date(), calendar: Calendar = .current) -> String? {
-        guard window != .off, let overall else { return nil }
-        guard overall > 0 else { return "No calls on record" }
-        guard let firstDay, let since = sinceText(firstDay, now: now, calendar: calendar) else {
-            return "\(RowCounts.grouped(overall)) call\(overall == 1 ? "" : "s") on record"
+    // MARK: The card's numbers (22 Dec 2026)
+
+    /// The big number in the card's corner: its calls in the Usage window,
+    /// all agents together. When none of its agents keeps a record (or Usage
+    /// is off) it is the number of its tools, never a made-up 0; nil with
+    /// neither. With "All time" it names the day of the first call on record,
+    /// since the agents keep their history for a while only.
+    static func cornerNumber(calls: Int?, window: UsageWindow, firstDay: Int?, tools: Int,
+                             now: Date = Date(), calendar: Calendar = .current) -> TopNumber? {
+        guard let calls, window != .off else {
+            guard tools > 0 else { return nil }
+            return TopNumber(value: RowCounts.grouped(tools), label: tools == 1 ? "tool" : "tools")
         }
-        let total = "\(RowCounts.grouped(overall)) call\(overall == 1 ? "" : "s") since \(since)"
-        guard let days = window.days, let inWindow else { return total }
-        let cutoff = UsageStore.dayIndex(for: now, calendar: calendar) - (days - 1)
-        guard firstDay < cutoff else { return total }
-        return "\(RowCounts.grouped(inWindow)) call\(inWindow == 1 ? "" : "s") in \(days) days \u{00B7} \(RowCounts.grouped(overall)) since \(since)"
+        var label = PanelTopView.callsWords(window: window, count: calls)
+        if window == .allTime, let firstDay {
+            let day = HealthHistoryText.dayText(firstDay, now: now, calendar: calendar, capital: false)
+            label = "call\(calls == 1 ? "" : "s") since \(day)"
+        }
+        return TopNumber(value: RowCounts.grouped(calls), label: label, help: callsHelp)
     }
 
-    /// "Tool list: about 4.2k tokens", or with hidden tools two lines (Kika,
-    /// 22 Dec 2026: "how much it's now, and default"): "Tool list now: about
-    /// 2.1k tokens" and "With every tool on: about 4.2k tokens". Nil with no
-    /// measured list.
-    static func toolListLine(tokens: Int?, full: Int?) -> String? {
-        guard let tokens else { return nil }
-        guard let full, full > tokens else { return "Tool list: \(ToolWatch.words(tokens))" }
-        return "Tool list now: \(ToolWatch.words(tokens))\nWith every tool on: \(ToolWatch.words(full))"
+    static let callsHelp = "Calls from all its agents. The count goes back as far as the agents' own history on this Mac does."
+
+    /// One line under the card's top: words on the left, a number on the right.
+    struct Fact: Equatable, Identifiable {
+        let label: String
+        let value: String
+        var help = ""
+        var id: String { label }
     }
 
-    static let toolListHelp = "Roughly what its tool list takes in an agent's context when the agent loads all of it. "
+    /// What the corner does not say: every call on record when that is more
+    /// than the window's, the size of the tool list, what the tools she
+    /// turned off save, and a slow start.
+    static func facts(calls: Int?, inWindow: Int?, window: UsageWindow, firstDay: Int?, size: Int?, saved: ToolWatch.Saved,
+                      slowStart: Double? = nil, now: Date = Date(), calendar: Calendar = .current) -> [Fact] {
+        var facts: [Fact] = []
+        if window.days != nil, let calls, calls > (inWindow ?? 0) {
+            let since = firstDay.map { "Calls since \(HealthHistoryText.dayText($0, now: now, calendar: calendar, capital: false))" }
+            facts.append(Fact(label: since ?? "Calls on record", value: RowCounts.grouped(calls), help: callsHelp))
+        }
+        if let size {
+            facts.append(Fact(label: "Size of its tool list", value: ToolWatch.words(size), help: toolListHelp))
+        }
+        if saved.bytes > 0 {
+            facts.append(Fact(label: "Saved by \(saved.tools) tool\(saved.tools == 1 ? "" : "s") turned off",
+                              value: ToolWatch.words(saved.tokens), help: ToolWatch.savedHelp(saved)))
+        }
+        if let slowStart, slowStart > 0 {
+            facts.append(Fact(label: "Slow to start", value: "over \(Int(slowStart.rounded())) s",
+                              help: "The first try took longer than mcpock waits; the second one answered."))
+        }
+        return facts
+    }
+
+    static let toolListHelp = "Roughly what its whole tool list takes in an agent's context when the agent loads all of it. "
         + "An estimate for comparing servers: agents load tool lists in their own ways."
 
     /// The card's note for a changed tool list: its title, then what changed,
@@ -82,19 +105,6 @@ enum CardText {
     static let toolChangeButton = "OK"
     static let toolChangeHelp = "The server now tells agents something else than when you last looked. "
         + "OK keeps today's list as the one to compare with."
-
-    static let callsLineHelp = "Calls from all its agents. The count goes back as far as the agents' own history on this Mac does."
-
-    /// "Jun 18", or "Jun 18, 2025" for another year.
-    static func sinceText(_ day: Int, now: Date = Date(), calendar: Calendar = .current) -> String? {
-        guard let date = UsageStore.date(forDay: day, calendar: calendar) else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMM d" : "MMM d, yyyy"
-        return formatter.string(from: date)
-    }
 
     /// "Claude Code lost it in the open session in Recipes 4 min ago. mcpock's
     /// own check reaches it, so run /mcp in that session to reconnect." (1.12)
@@ -331,8 +341,6 @@ enum CardText {
         keys.map { "\($0): \u{2022}\u{2022}\u{2022}\u{2022}" }
     }
 
-    /// "Used by · 3 agents": distinct agents, not declarations (two Claude Code
-    /// projects are one agent).
     // MARK: The server switch (1.14)
 
     struct EverywhereSwitch: Equatable {
@@ -340,13 +348,11 @@ enum CardText {
         let turnOn: Bool
         /// The agents it covers: every one that has a switch.
         let count: Int
-        /// Beside the switch: "All 5" (Kika's pick, 10 Nov).
-        var label: String { "All \(count)" }
         /// What a click does: "Turn off in all 5" / "Turn on in all 5".
         var actionTitle: String { "Turn \(turnOn ? "on" : "off") in all \(count)" }
     }
 
-    /// The switch above the agents' switches under "Used by": on while any
+    /// The switch above the agents' switches: on while any
     /// agent with a switch has the server on, off when all of them have it
     /// off. Nil with fewer than two such agents (the row's own switch does
     /// it). It replaced the "Turn off everywhere" button (Kika, 10 Nov).
@@ -414,9 +420,51 @@ enum CardText {
         AgentBadge.displayNames.first { $0.value == name }?.key ?? name
     }
 
-    static func usedByTitle(for group: ServerGroup) -> String {
-        let count = group.agents.count
-        return "Used by \u{00B7} \(count) agent\(count == 1 ? "" : "s")"
+    /// Over the agents: "All 3 on", "1 of 4 on", "All 2 off". Until 22 Dec
+    /// 2026 it said "All 4" beside a switch that was on with three of the four
+    /// off. Nil for one agent: its own switch says it.
+    static func agentsOn(_ group: ServerGroup) -> String? {
+        onWords(count: group.sources.count, off: group.sources.filter(\.isOff).count)
+    }
+
+    /// Over the tools: "All 3 on", "2 of 21 on", or just "1". `partly` are
+    /// off in some agents and on in others: "1 of 2 partly off".
+    static func toolsOn(count: Int, off: Int, partly: Int = 0) -> String {
+        guard partly > 0 else { return onWords(count: count, off: off) ?? "\(count - off)" }
+        if off > 0 { return "\(off) off, \(partly) partly" }
+        return partly == count ? (count == 1 ? "Partly off" : "All \(count) partly off") : "\(partly) of \(count) partly off"
+    }
+
+    private static func onWords(count: Int, off: Int) -> String? {
+        guard count > 1 else { return nil }
+        switch off {
+        case 0: return "All \(count) on"
+        case count: return "All \(count) off"
+        default: return "\(count - off) of \(count) on"
+        }
+    }
+
+    /// Beside "Not used in 30 days": "19", "19 off", "3 of 19 off", and
+    /// "19 partly off" when some agents still see them.
+    static func unusedCount(_ count: Int, off: Int, partly: Int = 0) -> String {
+        switch off {
+        case 0 where partly > 0: return "\(partly) partly off"
+        case 0: return "\(count)"
+        case count: return "\(count) off"
+        default: return "\(off) of \(count) off"
+        }
+    }
+
+    /// "Hermes · capture can't hide tools, so it sees all 21." Only when a
+    /// tool is off and an agent with the server on sees it all the same. An
+    /// agent mcpock's filter is offered for is named by that offer instead.
+    static func seesAllNote(for group: ServerGroup, hidden: [String: Set<String>]) -> String? {
+        guard hidden.values.contains(where: { !$0.isEmpty }) else { return nil }
+        let agents = unique(group.sources
+            .filter { !$0.isOff && hidden[$0.configID] == nil && $0.filter != .available }
+            .map { AgentBadge.displayLabel($0.label) })
+        guard !agents.isEmpty else { return nil }
+        return "\(list(agents)) can't hide tools, so \(agents.count == 1 ? "it sees" : "they see") all \(group.tools.count)."
     }
 
     /// "Used by" rows shown before the rest fold into "+n more" (Phase 7: a server
@@ -550,18 +598,7 @@ enum CardText {
         return (used, unused)
     }
 
-    /// The first list's heading: "Used in 30 days", "Used, all time", or
-    /// "Tools" while nothing is counted.
-    static func usedTitle(window: UsageWindow, hasCounts: Bool) -> String {
-        guard hasCounts else { return "Tools" }
-        switch window {
-        case .off: return "Tools"
-        case .allTime: return "Used, all time"
-        default: return "Used in \(window.days ?? 0) days"
-        }
-    }
-
-    /// The line over the switches: what a switch does, said once.
+    /// The heading's hover text: what a switch does, said once.
     static let toolSwitchNote = "Turning a tool off hides it from all agents."
 
     /// The card's one Copy (Kika, 22 Dec 2026: "the copy and copy for agent
@@ -657,7 +694,7 @@ enum CardText {
         return lastUsed(row.lastDay, now: now, calendar: calendar)
     }
 
-    /// "today", "yesterday", "3 days ago", "Nov 2"; nil with no call on record.
+    /// "today", "yesterday", "3 days ago", "2 Nov"; nil with no call on record.
     static func lastUsed(_ day: Int?, now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard let day else { return nil }
         let ago = UsageStore.dayIndex(for: now, calendar: calendar) - day
@@ -666,11 +703,7 @@ enum CardText {
         case 1: return "yesterday"
         case 2..<7: return "\(ago) days ago"
         default:
-            guard let date = calendar.date(byAdding: .day, value: -ago, to: now) else { return nil }
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "MMM d" : "MMM d, yyyy"
-            return formatter.string(from: date)
+            return HealthHistoryText.dayText(day, now: now, calendar: calendar, capital: false)
         }
     }
 

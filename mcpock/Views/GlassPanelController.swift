@@ -126,7 +126,6 @@ final class GlassPanelController: NSObject {
         withObservationTracking {
             _ = monitor.aggregate
             _ = monitor.menuBarText
-            _ = monitor.attentionColor
             _ = state.asks?.hasWaiting
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -384,8 +383,8 @@ enum GlassPanelStyle {
         isShown && !hasSession
     }
 
-    /// The corner of the macOS 27 menu-bar dropdowns, near enough.
-    nonisolated static let cornerRadius: CGFloat = 16
+    /// The card's corner too: the two windows stand side by side.
+    nonisolated static let cornerRadius: CGFloat = Tokens.radiusWindow
     /// Gap between the menu bar and the panel's top edge.
     nonisolated static let menuBarGap: CGFloat = 6
     /// Keeps the panel off the screen edge when the item sits near a corner.

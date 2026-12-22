@@ -55,10 +55,6 @@ final class PanelListTests: XCTestCase {
         XCTAssertEqual(o.rest.map(\.name), ["zeta", "alpha"])
     }
 
-    func testTheToolListSaysNowAndWithEveryToolOn() {
-        XCTAssertEqual(CardText.toolListLine(tokens: 315, full: 2500), "Tool list now: about 315 tokens\nWith every tool on: about 2.5k tokens")
-    }
-
     func testAConnectorThatNeedsSignInIsWithWhatNeedsHer() {
         let linear = ClaudeConnector(name: "Linear", host: "mcp.linear.app", state: .needsSignIn, said: "! Needs authentication")
         let o = order([group("github", [src("Code")])], connectors: [linear])
@@ -70,9 +66,8 @@ final class PanelListTests: XCTestCase {
 
     func testCallsAreNeverAMadeUpZero() {
         XCTAssertEqual(PanelServerRow.callsText(nil), "not known")
-        XCTAssertEqual(PanelServerRow.callsText(0), "no calls")
-        XCTAssertEqual(PanelServerRow.callsText(1), "1 call")
-        XCTAssertEqual(PanelServerRow.callsText(1760), "1,760 calls")
+        XCTAssertEqual(PanelServerRow.callsText(0), "0", "a real 0: the column says what it counts")
+        XCTAssertEqual(PanelServerRow.callsText(1760), "1,760")
     }
 
     func testTheTopSaysTheWindow() {
@@ -81,11 +76,53 @@ final class PanelListTests: XCTestCase {
         XCTAssertEqual(PanelTopView.callsWords(window: .allTime, count: 3), "calls, all time")
     }
 
-    func testEachDayLightsAtLeastOneDotAndTheBusiestAll() {
-        XCTAssertEqual(CallsStrip.lit(0, max: 100), 1)
+    func testADayWithCallsLightsADotAndADayWithNoneLightsNone() {
+        XCTAssertEqual(CallsStrip.lit(0, max: 100), 0, "until 22 Dec 2026 an empty day looked like one with a few calls")
+        XCTAssertEqual(CallsStrip.lit(1, max: 100), 1)
         XCTAssertEqual(CallsStrip.lit(100, max: 100), CallsStrip.dots)
         XCTAssertEqual(CallsStrip.lit(50, max: 100), 3)
-        XCTAssertEqual(CallsStrip.lit(5, max: 0), 1)
+        XCTAssertEqual(CallsStrip.lit(5, max: 0), 0)
+    }
+
+    func testADayOfTheStripSaysItsDayAndItsCalls() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 22, hour: 12))!
+        XCTAssertEqual(CallsStrip.help(daysAgo: 19, calls: 1412, now: now, calendar: calendar), "3 Dec: 1,412 calls")
+        XCTAssertEqual(CallsStrip.help(daysAgo: 1, calls: 1, now: now, calendar: calendar), "21 Dec: 1 call")
+        XCTAssertEqual(CallsStrip.help(daysAgo: 0, calls: 0, now: now, calendar: calendar), "Today: no calls")
+        XCTAssertEqual(PanelTopView.firstDay(days: 30, now: now, calendar: calendar), "23 Nov")
+    }
+
+    // MARK: - The top's corner (22 Dec 2026)
+
+    private var emptyOverview: PanelOverview {
+        PanelOverview(inUse: 0, agents: 0, toolsOff: 0, toolsOffServers: 0, needYou: 0, hasBroken: false, needLine: "")
+    }
+
+    private func saved(_ tools: Int, bytes: Int) -> ToolWatch.Saved {
+        ToolWatch.Saved((0..<tools).map { MCPToolInfo(name: "t\($0)", description: "", size: bytes) })
+    }
+
+    func testTheCornerSaysTheTokensSavedElseTheCallsElseTheTools() {
+        var overview = emptyOverview
+        overview.toolsTotal = 418
+        XCTAssertEqual(PanelTopView.number(saved: ToolWatch.Saved(), overview: overview, window: .off)?.label, "tools")
+        overview.calls = 8863
+        let calls = PanelTopView.number(saved: ToolWatch.Saved(), overview: overview, window: .thirtyDays)
+        XCTAssertEqual(calls?.value, "8,863")
+        XCTAssertEqual(calls?.label, "calls in 30 days")
+        let tokens = PanelTopView.number(saved: saved(37, bytes: 1300), overview: overview, window: .thirtyDays)
+        XCTAssertEqual(tokens?.value, "12k")
+        XCTAssertEqual(tokens?.label, "tokens saved")
+        XCTAssertEqual(tokens?.isAbout, true, "an estimate says so")
+        XCTAssertTrue(tokens?.help.contains("37 tools") == true)
+        XCTAssertNil(PanelTopView.number(saved: ToolWatch.Saved(), overview: emptyOverview, window: .off), "nothing to say: no 0")
+    }
+
+    func testTheStripSaysTheTotalOnlyWhenTheCornerDoesNot() {
+        XCTAssertEqual(PanelTopView.axisName(total: 8863), "8,863 calls, day by day")
+        XCTAssertEqual(PanelTopView.axisName(total: nil), "Calls, day by day")
     }
 
     // MARK: - The Tools tab
@@ -106,8 +143,6 @@ final class PanelListTests: XCTestCase {
         let lists = CardText.toolLists(tools: tools, usage: nil, hidden: [:], labels: [:])
         XCTAssertEqual(lists.used.count, 4)
         XCTAssertTrue(lists.unused.isEmpty)
-        XCTAssertEqual(CardText.usedTitle(window: .thirtyDays, hasCounts: false), "Tools")
-        XCTAssertEqual(CardText.usedTitle(window: .thirtyDays, hasCounts: true), "Used in 30 days")
     }
 
     func testSearchKeepsOnlyMatchingTools() {

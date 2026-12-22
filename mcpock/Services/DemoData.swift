@@ -137,8 +137,10 @@ enum DemoData {
         }
     }
 
+    /// With a made-up size, near what a real tool of its kind weighs, so the
+    /// pictures show the tokens a list takes and the ones turned-off tools save.
     private static func tool(_ name: String, _ description: String) -> MCPToolInfo {
-        MCPToolInfo(name: name, description: description)
+        MCPToolInfo(name: name, description: description, size: 900 + description.utf8.count * 40)
     }
 
     /// The 14 servers. Real-sounding names and tools, generic un-expanded
@@ -254,12 +256,16 @@ enum DemoData {
                                   tools: nil)),
     ]
 
+    /// The id a known agent's own file gives, so the cards show the switches
+    /// each agent really has.
+    private static func configID(_ agent: String, _ name: String) -> String { "reg:\(agent):\(name)" }
+
     private static func makeConfig(
         name: String, agent: String, path: String, command: String, args: [String], env: [String: String],
         projectPath: String? = nil
     ) -> ServerConfig {
         ServerConfig(
-            id: "\(agent):\(name)",
+            id: configID(agent, name),
             name: name,
             source: ServerSource(label: agent, path: path),
             projectPath: projectPath,
@@ -319,20 +325,20 @@ enum DemoData {
     /// rows read "6/8 tools" and the overview counts them. Demo mode has
     /// no switches, so this is the only place they come from.
     static let hiddenTools: [String: Set<String>] = [
-        "Code:github": ["create_pull_request", "fork_repository"],
-        "Cursor:filesystem": ["write_file"],
+        configID("Code", "github"): ["create_pull_request", "fork_repository"],
+        configID("Cursor", "filesystem"): ["write_file"],
         // Two agents that can hide its tools: the card's grid has two columns (22 Dec 2026).
-        "Cursor:stripe": ["list_charges"],
-        "Claude Desktop:stripe": [],
+        configID("Cursor", "stripe"): ["list_charges"],
+        configID("Claude Desktop", "stripe"): [],
     ]
 
     /// The canned result for every config above, keyed by `ServerConfig.id`.
     private static let probeResultsByID: [String: ProbeResult] = {
         var out: [String: ProbeResult] = [:]
         for spec in specs {
-            out["\(spec.agent):\(spec.name)"] = spec.result
+            out[configID(spec.agent, spec.name)] = spec.result
             if let extra = spec.extra {
-                out["\(extra.agent):\(spec.name)"] = spec.result
+                out[configID(extra.agent, spec.name)] = spec.result
             }
         }
         for folder in folderConfigs { out[folder.config.id] = folder.result }
@@ -411,13 +417,14 @@ enum DemoData {
         func events(_ agent: String, _ server: String, recent: Int, mid: Int, old: Int) -> [UsageEvent] {
             // The tools that get calls: about two thirds of the ones that are
             // on (1.19: the card's totals and its tool list must agree).
-            let id = "\(agent):\(server)"
+            let id = configID(agent, server)
             let on = (probeResultsByID[id]?.tools ?? []).map(\.name).filter { !(hiddenTools[id] ?? []).contains($0) }
             let used = Array(on.prefix(max(on.isEmpty ? 0 : 1, on.count * 2 / 3)))
-            func day(_ count: Int, agoDays: Int) -> [UsageEvent] {
+            func day(_ count: Int, ago days: [Int]) -> [UsageEvent] {
                 guard count > 0 else { return [] }
-                let date = Calendar.current.date(byAdding: .day, value: -agoDays, to: now) ?? now
+                let dates = days.map { Calendar.current.date(byAdding: .day, value: -$0, to: now) ?? now }
                 return (0..<count).map { i in
+                    let date = dates[i % dates.count]
                     // Mostly the first tool, the rest in turn: a card then
                     // shows a few busy tools and a short "not used" fold.
                     let tool = used.isEmpty ? nil : used[i % 3 == 0 ? 0 : i % used.count]
@@ -425,8 +432,10 @@ enum DemoData {
                 }
             }
             // Within the last 7 days, within 30 but not 7, and older than 30
-            // (counted only in "All time") — one bucket for each window.
-            return day(recent, agoDays: 2) + day(mid, agoDays: 20) + day(old, agoDays: 55)
+            // (counted only in "All time"): some days for each window, uneven
+            // like real ones, so the strip on top has quiet and busy days.
+            return day(recent, ago: [0, 1, 1, 2, 4, 5, 5]) + day(mid, ago: [8, 11, 12, 12, 15, 18, 19, 19, 19, 22, 25, 26, 29])
+                + day(old, ago: [55])
         }
         let byAgent: [String: [UsageEvent]] = [
             "Code": events("Code", "github", recent: 18, mid: 42, old: 31)

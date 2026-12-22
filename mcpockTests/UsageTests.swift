@@ -464,17 +464,15 @@ final class UsageStoreTests: XCTestCase {
         await store.start(knownServers: [])?.value
 
         // linear is listed by Code only today; its calls came from Cursor.
-        let linear = CardText.callsLine(inWindow: store.count(server: "linear", agents: ["Code"], window: .thirtyDays, now: now),
-                                        window: .thirtyDays,
-                                        overall: store.count(server: "linear", agents: ["Code"], window: .allTime, now: now),
-                                        firstDay: store.firstDay(server: "linear"), now: now)
-        XCTAssertEqual(linear?.hasPrefix("1 call since "), true, "a count of 1 with its own first day, got \(linear ?? "nil")")
+        let linear = CardText.cornerNumber(calls: store.count(server: "linear", agents: ["Code"], window: .allTime, now: now),
+                                           window: .allTime, firstDay: store.firstDay(server: "linear"), tools: 0, now: now)
+        XCTAssertEqual(linear?.value, "1")
+        XCTAssertEqual(linear?.label.hasPrefix("call since "), true, "a count of 1 with its own first day, got \(linear?.label ?? "nil")")
         // notes is listed by Code, which has calls on record, but none for notes.
-        let notes = CardText.callsLine(inWindow: store.count(server: "notes", agents: ["Code"], window: .thirtyDays, now: now),
-                                       window: .thirtyDays,
-                                       overall: store.count(server: "notes", agents: ["Code"], window: .allTime, now: now),
-                                       firstDay: store.firstDay(server: "notes"), now: now)
-        XCTAssertEqual(notes, "No calls on record", "a real 0 never gets a date")
+        let notes = CardText.cornerNumber(calls: store.count(server: "notes", agents: ["Code"], window: .allTime, now: now),
+                                          window: .allTime, firstDay: store.firstDay(server: "notes"), tools: 0, now: now)
+        XCTAssertEqual(notes?.value, "0")
+        XCTAssertEqual(notes?.label, "calls, all time", "a real 0 never gets a date")
     }
 
     func testWindowMath() async {

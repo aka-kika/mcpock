@@ -9,8 +9,6 @@ enum AppPreferences {
     static let store: UserDefaults = DemoData.isActiveForApp() ? DemoData.makeThrowawayDefaults() : .standard
 
     static let themeKey = "appTheme"
-    /// The colour of what needs her (`AttentionColor`, 22 Dec 2026).
-    static let attentionColorKey = "attentionColor"
     static let defaultTheme = AppTheme.system
 
     /// Server names the user has hidden from the menu list, keyed by

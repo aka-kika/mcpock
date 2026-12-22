@@ -3,23 +3,23 @@ import XCTest
 
 /// The MenuBarExtra window is sized once and never resizes, and SwiftUI clips an
 /// over-tall child instead of compressing it. So the panel is a fixed
-/// 380 × 560 built from fixed-height blocks, and the list gets exactly what the
+/// 380 × 588 built from fixed-height blocks, and the list gets exactly what the
 /// rest leaves. If a block grows without the list shrinking, rows fall off the
 /// bottom of the panel; these catch that.
 final class PanelLayoutTests: XCTestCase {
-    func testPanelIsThreeEightyByFiveSixty() {
+    func testThePanelHasOneSize() {
         XCTAssertEqual(MenuBarPanelView.panelWidth, 380)
-        XCTAssertEqual(MenuBarPanelView.panelHeight, 560)
+        XCTAssertEqual(MenuBarPanelView.panelHeight, 588)
     }
 
-    /// The list gets what the top, the footer and the two rules leave, and
+    /// The list gets what the top, its heading, the footer and the rule leave, and
     /// keeps enough room every way: search open or closed, calls or none.
     func testTheListGetsWhatIsLeftAndKeepsEnough() {
         for open in [false, true] {
             for calls in [false, true] {
                 let list = MenuBarPanelView.serverListHeight(searchOpen: open, hasCalls: calls)
                 XCTAssertEqual(PanelTopView.height(hasCalls: calls) + (open ? MenuBarPanelView.searchHeight : 0)
-                               + MenuBarPanelView.footerHeight + MenuBarPanelView.dividersHeight + list,
+                               + PanelListHeader.height + MenuBarPanelView.footerHeight + MenuBarPanelView.dividersHeight + list,
                                MenuBarPanelView.panelHeight)
                 XCTAssertGreaterThanOrEqual(list, MenuBarPanelView.listMinHeight)
             }
@@ -47,7 +47,7 @@ final class PanelLayoutTests: XCTestCase {
     /// for the compact summary text.
     func testFooterGlyphsLeaveRoomForTheSummary() {
         let glyphs = 3 * FooterGlyphButton.size + 2 * 4
-        let padding: CGFloat = Tokens.edge + Tokens.rowInset + 6
+        let padding: CGFloat = Tokens.edge + FooterGlyphButton.trailingInset + 6
         XCTAssertGreaterThanOrEqual(MenuBarPanelView.panelWidth - glyphs - padding, 230)
     }
 }

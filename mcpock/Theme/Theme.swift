@@ -1,13 +1,6 @@
 import AppKit
 import SwiftUI
 
-extension AttentionColor {
-    /// Her pick in Settings > General.
-    static var current: AttentionColor {
-        from(AppPreferences.store.string(forKey: AppPreferences.attentionColorKey))
-    }
-}
-
 enum AppTheme: String, CaseIterable, Identifiable {
     case system
     case dark
@@ -72,164 +65,111 @@ enum AppTheme: String, CaseIterable, Identifiable {
 }
 
 struct ThemeColors: Equatable {
+    /// The paper: both windows and Settings.
     let background: Color
     let elevated: Color
     let divider: Color
+    let textHeading: Color
     let textPrimary: Color
     let textSecondary: Color
+    /// The same strength as `textSecondary` since 22 Dec 2026 (a third grey
+    /// read too weak on glass); Settings still asks for it by this name.
     let textTertiary: Color
-    /// The calls count beside a row's "9/54" (12 Nov, Kika: "bit dimmed
-    /// color or something so they feel separate"): a step under tertiary.
-    let textDim: Color
     let statusHealthy: Color
     let statusDegraded: Color
     let statusBroken: Color
-    /// Status words (1.16.1, Kika: "the colors still not good"): the dots,
-    /// badge tints and bars keep `status*`; words use these. Light: grey
-    /// (her pick), at least 4.5:1 on glass. Dark: the pastels.
+    /// Status words (1.16.1, Kika: "the colors still not good"): the dots
+    /// keep `status*`; words use these.
     let warnText: Color
     let badText: Color
     let goodText: Color
-    /// Hover fill for a row. **Neutral, not accent**: an accent-tinted block behind a
-    /// two-line row reads as a heavy selection slab rather than a hover hint.
+    /// Under the pointer. Neutral, not accent: a tinted block reads as a selection.
     let rowHighlight: Color
-    /// Fill for the panel's own bars (the footer today; the header in v1.5). Dark:
-    /// the soft-dark `surface`, a step up from the background. Light: clear, so
-    /// the one menu material shows through edge to edge. The reverted translucent
-    /// panel (44f2e73) tinted the footer differently from the list and the two
-    /// read as mismatched "old theme" sections; one treatment avoids that.
+    /// The Settings strip's own fill; clear in Light and on Glass.
     let chromeFill: Color
-    /// Selected row in the server list (v1.5). A step stronger than the hover fill
-    /// and just as neutral: no accent inside the panel.
+    /// The row whose card is open: the one accent in the two windows.
     let rowSelected: Color
-    /// Resting fill for the panel's controls: the search field, the segment track,
-    /// the agent badges' ground. Dark: the soft-dark `surface`. Light: a system
-    /// fill, so the menu material stays one sheet instead of growing solid cards.
+    /// The search field, the boxes, a segment track.
     let fieldFill: Color
-    /// The selected segment and a pressed footer glyph. Neutral, never accent.
+    /// The selected segment and a pressed footer glyph.
     let selectedFill: Color
-    /// Outline of an unselected control: the search field, the
-    /// card's buttons and tool chips. Light needs more than `divider` here: on the
-    /// frosted menu material a separator-weight outline all but disappeared
-    /// (Phase 7). Still a neutral label grey, never accent.
+    /// Outline of an unselected control.
     let controlStroke: Color
+    /// The knob of a switch that is off.
+    let knobOff: Color
+    /// A bare glyph button at rest and under the pointer.
+    let glyphRest: Color
+    let glyphHover: Color
+    /// The dots of a strip: not lit, lit, and today's.
+    let dotOff: Color
+    let dotOn: Color
 
-    /// Text/­surface tokens come from **AppKit semantic colors**, not fixed hex:
-    /// they already track light/dark, increased-contrast, and reduced-transparency,
-    /// and they match the system menus mcpock sits beside. Only the three status
-    /// hues stay hand-picked — the system greens/reds are louder than a 7pt dot wants.
+    /// Linen & Ink, one paper and one ink per look (22 Dec 2026, from Kika's
+    /// design manual); everything else is the ink at a strength over the
+    /// paper, so it also works on glass. Each text colour has one reason:
     ///
-    /// `forGlass`: the Glass theme paints its own surface (`PanelBackdrop`'s
-    /// `.glassEffect`), so the header/footer chrome must stop laying a second,
-    /// opaque fill on top of it — the same reason Light already leaves
-    /// `chromeFill` clear for its menu material. Defaults to false so every
-    /// existing `resolve(.dark)` / `resolve(.light)` call (including the
-    /// System and Dark/Light themes, and the tests that pin their exact
-    /// colors) is unchanged.
+    /// - `textHeading`, the full ink: a window's own name and its number.
+    /// - `textPrimary`, 0.85: the name of a thing (a server, an agent, a tool).
+    /// - `textSecondary`, 0.74: what is said about it (its calls, its path,
+    ///   the headings), and the name of a thing that is off.
+    /// - Green, the needs-you colour and red mean health and nothing else;
+    ///   the pale blue is the open row. A switch is ink.
+    ///
+    /// No text goes under 0.74: that is where it still reads 4.5:1 and more
+    /// on glass over a dark window.
+    ///
+    /// `forGlass`: `PanelBackdrop` paints the surface, so the Settings strip
+    /// lays no second fill on it.
     static func resolve(_ scheme: ColorScheme, forGlass: Bool = false,
-                        attention: AttentionColor = AttentionColor.current) -> ThemeColors {
-        let statusHealthy: Color
-        let statusDegraded: Color
-        let statusBroken: Color
-        switch scheme {
-        case .light:
-            statusHealthy = Color(hex: 0x3D8B55)
-            statusDegraded = Color(hex: attention.lightHex)
-            statusBroken = Color(hex: 0xB54545)
-        case .dark:
-            fallthrough
-        @unknown default:
-            // Pastel, not saturated: the dots are the only colour on the soft
-            // ground, so they are the first thing to shout if they're loud.
-            statusHealthy = Color(hex: 0x93C9A6)
-            statusDegraded = Color(hex: attention.darkHex)
-            statusBroken = Color(hex: 0xDF9C9C)
-        }
-
-        // Surfaces: semantic in Light (it matches system menus well), but a
-        // hand-picked **soft dark** ramp in Dark. `windowBackgroundColor` in Dark
-        // is near-black, and the previous charcoal (#1F1F22) still read as a hard
-        // void next to the desktop. This ramp is lifted to a warm graphite, with
-        // dividers and hover fills kept faint so the panel has almost no edges of
-        // its own. Text stays semantic in both, so contrast tracks the system.
-        let background: Color
-        let surface: Color
-        let elevated: Color
-        let divider: Color
-        let rowHighlight: Color
-        let chromeFill: Color
-        let rowSelected: Color
-        let fieldFill: Color
-        let selectedFill: Color
-        let controlStroke: Color
-        switch scheme {
-        case .light:
-            background = Color(nsColor: .windowBackgroundColor)
-            surface = Color(nsColor: .controlBackgroundColor)
-            elevated = Color(nsColor: .quaternaryLabelColor).opacity(0.5)
-            divider = Color(nsColor: .separatorColor)
-            rowHighlight = Color.black.opacity(0.05)
-            chromeFill = .clear
-            rowSelected = Color.black.opacity(0.08)
-            // One step stronger than the first pass (quaternary / tertiary),
-            // which washed out on the menu material.
-            fieldFill = Color(nsColor: .secondarySystemFill)
-            selectedFill = Color(nsColor: .systemFill)
-            controlStroke = Color(nsColor: .tertiaryLabelColor).opacity(0.55)
-        case .dark:
-            fallthrough
-        @unknown default:
-            background = Color(hex: 0x2B2B30)
-            surface = Color(hex: 0x323238)
-            elevated = Color(hex: 0x3D3D45)
-            divider = Color.white.opacity(0.07)
-            rowHighlight = Color.white.opacity(0.06)
-            chromeFill = forGlass ? .clear : surface
-            rowSelected = Color.white.opacity(0.09)
-            // On Glass the solid graphite track read as a dark slab on top of
-            // the glass (2026-09-26): the switch and search field get a
-            // faint white tint instead, so the glass shows through them.
-            fieldFill = forGlass ? Color.white.opacity(0.08) : surface
-            selectedFill = forGlass ? Color.white.opacity(0.16) : elevated
-            controlStroke = Color.white.opacity(0.10)
-        }
-
-        // Light: the system's secondary and tertiary greys read 3.8 to 4.0:1
-        // and 1.9:1 on glass (measured on VM pictures, 10 Nov), so mcpock's
-        // own, darker ones (5.7:1 and 4.6:1). Dark: tertiary read 2.1:1 on
-        // dark glass, so it becomes about as strong as secondary (4.9:1).
+                        increaseContrast: Bool = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast) -> ThemeColors {
         let light = scheme == .light
-        let textSecondary = light ? Color.black.opacity(0.62) : Color(nsColor: .secondaryLabelColor)
-        let textTertiary = light ? Color.black.opacity(0.56) : Color.white.opacity(0.56)
-        let textDim = light ? Color.black.opacity(0.42) : Color.white.opacity(0.42)
-        // Words that warn are grey in Light (Kika's pick, 10 Nov): the
-        // dot, the badge's tint and the bar carry the colour. Dark keeps the
-        // pastels, which read 4.7:1 and more there.
-        let warnText = light ? textSecondary : statusDegraded
-        let badText = light ? textSecondary : statusBroken
-        let goodText = light ? textSecondary : statusHealthy
+        let paper = Color(hex: light ? paperHex.light : paperHex.dark)
+        let ink = Color(hex: light ? inkHex.light : inkHex.dark)
+        let accent = Color(hex: light ? 0x7FA8C9 : 0x9CC1DC)
+        // Pastel, not saturated: the dots are the only colour in the two
+        // windows, so they are the first thing to shout if they're loud.
+        let statusHealthy = Color(hex: light ? 0x38824F : 0x93C9A6)
+        let statusDegraded = Color(hex: light ? NeedsYouColor.lightHex : NeedsYouColor.darkHex)
+        let statusBroken = Color(hex: light ? 0xB54545 : 0xDF9C9C)
+
+        let muted = ink.opacity(increaseContrast ? 0.9 : 0.74)
+        // Words that warn are grey in Light (Kika's pick, 10 Nov): the dot
+        // carries the colour. Dark keeps the pastels, which read well there.
+        let warnText = light ? muted : statusDegraded
+        let badText = light ? muted : statusBroken
+        let goodText = light ? muted : statusHealthy
         return ThemeColors(
-            background: background,
-            elevated: elevated,
-            divider: divider,
-            textPrimary: Color(nsColor: .labelColor),
-            textSecondary: textSecondary,
-            textTertiary: textTertiary,
-            textDim: textDim,
+            background: paper,
+            elevated: ink.opacity(0.085),
+            divider: ink.opacity(increaseContrast ? 0.4 : 0.14),
+            textHeading: ink,
+            textPrimary: ink.opacity(increaseContrast ? 1 : 0.85),
+            textSecondary: muted,
+            textTertiary: muted,
             statusHealthy: statusHealthy,
             statusDegraded: statusDegraded,
             statusBroken: statusBroken,
             warnText: warnText,
             badText: badText,
             goodText: goodText,
-            rowHighlight: rowHighlight,
-            chromeFill: chromeFill,
-            rowSelected: rowSelected,
-            fieldFill: fieldFill,
-            selectedFill: selectedFill,
-            controlStroke: controlStroke
+            rowHighlight: ink.opacity(0.05),
+            chromeFill: light || forGlass ? .clear : ink.opacity(0.04),
+            // Softer on dark, so the open row's words stay readable on Glass.
+            rowSelected: accent.opacity(light ? 0.3 : 0.2),
+            fieldFill: ink.opacity(0.06),
+            selectedFill: ink.opacity(0.16),
+            controlStroke: ink.opacity(increaseContrast ? 0.5 : 0.14),
+            knobOff: light ? paper : muted,
+            glyphRest: ink.opacity(increaseContrast ? 0.9 : (light ? 0.54 : 0.46)),
+            glyphHover: ink.opacity(increaseContrast ? 1 : (light ? 0.8 : 0.72)),
+            dotOff: ink.opacity(0.14),
+            dotOn: ink.opacity(light ? 0.54 : 0.46)
         )
     }
+
+    /// Linen & Ink's paper and ink, light and dark.
+    static let paperHex: (light: UInt32, dark: UInt32) = (0xF0EEE9, 0x1E1F22)
+    static let inkHex: (light: UInt32, dark: UInt32) = (0x2B2B2E, 0xE6E4DF)
 }
 
 enum Theme {

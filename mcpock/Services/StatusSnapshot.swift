@@ -42,10 +42,11 @@ enum StatusSnapshot {
             var entry = server(group, byID: byID, hidden: staysHidden(group), pinned: isPinned(group.name))
             let hiddenHere = hiddenTools?(group)
             entry.hiddenTools = hiddenHere.flatMap { Self.hiddenByAgent(group, $0) }
-            // Hidden by every agent that can hide tools: no agent loads those.
-            let hiding = hiddenHere.map { Array($0.values) } ?? []
-            entry.toolListTokens = ToolWatch.tokens(group.tools, without: hiding.isEmpty ? [] : Set(
-                group.tools.map(\.name).filter { name in hiding.allSatisfy { $0.contains(name) } }))
+            // Without the tools no agent with the server on sees (22 Dec 2026:
+            // an agent that has it off, or can't hide tools, no longer counts
+            // as one that hides).
+            entry.toolListTokens = ToolWatch.tokens(group.tools, without: ToolWatch.unseen(
+                group.tools, sources: group.sources, hidden: hiddenHere ?? [:]))
             if let change = group.toolChange {
                 // A name that holds a key of this server is never written out.
                 let known = group.sources.flatMap { byID[$0.configID].map { SecretMask.knownSecrets(of: $0.config) } ?? [] }

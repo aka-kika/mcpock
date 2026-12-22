@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Root of the card window: resolves the theme, finds the selected row and hands
-/// the measured content height back to the presenter.
+/// Root of the card window: resolves the theme and finds the selected row. The
+/// window is always as tall as the panel (Kika, 22 Dec 2026), so nothing in it
+/// is measured: its top lines up with the panel's top, its footer with the
+/// panel's footer, and what is between them scrolls.
 struct DetailCardHost: View {
     @Bindable var state: PanelState
-    let onHeight: (CGFloat) -> Void
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
-    @AppStorage(AppPreferences.attentionColorKey, store: AppPreferences.store) private var attentionRaw = AttentionColor.default.rawValue
     @Environment(\.colorScheme) private var colorScheme
 
     private var appTheme: AppTheme { AppTheme(rawValue: themeRaw) ?? .system }
@@ -14,15 +14,15 @@ struct DetailCardHost: View {
     var body: some View {
         let scheme = appTheme.resolvedScheme(systemFallback: colorScheme)
         let isGlass = appTheme == .glass
-        let theme = ThemeColors.resolve(scheme, forGlass: isGlass, attention: .from(attentionRaw))
+        let theme = ThemeColors.resolve(scheme, forGlass: isGlass)
         ZStack(alignment: .top) {
             PanelBackdrop(scheme: scheme, isGlass: isGlass, cornerRadius: DetailCardPresenter.cornerRadius)
             if state.mapShowsServer, let group = state.selectedGroup {
-                DetailCardView(group: group, state: state, theme: theme, onHeight: onHeight)
+                DetailCardView(group: group, state: state, theme: theme)
                     // Fresh view state (the copied flash, hover) per server.
                     .id(group.name)
             } else if let selection = state.mapSelection {
-                MapCardView(selection: selection, state: state, theme: theme, onHeight: onHeight)
+                MapCardView(selection: selection, state: state, theme: theme)
                     .id(selection)
             }
         }
@@ -39,25 +39,24 @@ struct DetailCardHost: View {
     }
 }
 
-/// The detail card (v1.5 spec, Phase 3): what a row can't fit. Health and the
-/// word for it, why it is broken or slow, how the agents' setups differ, which
-/// agents use it (with their config files), its tools, and the row's actions.
+/// The detail card (v1.5 spec, Phase 3): what a row can't fit. On top its
+/// state, its calls and its days (`WindowTop`, the same top as the panel's);
+/// then what is wrong and what to do, a few facts, the agents that use it with
+/// their switches, and its tools with theirs.
 struct DetailCardView: View {
     let group: ServerGroup
     @Bindable var state: PanelState
     let theme: ThemeColors
-    let onHeight: (CGFloat) -> Void
-    /// "+n more" under "Used by" was clicked: list every agent.
+    /// "+n more" under the agents was clicked: list every agent.
     @State private var showsAllSources = false
     /// "+N more" under the tools was clicked: list every tool (1.5.3).
     @State private var showsAllTools = false
-    /// The "Not used in 30 days" and "Hidden" folds under the tools (Part 2).
+    /// The "Not used in 30 days" fold under the tools (Part 2).
     @State private var showsUnusedTools = false
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
     /// How many days the health strip shows: 7 or 30, kept between cards.
     @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
-    @State private var contentHeight: CGFloat = 0
     /// "Copied", for a moment, after the copy icon.
     @State private var copiedNote: String?
     /// The tools search lives on `PanelState` (`cardToolSearchOpen`,
@@ -65,161 +64,145 @@ struct DetailCardView: View {
     /// types into it (review 22 Dec 2026).
     private var toolQuery: String { state.cardToolQuery }
 
-    /// The card is as tall as its content, plus the sheet's pinned buttons.
-    private func reportHeight() {
-        onHeight(contentHeight + (state.pendingSwitch == nil ? 0 : SwitchSheetButtons.height)
-                 + (state.pendingSwitch == nil && !state.isComparing ? Self.footerHeight : 0))
-    }
-
     var body: some View {
-        // The sheet's buttons stay in view however many agents it lists
-        // (seen in the VM: with six, Turn Off was below the fold). They sit
-        // under the scroll view, not over it, so nothing scrolls beneath them
-        // and they need no fill of their own: the card's one backdrop shows
-        // through the whole sheet (11 Nov, 3654: a white stripe on glass).
+        // The top, the footer and a sheet's buttons stay in view; only what is
+        // between them scrolls. None of them has a fill of its own: the
+        // card's one backdrop shows through (11 Nov, 3654: a white stripe on
+        // glass).
         VStack(spacing: 0) {
-            scrollingContent
             if let plan = state.pendingSwitch {
+                scrolling { SwitchSheet(plan: plan, state: state, theme: theme) }
                 SwitchSheetButtons(plan: plan, state: state, theme: theme)
-            } else if !state.isComparing {
+            } else if state.isComparing {
+                scrolling { compareSetups }
+            } else {
+                top
+                scrolling { details }
                 actions
             }
         }
-        .onChange(of: contentHeight) { _, _ in reportHeight() }
-        .onChange(of: state.pendingSwitch != nil) { _, _ in reportHeight() }
         .animation(.easeInOut(duration: 0.16), value: state.isComparing)
         .animation(.easeInOut(duration: 0.16), value: state.pendingSwitch != nil)
     }
 
-    private var scrollingContent: some View {
+    private func scrolling<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         ScrollView(.vertical) {
-            Group {
-                if let plan = state.pendingSwitch {
-                    SwitchSheet(plan: plan, state: state, theme: theme)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                } else if state.isComparing {
-                    compareSetups
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                } else {
-                    details
-                        .transition(.move(edge: .leading).combined(with: .opacity))
-                }
-            }
-            .padding(16)
-            .frame(width: DetailCardPresenter.width, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            content()
+                .padding(.horizontal, Tokens.edge)
+                .padding(.top, Tokens.spaceBlock)
+                .padding(.bottom, 12)
+                .frame(width: DetailCardPresenter.width, alignment: .leading)
         }
         .panelScrollIndicators()
+        .transition(.opacity)
+    }
+
+    // MARK: - Top
+
+    private var top: some View {
+        let now = Date()
+        let span = HealthHistoryText.spans.contains(healthSpan) ? healthSpan : HealthHistoryText.defaultSpan
+        let history = state.monitor.healthHistory
+        // Not there until the first check of this server is on record.
+        let marks = history.hasRecord(for: group.name) ? history.marks(for: group.name, span: span, now: now) : []
+        return WindowTop(
+            // Set up differently is healthy and still needs her: the same
+            // dot as on its row in the list.
+            mark: group.attentionWhileHealthy ? .degraded : HealthMark.markState(for: group),
+            checking: state.isChecking(group.name),
+            title: group.name,
+            line: HealthHistoryText.stateLine(word: HealthMark.word(for: group), state: group.state, marks: marks, now: now),
+            // How many tools and how it is started, on hover: neither is
+            // something to act on (22 Dec 2026).
+            lineHelp: CardText.subLine(for: group, now: now),
+            lineStands: needsYou,
+            number: CardText.cornerNumber(calls: calls(in: usageWindow), window: usageWindow,
+                                          firstDay: state.usageStore?.firstDay(server: group.name),
+                                          tools: group.tools.count, now: now),
+            theme: theme
+        ) {
+            if !marks.isEmpty {
+                DayStrip(firstDay: HealthHistoryText.firstDayText(marks, now: now), name: HealthHistoryText.axisName, theme: theme) {
+                    HealthStrip(marks: marks, theme: theme, now: now)
+                }
+                .help(HealthHistoryText.spoken(marks, now: now))
+            }
+        }
+        .padding(.horizontal, Tokens.edge)
+        .padding(.top, Tokens.edge)
+        .contentShape(Rectangle())
+        // The same server menu as the rows (1.5.3: "everywhere").
+        .contextMenu {
+            ServerContextMenu(
+                group: group,
+                isPinned: state.monitor.isPinned(group.name),
+                actions: state.rowActions(for: group.name)
+            )
+        }
+    }
+
+    private var needsYou: Bool { group.state == .broken || group.state == .degraded || group.attentionWhileHealthy }
+
+    /// Its calls, all agents together (1.19, Kika: "it can show also the total
+    /// server call last 30 days and overall"); nil with Usage off or when none
+    /// of its agents keeps a record.
+    private func calls(in window: UsageWindow) -> Int? {
+        guard usageWindow != .off, let store = state.usageStore else { return nil }
+        return store.count(server: group.name, agents: group.sources.map { AgentBadge.agentName(fromLabel: $0.agent) }, window: window)
     }
 
     // MARK: - Details
 
+    /// One window, no tabs (Kika, 22 Dec 2026: "merge to one window not 2
+    /// tabs"): what happened, the facts, the agents, then the tools.
+    /// While its tools are searched only they are there, so what is found is
+    /// right under the field and never below the fold.
     private var details: some View {
-        VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 8) {
-                titleRow
-                VStack(alignment: .leading, spacing: Tokens.rowGap) {
-                    // The state's word under the name, never in the corner (Kika, 22 Dec 2026).
-                    Text("\(Text(HealthMark.word(for: group)).foregroundColor(wordColor).fontWeight(.medium)) \u{00B7} \(CardText.subLine(for: group, now: Date(), checked: false))")
-                    // Its calls, all agents together (1.19, Kika: "it can show
-                    // also the total server call last 30 days and overall").
-                    if let calls = callsLine {
-                        Text(calls)
-                            .help(CardText.callsLineHelp)
-                    }
-                    // What its tool list takes in an agent (18 Dec), beside its calls.
-                    if let size = CardText.toolListLine(tokens: state.monitor.toolTokens(groupName: group.name),
-                                                        full: ToolWatch.tokens(group.tools)) {
-                        Text(size)
-                            .help(CardText.toolListHelp)
-                    }
-                }
-                .font(Tokens.noteFont)
-                .foregroundStyle(theme.textSecondary)
-                .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
+        VStack(alignment: .leading, spacing: Tokens.spaceBlock) {
+            if !state.cardToolSearchOpen {
+                let problems = CardText.problems(for: group)
+                if problems.contains(.why) { whyBox }
+                if problems.contains(.differs) { differsBox }
+                if let note = quietNote { noteBox(note) }
+                if let warning = CardText.plainHTTPWarning(for: group) { noteBox(warning) }
+                askRows
+                facts(marked: problems.contains(.marked))
+                agents
             }
-            .contentShape(Rectangle())
-            // The same server menu as the rows (1.5.3: "everywhere").
-            .contextMenu {
-                ServerContextMenu(
-                    group: group,
-                    isPinned: state.monitor.isPinned(group.name),
-                    actions: state.rowActions(for: group.name)
-                )
-            }
-            // One window, no tabs (Kika, 22 Dec 2026: "merge to one window
-            // not 2 tabs"): what happened, health, used by, then the tools.
-            ForEach(CardText.problems(for: group), id: \.self) { problem in
-                switch problem {
-                case .why: whyBox
-                case .differs: differsBox
-                case .marked: markedLine
-                }
-            }
-            if let note = quietNote {
-                Text(note)
-                    .font(Theme.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, Tokens.spaceLabel)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background {
-                        RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
-                    }
-            }
-            if let warning = CardText.plainHTTPWarning(for: group) {
-                Text(warning)
-                    .font(Theme.caption)
-                    .foregroundStyle(theme.warnText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, Tokens.spaceLabel)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background {
-                        RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
-                    }
-            }
-            askRows
-            health
-            usedBy
             tools
         }
     }
 
-    /// The state's word: its problem colour, quiet while all is well.
-    private var wordColor: Color {
-        group.state == .healthy && !group.attentionWhileHealthy ? theme.textTertiary : tone
+    private func noteBox(_ text: String) -> some View {
+        Text(text)
+            .font(Tokens.noteFont)
+            .foregroundStyle(theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .modifier(CardBox(theme: theme))
     }
 
-    /// How it did, day by day (1.21, Kika's pick: "bars and the line", a fine
-    /// day as a dash): only the days with trouble stand up. Not there until
-    /// the first check of this server is on record.
+    /// The numbers the top has no room for, and the quiet trace of a row
+    /// marked as intended, with the way back. That one replaces the "Set up
+    /// differently" box, so Mark is never offered twice.
     @ViewBuilder
-    private var health: some View {
-        let history = state.monitor.healthHistory
-        if history.hasRecord(for: group.name) {
-            let span = HealthHistoryText.spans.contains(healthSpan) ? healthSpan : HealthHistoryText.defaultSpan
-            let now = Date()
-            let marks = history.marks(for: group.name, span: span, now: now)
-            VStack(alignment: .leading, spacing: 6) {
-                // 7 or 30 days is a setting now (Settings > General, Kika: "cleaner").
-                SectionHeader(title: "Last \(span) days",
-                              count: nil, theme: theme) { EmptyView() }
-                // Its sentence is the strip's hover text (Kika, 22 Dec 2026).
-                HealthStrip(marks: marks, theme: theme, now: now)
-                    .padding(.top, 2)
-                    .help([HealthHistoryText.lead(marks), HealthHistoryText.lastProblem(marks, now: now)]
-                        .compactMap { $0 }.joined(separator: " "))
-                HStack {
-                    Text(HealthHistoryText.firstDayText(marks, now: now))
-                    Spacer(minLength: 8)
-                    Text(HealthHistoryText.lastDayText)
+    private func facts(marked: Bool) -> some View {
+        let facts = CardText.facts(calls: calls(in: .allTime), inWindow: calls(in: usageWindow), window: usageWindow,
+                                   firstDay: state.usageStore?.firstDay(server: group.name),
+                                   size: ToolWatch.tokens(group.tools), saved: state.monitor.saved(in: group),
+                                   slowStart: group.state == .healthy ? group.slowStartSeconds : nil)
+        if marked || !facts.isEmpty {
+            VStack(spacing: 0) {
+                ForEach(facts) { fact in
+                    FactRow(label: fact.label, help: fact.help, theme: theme) { Text(fact.value).monospacedDigit() }
                 }
-                .font(.system(size: Tokens.typeLabel))
-                .foregroundStyle(theme.textTertiary)
-                .accessibilityHidden(true)
-
+                if marked {
+                    FactRow(label: CardText.markedLine, help: CardText.onPurposeSentence(for: group), theme: theme) {
+                        QuietLinkButton(title: CardText.undoButton, theme: theme, underlined: true) {
+                            state.setMarkedAsIntended(false, name: group.name)
+                        }
+                        .help("Unmark as intended: flag the differences again")
+                    }
+                }
             }
         }
     }
@@ -234,54 +217,6 @@ struct DetailCardView: View {
                     AskRow(ask: ask, theme: theme) { state.answerAsk(ask, yes: $0) }
                 }
             }
-        }
-    }
-
-    /// "312 calls in 30 days · 1,204 since Jun 18"; nil with Usage off or
-    /// for a server whose agents keep no record.
-    private var callsLine: String? {
-        guard usageWindow != .off, let store = state.usageStore else { return nil }
-        let agents = group.sources.map { AgentBadge.agentName(fromLabel: $0.agent) }
-        return CardText.callsLine(
-            inWindow: store.count(server: group.name, agents: agents, window: usageWindow),
-            window: usageWindow,
-            overall: store.count(server: group.name, agents: agents, window: .allTime),
-            firstDay: store.firstDay(server: group.name)
-        )
-    }
-
-    private var tone: Color {
-        switch group.state {
-        case .broken: return theme.statusBroken
-        case .degraded: return theme.statusDegraded
-        case .healthy: return group.attentionWhileHealthy ? theme.statusDegraded : theme.statusHealthy
-        case .unknown, .selfManaged, .paused, .needsApp, .off: return theme.textSecondary
-        }
-    }
-
-    /// The same, for words (1.16.1): readable on light glass.
-    private var toneText: Color {
-        switch group.state {
-        case .broken: return theme.badText
-        case .degraded: return theme.warnText
-        case .healthy: return group.attentionWhileHealthy ? theme.warnText : theme.goodText
-        case .unknown, .selfManaged, .paused, .needsApp, .off: return theme.textSecondary
-        }
-    }
-
-    private var titleRow: some View {
-        HStack(spacing: Tokens.iconGap) {
-            HealthMark(state: HealthMark.markState(for: group), theme: theme, checking: state.isChecking(group.name),
-                       word: HealthMark.word(for: group))
-            ServerIconView(icon: ServerIcons.icon(for: group), theme: theme, size: 18, glyphSize: 13)
-            Text(group.name)
-                .font(.system(size: Tokens.typeField, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-            Spacer(minLength: 8)
-            // No x: Esc or the same row again closes it (Kika, 22 Dec 2026).
         }
     }
 
@@ -343,7 +278,7 @@ struct DetailCardView: View {
                 .truncationMode(.middle)
             }
         }
-        .modifier(ToneBox(tone: tone))
+        .modifier(CardBox(theme: theme))
     }
 
     /// "Next step: …" (1.13), the same words agents read in `mcpock_problems`.
@@ -353,7 +288,7 @@ struct DetailCardView: View {
             BoxLabel(title: "What to do", theme: theme)
                 .padding(.top, 2)
             Text(step)
-                .font(Tokens.noteFont)
+                .font(Tokens.rowFont)
                 .foregroundStyle(theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -365,7 +300,7 @@ struct DetailCardView: View {
 
     private var differsBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            BoxLabel(title: "Set up differently", theme: theme)
+            BoxLabel(title: "What differs", theme: theme)
             Text(CardText.differsSentence(for: group))
                 .font(Tokens.rowFont)
                 .foregroundStyle(theme.textPrimary)
@@ -388,45 +323,28 @@ struct DetailCardView: View {
                 ) { state.setMarkedAsIntended(true, name: group.name) }
             }
         }
-        .modifier(ToneBox(tone: theme.statusDegraded))
+        .modifier(CardBox(theme: theme))
     }
 
-    /// The quiet trace of a row marked as intended, with the way back. It
-    /// replaces the "Set up differently" box, so Mark is never offered twice.
-    private var markedLine: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "checkmark.circle")
-                .font(.system(size: Tokens.typeNote, weight: .light))
-                .foregroundStyle(theme.textTertiary)
-            Text(CardText.markedLine)
-                .font(Theme.caption)
-                .foregroundStyle(theme.textSecondary)
-                .help(CardText.onPurposeSentence(for: group))
-            Text("\u{00B7}")
-                .font(Theme.caption)
-                .foregroundStyle(theme.textTertiary)
-            QuietLinkButton(title: CardText.undoButton, theme: theme) {
-                state.setMarkedAsIntended(false, name: group.name)
-            }
-            .help("Unmark as intended: flag the differences again")
-            Spacer(minLength: 0)
-        }
-        .padding(.leading, HealthMark.boxSize + Tokens.iconGap)
-    }
+    // MARK: - Agents
 
-    private var usedBy: some View {
-        VStack(alignment: .leading, spacing: Tokens.rowGap) {
-            HStack(spacing: 8) {
-                SectionHeader(title: CardText.usedByTitle(for: group), count: nil, theme: theme)
-                // One switch for every agent that has one ("All 5", 10 Nov; a button in 1.14).
-                if state.monitor.switchesEnabled, let everywhere = CardText.everywhereSwitch(for: group) {
-                    everywhereControl(everywhere)
-                }
+    /// Whether the card draws switches at all. Demo mode writes nothing, but
+    /// its pictures show them.
+    private var showsSwitches: Bool { state.monitor.switchesEnabled || state.monitor.demoHiddenTools != nil }
+
+    private var agents: some View {
+        let shown = CardText.usedByRows(for: group, expanded: showsAllSources)
+        // One switch for every agent that has one ("All 5", 10 Nov; a button in 1.14).
+        let everywhere = showsSwitches ? CardText.everywhereSwitch(for: group) : nil
+        let hasSwitches = showsSwitches && group.sources.contains(where: \.canSwitch)
+        return VStack(alignment: .leading, spacing: 0) {
+            CardHeading(title: "Agents", theme: theme) {
+                RowEnd(text: CardText.agentsOn(group), flip: everywhere.map { all in
+                    RowEnd.Flip(isOn: !all.turnOn, help: all.actionTitle) { state.askSwitch(group.name, turnOn: all.turnOn) }
+                }, theme: theme)
             }
-            .padding(.bottom, 4)
-            let shown = CardText.usedByRows(for: group, expanded: showsAllSources)
             ForEach(shown.rows) { source in
-                usedByRow(source)
+                usedByRow(source, keepsSwitchRoom: hasSwitches)
             }
             if shown.folded > 0 {
                 moreSourcesRow(folded: shown.folded)
@@ -434,45 +352,14 @@ struct DetailCardView: View {
         }
     }
 
-    /// "All 5" and a switch, lined up with the agents' switches below
-    /// (Kika's pick, 10 Nov). Opens the same sheet as before.
-    private func everywhereControl(_ everywhere: CardText.EverywhereSwitch) -> some View {
-        HStack(spacing: 8) {
-            Text(everywhere.label)
-                .font(.system(size: 11))
-                .foregroundStyle(theme.textSecondary)
-            MiniSwitch(isOn: !everywhere.turnOn, theme: theme) {
-                state.askSwitch(group.name, turnOn: everywhere.turnOn)
-            }
-            .help(everywhere.actionTitle)
-            .accessibilityLabel(everywhere.actionTitle)
-        }
-    }
-
-    /// "+5 more": expands the list in place. The card grows with it, up to the
-    /// panel's height, and scrolls past that.
+    /// "+5 more": expands the list in place.
     private func moreSourcesRow(folded: Int) -> some View {
-        Button {
-            showsAllSources = true
-        } label: {
-            HStack(spacing: 8) {
-                // Lines up with the agent names above, past the badges.
-                Text("+\(folded) more")
-                    .font(.system(size: Tokens.typeValue))
-                    .foregroundStyle(theme.textSecondary)
-                    .padding(.leading, Tokens.iconBox + Tokens.iconGap)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
-                    .frame(width: 24)
-            }
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(CardText.usedByOrder(for: group).dropFirst(CardText.usedByLimit)
-            .map { AgentBadge.displayLabel($0.label) }.joined(separator: ", "))
+        ShowMoreRow(
+            title: "+\(folded) more", expanded: false,
+            help: CardText.usedByOrder(for: group).dropFirst(CardText.usedByLimit)
+                .map { AgentBadge.displayLabel($0.label) }.joined(separator: ", "),
+            theme: theme
+        ) { showsAllSources = true }
         .accessibilityLabel("Show \(folded) more agents")
     }
 
@@ -486,7 +373,7 @@ struct DetailCardView: View {
         return CardText.filteredToolNote(note)
     }
 
-    private func usedByRow(_ source: GroupSource) -> some View {
+    private func usedByRow(_ source: GroupSource, keepsSwitchRoom: Bool) -> some View {
         UsedByRow(
             source: source,
             differs: group.differs.contains { $0.label == source.label },
@@ -496,79 +383,82 @@ struct DetailCardView: View {
             projectNote: state.projectOffNote(server: group.name, source: source),
             calls: agentCalls(source),
             window: usageWindow,
-            flip: source.canSwitch && state.monitor.switchesEnabled
+            keepsSwitchRoom: keepsSwitchRoom,
+            flip: source.canSwitch && showsSwitches
                 ? { state.askSwitch(group.name, source: source, turnOn: source.isOff) } : nil
         )
     }
 
-    /// This agent's calls to the server in the Usage window (1.21): nil with
-    /// Usage off, for an agent that keeps no record, and on an agent's
-    /// second row.
-    private func agentCalls(_ source: GroupSource) -> Int? {
-        guard usageWindow != .off, let store = state.usageStore,
+    /// This agent's calls to the server in the Usage window (1.21). Nothing
+    /// with Usage off, for an agent that has it off (its switch says so), and
+    /// on an agent's second row; "not known" for one that keeps no record.
+    private func agentCalls(_ source: GroupSource) -> UsedByRow.Calls? {
+        guard usageWindow != .off, !source.isOff, let store = state.usageStore,
               CardText.showsAgentCalls(source, in: group.sources) else { return nil }
         let key = CardText.usageKey(for: source)
         return store.count(agent: key.agent, server: group.name, window: usageWindow, recordedAs: key.recordedAs)
+            .map(UsedByRow.Calls.known) ?? .notKnown
     }
 
-    /// 1.5.3 ("the chips look messy"): the tools window's list style,
-    /// name in monospace with its first-line description underneath. The first
-    /// few show; "+N more" lists the rest in place and "Show less" folds them
-    /// again. The card grows with the list up to the panel's height and
-    /// scrolls past that, so the old "+N more" side window is gone.
-    ///
-    /// Part 2 (Kika's pick, 2026-11-10): a switch beside each tool, most-used
-    /// first with their calls, the ones not used in the Usage window folded
-    /// with one "Hide all" button, the hidden ones folded last. A switch
-    /// never writes: it opens the sheet.
-    /// The Tools tab (Kika, 22 Dec 2026): the tools used in the Usage window
-    /// first, with their calls; the ones not used folded under one line with
-    /// an "All" switch. A switch beside each tool hides it from every agent
-    /// that can hide tools ("just do toggles like it was before per tool").
-    /// A hidden tool stays where it is, its switch off. No switch writes:
-    /// each opens the sheet that asks first.
+    // MARK: - Tools
+
+    /// The tools used in the Usage window first, with their calls; the ones not
+    /// used folded under one line with one switch (Kika, 22 Dec 2026). A
+    /// switch beside each tool hides it from every agent that can hide tools
+    /// ("just do toggles like it was before per tool"). A hidden tool stays
+    /// where it is, its switch off. No switch writes: each opens the sheet
+    /// that asks first.
     @ViewBuilder
     private var tools: some View {
         let hidden = state.hiddenTools(for: group.name)
-        // Demo mode writes nothing, but its pictures show the switches.
-        let canHide = (state.monitor.switchesEnabled || state.monitor.demoHiddenTools != nil)
-            && !hidden.isEmpty && group.state != .off
+        let canHide = showsSwitches && !hidden.isEmpty && group.state != .off
         let usage = state.usageStore?.toolUsage(server: group.name, window: usageWindow)
         let lists = CardText.toolLists(tools: group.tools, usage: usage, hidden: hidden,
                                        labels: Dictionary(group.sources.map { ($0.configID, $0.label) },
                                                           uniquingKeysWith: { first, _ in first }),
                                        query: toolQuery)
-        VStack(alignment: .leading, spacing: 8) {
+        let rows = lists.used + lists.unused
+        VStack(alignment: .leading, spacing: 0) {
+            CardHeading(title: "Tools", theme: theme) {
+                if !group.tools.isEmpty, toolQuery.isEmpty {
+                    RowEnd(text: CardText.toolsOn(count: rows.count, off: rows.filter(\.hiddenEverywhere).count,
+                                                         partly: rows.filter { !$0.hiddenIn.isEmpty }.count), theme: theme)
+                        .help(canHide ? CardText.toolSwitchNote : "")
+                }
+            }
             if state.cardToolSearchOpen {
-                toolSearchField
+                toolSearchField.padding(.bottom, 8)
             }
             // Its tool list changed since she last looked (18 Dec): what, and one OK.
-            if let change = group.toolChange {
+            if !state.cardToolSearchOpen, let change = group.toolChange {
                 FilterNotice(text: CardText.toolChangeText(change, tools: group.tools), button: CardText.toolChangeButton,
                              prominent: false, theme: theme, symbol: "arrow.triangle.2.circlepath") {
                     state.monitor.acknowledgeToolChange(group.name)
                 }
                 .help(CardText.toolChangeHelp)
+                .padding(.vertical, 6)
             }
             // For agents that can't hide single tools (22 Nov, Kika's pick).
-            if state.monitor.switchesEnabled, let notice = CardText.filterNotice(for: group) {
+            if !state.cardToolSearchOpen, state.monitor.switchesEnabled, let notice = CardText.filterNotice(for: group) {
                 FilterNotice(text: notice, button: "Set up", prominent: true, theme: theme) {
                     state.askFilter(group.name, setUp: true)
                 }
+                .padding(.vertical, 6)
             }
             if group.tools.isEmpty {
                 Text(group.state == .unknown ? "Tools show up after the first check." : "No tools reported.")
-                    .font(Theme.caption)
-                    .foregroundStyle(theme.textTertiary)
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textSecondary)
             } else {
-                if canHide {
-                    Text(CardText.toolSwitchNote)
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.textTertiary)
+                // Only when a tool is off and an agent sees it all the same.
+                if !state.cardToolSearchOpen, let note = CardText.seesAllNote(for: group, hidden: hidden) {
+                    Text(note)
+                        .font(Tokens.noteFont)
+                        .foregroundStyle(theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 6)
                 }
                 if !lists.used.isEmpty {
-                    SectionHeader(title: CardText.usedTitle(window: usageWindow, hasCounts: usage != nil),
-                                  count: lists.used.count, theme: theme)
                     let (shown, folded) = CardText.toolRows(lists.used, expanded: showsAllTools || !toolQuery.isEmpty)
                     toolRows(shown, canHide: canHide)
                     if folded > 0 || showsAllTools && lists.used.count > CardText.toolsLimit {
@@ -589,15 +479,16 @@ struct DetailCardView: View {
                 }
                 if lists.used.isEmpty && lists.unused.isEmpty {
                     Text("No tool matches \u{201C}\(toolQuery)\u{201D}")
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.textTertiary)
+                        .font(Tokens.noteFont)
+                        .foregroundStyle(theme.textSecondary)
                 }
             }
             // The way back: the filter is hers to remove.
-            if state.monitor.switchesEnabled, let line = CardText.filteredLine(for: group) {
+            if !state.cardToolSearchOpen, state.monitor.switchesEnabled, let line = CardText.filteredLine(for: group) {
                 FilterNotice(text: line, button: "Remove", prominent: false, theme: theme) {
                     state.askFilter(group.name, setUp: false)
                 }
+                .padding(.top, 12)
             }
         }
         .task(id: "\(group.name)|\(group.tools.count)|\(group.sources.count)") { state.loadHiddenTools(for: group.name) }
@@ -625,12 +516,7 @@ struct DetailCardView: View {
                 .accessibilityLabel("Clear search")
             }
         }
-        .padding(.horizontal, Tokens.rowPadding)
-        .frame(height: 26)
-        .background {
-            RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                .fill(theme.fieldFill)
-        }
+        .modifier(SearchBox(theme: theme))
     }
 
     private func toolRows(_ rows: [CardText.ToolRow], canHide: Bool) -> some View {
@@ -647,44 +533,33 @@ struct DetailCardView: View {
         }
     }
 
-    /// "Not used in 30 days · 22  ⌄        All 22 [switch]": the line opens its
-    /// tools in place; the switch hides them all, or shows them all again.
+    /// "Not used in 30 days >      19 off [switch]": the line opens its tools
+    /// in place; the switch hides them all, or shows them all again.
     private func unusedFold(_ rows: [CardText.ToolRow], open: Bool, canHide: Bool) -> some View {
         let hiddenNames = rows.filter(\.hiddenEverywhere).map(\.tool.name)
         let shownNames = rows.filter { !$0.hiddenEverywhere }.map(\.tool.name)
         let allOn = hiddenNames.isEmpty
-        return VStack(spacing: 8) {
-            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-            HStack(spacing: 8) {
-                ShowMoreRow(title: "\(CardText.unusedTitle(window: usageWindow)) \u{00B7} \(rows.count)", expanded: open,
-                            help: open ? "Fold these tools" : "Show these tools", theme: theme) {
-                    showsUnusedTools.toggle()
-                }
-                if canHide {
-                    Text("All \(rows.count)")
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.textTertiary)
-                    MiniSwitch(isOn: allOn, theme: theme) {
-                        if allOn {
-                            state.askToolSwitch(group.name, hide: shownNames)
-                        } else {
-                            state.askToolSwitch(group.name, show: hiddenNames)
-                        }
-                    }
-                    .help(allOn ? "Hide all \(rows.count) from every agent" : "Show them all again")
-                }
+        return HStack(spacing: Tokens.iconGap) {
+            ShowMoreRow(title: CardText.unusedTitle(window: usageWindow), expanded: open,
+                        help: open ? "Fold these tools" : "Show these tools", theme: theme) {
+                showsUnusedTools.toggle()
             }
+            RowEnd(text: CardText.unusedCount(rows.count, off: hiddenNames.count,
+                                                  partly: rows.filter { !$0.hiddenIn.isEmpty }.count), flip: canHide ? RowEnd.Flip(
+                isOn: allOn, help: allOn ? "Hide all \(rows.count) from every agent" : "Show them all again"
+            ) {
+                if allOn {
+                    state.askToolSwitch(group.name, hide: shownNames)
+                } else {
+                    state.askToolSwitch(group.name, show: hiddenNames)
+                }
+            } : nil, theme: theme)
         }
     }
 
-    /// Icons only, on the right, like the panel's own footer (Kika, 22 Dec
-    /// 2026: "Check again should be in right side ... together with copy
-    /// icon only"). Pin and Hide are in the right-click menu.
-    /// The panel's footer, to the point: one rule, a 30 pt row, the words 16
-    /// from the side and the last icon 10 (Kika, 22 Dec 2026: "same ... in
-    /// height and spacing").
-    static let footerHeight: CGFloat = MenuBarPanelView.footerHeight + Tokens.hairline
-
+    /// The panel's footer, to the point (Kika, 22 Dec 2026: "same ... in
+    /// height and spacing"): one rule, one row, when it was checked on the
+    /// left, the icons on the right. Pin and Hide are in the right-click menu.
     private var actions: some View {
         VStack(spacing: 0) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
@@ -693,8 +568,8 @@ struct DetailCardView: View {
                 // "Checked just now" lives here, beside Check again (Kika, 22 Dec 2026).
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(copiedNote ?? CardText.checkedLine(for: group, now: context.date))
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.textTertiary)
+                        .font(Tokens.noteFont)
+                        .foregroundStyle(theme.textSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -732,7 +607,7 @@ struct DetailCardView: View {
                 }
             }
             .padding(.leading, Tokens.edge)
-            .padding(.trailing, Tokens.rowInset)
+            .padding(.trailing, FooterGlyphButton.trailingInset)
             .frame(height: MenuBarPanelView.footerHeight)
         }
     }
@@ -759,23 +634,18 @@ struct DetailCardView: View {
     /// with env and header names but never their values. It replaces the card's
     /// content (a real sheet would take key status and close the panel).
     private var compareSetups: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 8) {
-                Text("Compare setups")
-                    .font(.system(size: Tokens.typeRow, weight: .semibold))
-                    .foregroundStyle(theme.textPrimary)
-                Spacer()
+        VStack(alignment: .leading, spacing: Tokens.spaceBlock) {
+            HStack(alignment: .top, spacing: 8) {
+                SheetTitle(title: "Compare setups", line: group.name, theme: theme)
+                Spacer(minLength: 8)
                 CardButton(title: "Done", theme: theme) { state.isComparing = false }
             }
-            Text(group.name)
-                .font(Theme.caption)
-                .foregroundStyle(theme.textSecondary)
             // The odd one out first, as in "Used by".
             ForEach(CardText.usedByOrder(for: group)) { source in
                 compareRow(source)
             }
             Text("Values of env variables and headers are hidden.")
-                .font(Theme.caption)
+                .font(Tokens.noteFont)
                 .foregroundStyle(theme.textTertiary)
         }
     }
@@ -785,6 +655,7 @@ struct DetailCardView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: Tokens.iconGap) {
                 AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: Tokens.iconBox)
+                    .onLeftEdge()
                 Text(AgentBadge.displayLabel(source.label))
                     .font(Tokens.rowFont)
                     .foregroundStyle(theme.textPrimary)
@@ -800,7 +671,7 @@ struct DetailCardView: View {
                 }
             }
             Text(source.target.isEmpty ? "(nothing set)" : CardText.shortTarget(source.target))
-                .font(.system(size: 11, design: .monospaced))
+                .font(.system(size: Tokens.typeNote, design: .monospaced))
                 .foregroundStyle(differs ? theme.warnText : theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             let secrets = CardText.maskedEnv(source.envKeys) + CardText.maskedHeaders(source.headerKeys)
@@ -811,70 +682,102 @@ struct DetailCardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(Tokens.spaceLabel)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
-        }
+        .modifier(CardBox(theme: theme))
     }
 }
 
 // MARK: - Small pieces
 
-/// The "why" and "set up differently" boxes: the state's colour at 7% fill with
-/// a 26% edge.
-/// One mark per day, oldest on the left: a dash for a fine day, a bar in the
-/// state's color for a day with trouble, a dot for a day with no check.
-/// Hover a mark for its day and what went wrong.
-struct HealthStrip: View {
-    let marks: [HealthHistory.Mark]
+/// What stands on top of a card that asks or compares: a title and one line,
+/// where every window's own name and line are (`WindowTop`).
+struct SheetTitle: View {
+    let title: String
+    let line: String?
     let theme: ThemeColors
-    var now = Date()
-
-    static let height: CGFloat = 18
-    static let dash: CGFloat = 3
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: marks.count > 10 ? 2.5 : 4) {
-            ForEach(marks) { mark in
-                shape(mark)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                    .contentShape(Rectangle())
-                    .help(HealthHistoryText.help(mark, now: now))
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: Tokens.typeField, weight: .semibold))
+                .foregroundStyle(theme.textHeading)
+            if let line {
+                Text(line)
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textSecondary)
             }
         }
-        .frame(height: Self.height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(HealthHistoryText.spoken(marks, now: now))
-    }
-
-    @ViewBuilder
-    private func shape(_ mark: HealthHistory.Mark) -> some View {
-        switch mark.level {
-        case nil:
-            Circle().fill(theme.textTertiary.opacity(0.45)).frame(width: Self.dash, height: Self.dash)
-        case .fine?:
-            Capsule().fill(theme.textTertiary.opacity(0.55)).frame(height: Self.dash)
-        case .degraded?:
-            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(theme.statusDegraded)
-        case .broken?:
-            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(theme.statusBroken)
-        }
+        .fixedSize(horizontal: false, vertical: true)
+        // The big number pulls a window's name this much lower.
+        .padding(.top, 3)
     }
 }
 
-private struct ToneBox: ViewModifier {
-    let tone: Color
+/// A box on the card: one soft fill, no coloured frame (redesign, 22 Dec
+/// 2026). The fill reaches out to where a row's hover fill does, so the words
+/// in it keep the card's one left edge.
+struct CardBox: ViewModifier {
+    let theme: ThemeColors
 
     func body(content: Content) -> some View {
         content
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Tokens.rowPadding)
             .padding(.vertical, Tokens.spaceLabel)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // One soft fill, no coloured frame (redesign, 22 Dec 2026: the mocks' box).
             .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(Color.primary.opacity(0.05))
+                RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(theme.fieldFill)
             }
+            .padding(.horizontal, -Tokens.rowPadding)
+    }
+}
+
+/// "AGENTS" over the card's rows, with what ends on the right edge.
+struct CardHeading<Trailing: View>: View {
+    let title: String
+    let theme: ThemeColors
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        SectionHeader(title: title, count: nil, theme: theme, trailing: trailing)
+            .frame(height: 16)
+            .padding(.bottom, 6)
+    }
+}
+
+/// How every row of the card ends: a number, then a switch on the right edge.
+/// With `keepsRoom` a row without a switch leaves its place empty, so the
+/// numbers stay in one column.
+struct RowEnd: View {
+    struct Flip {
+        let isOn: Bool
+        let help: String
+        let action: () -> Void
+    }
+
+    var text: String? = nil
+    var help = ""
+    var flip: Flip? = nil
+    var keepsRoom = false
+    let theme: ThemeColors
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let text {
+                Text(text)
+                    .font(Tokens.valueFont.monospacedDigit())
+                    .tracking(0)
+                    .foregroundStyle(theme.textSecondary)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .help(help)
+            }
+            if let flip {
+                MiniSwitch(isOn: flip.isOn, theme: theme, action: flip.action)
+                    .help(flip.help)
+                    .accessibilityLabel(flip.help)
+            } else if keepsRoom {
+                Color.clear.frame(width: Tokens.switchWidth, height: 1)
+            }
+        }
     }
 }
 
@@ -925,10 +828,11 @@ struct CardButton: View {
             .padding(.vertical, 4)
             .background {
                 RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(prominent ? theme.textPrimary : Color.primary.opacity(isHovered && isEnabled ? 0.13 : 0.085))
-                    .opacity(prominent && isHovered ? 0.85 : 1)
+                    .fill(prominent ? theme.textPrimary : (isHovered && isEnabled ? theme.selectedFill : theme.elevated))
+                    .opacity(prominent && isHovered && isEnabled ? 0.85 : 1)
             }
             .contentShape(Rectangle())
+            .opacity(prominent && !isEnabled ? 0.45 : 1)
         }
         .buttonStyle(.plain)
         .tokenHover($isHovered)
@@ -963,9 +867,9 @@ struct QuietLinkButton: View {
     }
 }
 
-/// "+N more" / "Show less" under the card's tools: the same quiet row as
-/// "+n more" under "Used by", text on the left, chevron on the right. Not
-/// private (1.7): the Agents tab's server-list fold reuses it too.
+/// A line that opens more rows in place ("+3 more", "Not used in 30 days",
+/// "Show the exact change"): its words on the left edge and a small chevron
+/// right after them, like the folds of the panel's list.
 struct ShowMoreRow: View {
     let title: String
     let expanded: Bool
@@ -976,21 +880,22 @@ struct ShowMoreRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Text(title)
-                    .font(.system(size: Tokens.typeValue))
-                    .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                Spacer(minLength: 0)
-                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    .font(Tokens.rowFont)
+                    .foregroundStyle(isHovered ? theme.textHeading : theme.textPrimary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.forward")
                     .font(.system(size: Tokens.typeCode, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
-                    .frame(width: 24)
+                    .foregroundStyle(theme.textSecondary)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                Spacer(minLength: 0)
             }
-            .padding(.vertical, 4)
+            .frame(height: ToolSwitchRow.height)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .tokenHover($isHovered)
         .help(help)
         .accessibilityLabel(help)
     }
@@ -1038,17 +943,22 @@ private struct FilterNotice: View {
             .buttonStyle(.plain)
             .fixedSize()
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 8)
-        .background {
-            RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
-                .fill(theme.rowHighlight.opacity(prominent ? 1 : 0.6))
-        }
+        .modifier(CardBox(theme: theme))
         .accessibilityElement(children: .combine)
     }
 }
 
+/// An agent on the card: its logo, its name, one line under it, its calls and
+/// its switch. The line is where its setup lives: the config file, or the
+/// folder it has the server in (a folder icon and the path, its end always in
+/// view: Kika, 22 Dec 2026). Something that just happened there comes first.
 private struct UsedByRow: View {
+    enum Calls: Equatable {
+        case known(Int)
+        /// The agent keeps no record mcpock can read.
+        case notKnown
+    }
+
     let source: GroupSource
     let differs: Bool
     let theme: ThemeColors
@@ -1059,88 +969,39 @@ private struct UsedByRow: View {
     /// "Off in one project: shop": a Claude Code project's own /mcp list (22 Nov).
     var projectNote: String? = nil
     /// This agent's calls in the Usage window (1.21); nil shows nothing.
-    var calls: Int? = nil
+    var calls: Calls? = nil
     var window: UsageWindow = .off
+    /// Another agent of the card has a switch: leave its place empty here.
+    var keepsSwitchRoom = false
     /// Flips this agent's switch (opens the sheet); nil when mcpock has no
     /// way to switch it there.
     var flip: (() -> Void)? = nil
     @State private var isHovered = false
 
+    private var name: String { AgentBadge.displayLabel(source.label) }
+
     var body: some View {
         let row = HStack(spacing: Tokens.iconGap) {
             AgentBadgeView(badge: AgentBadge.forLabel(source.agent), theme: theme, size: Tokens.iconBox)
+                .opacity(source.isOff ? 0.74 : 1)
+                .onLeftEdge()
             VStack(alignment: .leading, spacing: 2) {
-                Text(AgentBadge.displayLabel(source.label))
+                Text(name)
                     .font(Tokens.rowFont)
-                    .foregroundStyle(theme.textPrimary)
+                    .foregroundStyle(source.isOff ? theme.textSecondary : theme.textPrimary)
                     .lineLimit(1)
-                if let line = CardText.switchLine(isOff: source.isOff, note: note) {
-                    Text(line)
-                        .font(.system(size: 11))
-                        // Calm gray, even right after a flip (Kika's pick, 10 Nov):
-                        // the amber read 2.5:1 on light glass and turned the card yellow.
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                } else if !source.path.isEmpty {
-                    Text(CardText.shortPath(source.path))
-                        .font(.system(size: Tokens.typeCode, design: .monospaced))
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                // A folder icon and the path, its end always in view (Kika, 22 Dec 2026).
-                if let folderLine = CardText.folderLine(for: source) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "folder")
-                            .font(.system(size: 10))
-                        Text(folderLine)
-                            .font(.system(size: 11))
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                    }
+                secondLine
                     .foregroundStyle(theme.textSecondary)
-                    .help(source.folder.map { "This agent has the server only when it works in \($0)." } ?? "")
-                }
-                if let toolNote {
-                    Text(toolNote)
-                        .font(.system(size: 11))
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                }
-                if let projectNote {
-                    Text(projectNote)
-                        .font(.system(size: 11))
-                        .foregroundStyle(theme.textSecondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .help(projectNote + ". Turned off with /mcp in Claude Code; mcpock only shows it.")
-                }
-            }
-            Spacer(minLength: 4)
-            if let calls {
-                (Text(RowCounts.grouped(calls)).foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
-                    + Text(calls == 1 ? " call" : " calls").foregroundStyle(theme.textTertiary))
-                    .font(Tokens.valueFont)
                     .lineLimit(1)
-                    .fixedSize()
-                    .help(CardText.agentCallsHelp(calls, agent: AgentBadge.displayLabel(source.label), window: window))
             }
-            if let flip {
-                MiniSwitch(isOn: !source.isOff, theme: theme, action: flip)
-                    .help(source.isOff ? "Turn on in \(AgentBadge.displayLabel(source.label))"
-                        : "Turn off in \(AgentBadge.displayLabel(source.label))")
-                    .accessibilityLabel("\(AgentBadge.displayLabel(source.label)) switch")
-            }
-            // A plain word, no coloured pill (color-60-30-10, 22 Dec 2026).
-            if differs {
-                Text("differs")
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textTertiary)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .help(help)
+            RowEnd(text: callsText, help: callsHelp, flip: flip.map { flip in
+                RowEnd.Flip(isOn: !source.isOff, help: source.isOff ? "Turn on in \(name)" : "Turn off in \(name)", action: flip)
+            }, keepsRoom: keepsSwitchRoom, theme: theme)
         }
-        .padding(.vertical, 4)
         .padding(.horizontal, Tokens.rowPadding)
-        .frame(minHeight: Tokens.heightRow)
+        .frame(height: Tokens.heightTallRow)
         .background {
             RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
                 .fill(isHovered && !source.path.isEmpty ? theme.rowHighlight : .clear)
@@ -1158,52 +1019,92 @@ private struct UsedByRow: View {
                 .configPathAccessibilityActions(source.path)
         }
     }
+
+    @ViewBuilder
+    private var secondLine: some View {
+        if let line = CardText.switchLine(isOff: source.isOff && flip == nil, note: note) ?? projectNote {
+            Text(line).font(Tokens.noteFont).truncationMode(.tail)
+        } else if let folder = CardText.folderLine(for: source) {
+            HStack(spacing: 4) {
+                Image(systemName: "folder").font(.system(size: Tokens.typeCode, weight: .light))
+                Text(folder).font(.system(size: Tokens.typeCode, design: .monospaced)).truncationMode(.head)
+            }
+        } else if !source.path.isEmpty {
+            Text(CardText.shortPath(source.path))
+                .font(.system(size: Tokens.typeCode, design: .monospaced))
+                .truncationMode(.middle)
+        }
+    }
+
+    private var callsText: String? {
+        switch calls {
+        case nil: return nil
+        case .notKnown?: return PanelServerRow.callsText(nil)
+        case .known(let count)?: return "\(RowCounts.grouped(count)) call\(count == 1 ? "" : "s")"
+        }
+    }
+
+    private var callsHelp: String {
+        switch calls {
+        case nil: return ""
+        case .notKnown?: return "\(name) keeps no record of its calls that mcpock can read."
+        case .known(let count)?: return CardText.agentCallsHelp(count, agent: name, window: window)
+        }
+    }
+
+    /// What the one line leaves out.
+    private var help: String {
+        [
+            source.path.isEmpty ? nil : CardText.shortPath(source.path),
+            source.folder.map { "This agent has the server only when it works in \($0)." },
+            projectNote.map { $0 + ". Turned off with /mcp in Claude Code; mcpock only shows it." },
+            differs ? "Set up differently here." : nil,
+            toolNote,
+        ].compactMap { $0 }.joined(separator: "\n")
+    }
 }
 
 /// One tool on the card, on one line (Kika, 22 Dec 2026: "one line tool
 /// rows"): its name, its calls, and a switch when an agent can hide it. The
 /// description, the size and the last use are in the tooltip; a hidden tool
-/// is dimmed, its switch off.
+/// is said softer, its switch off.
 struct ToolSwitchRow: View {
     let row: CardText.ToolRow
     let theme: ThemeColors
     /// Opens the sheet; nil when no agent of this server can hide tools.
     let flip: (() -> Void)?
 
+    static let height: CGFloat = 30
+
     var body: some View {
-        HStack(alignment: .center, spacing: Tokens.iconGap) {
+        HStack(spacing: Tokens.iconGap) {
             Text(row.tool.displayName)
                 .font(Tokens.rowFont)
-                .foregroundStyle(theme.textPrimary)
+                .foregroundStyle(row.hiddenEverywhere ? theme.textSecondary : theme.textPrimary)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            Spacer(minLength: 4)
-            // Hidden in only some agents says so first (review 22 Dec 2026):
-            // its switch is on, so the row must not look plainly on. The
-            // calls stay in the tooltip.
-            if !row.hiddenIn.isEmpty {
-                Text("Hidden in \(CardText.list(row.hiddenIn))")
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            } else if let calls = row.calls, calls > 0 {
-                Text(calls == 1 ? "1 call" : "\(UsageText.compact(calls)) calls")
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-            }
-            if let flip {
-                MiniSwitch(isOn: !row.hiddenEverywhere, theme: theme, action: flip)
-                    .help(row.hiddenEverywhere ? "Show \(row.tool.displayName) to your agents again" : "Hide \(row.tool.displayName) from your agents")
-                    .accessibilityLabel("\(row.tool.displayName) switch")
-            }
+            Spacer(minLength: 0)
+            RowEnd(text: value, flip: flip.map { flip in
+                RowEnd.Flip(isOn: !row.hiddenEverywhere,
+                            help: row.hiddenEverywhere ? "Show \(row.tool.displayName) to your agents again"
+                                : "Hide \(row.tool.displayName) from your agents",
+                            action: flip)
+            }, theme: theme)
         }
-        .frame(height: 30)
+        .frame(height: Self.height)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .opacity(row.hiddenEverywhere ? 0.45 : 1)
         .help(tooltip)
+    }
+
+    /// Hidden in only some agents says so first (review 22 Dec 2026): its
+    /// switch is on, so the row must not look plainly on. The calls stay in
+    /// the tooltip.
+    private var value: String? {
+        if let first = row.hiddenIn.first {
+            return row.hiddenIn.count == 1 ? "Hidden in \(first)" : "Hidden in \(row.hiddenIn.count) agents"
+        }
+        guard let calls = row.calls, calls > 0 else { return nil }
+        return calls == 1 ? "1 call" : "\(UsageText.compact(calls)) calls"
     }
 
     /// The description, then the numbers: what the row no longer shows.
@@ -1247,8 +1148,10 @@ struct TickBox: View {
     }
 }
 
-/// The small on/off switch beside an agent under "Used by" (1.14). A click
-/// never writes: it opens the sheet that says what would change.
+/// The small on/off switch at the end of a row (1.14). A click never writes:
+/// it opens the sheet that says what would change. Ink, not green (22 Dec
+/// 2026): green means healthy, and a card full of green switches hid the one
+/// dot that says so.
 struct MiniSwitch: View {
     let isOn: Bool
     let theme: ThemeColors
@@ -1257,15 +1160,14 @@ struct MiniSwitch: View {
     var body: some View {
         Button(action: action) {
             Capsule()
-                .fill(isOn ? theme.statusHealthy : theme.selectedFill)
-                .frame(width: 28, height: 16)
+                .fill(isOn ? theme.textSecondary : theme.selectedFill)
+                .frame(width: Tokens.switchWidth, height: 16)
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Circle()
-                        .fill(Color.white.opacity(isOn ? 1 : 0.75))
+                        .fill(isOn ? theme.background : theme.knobOff)
                         .frame(width: 12, height: 12)
                         .padding(2)
                 }
-                .overlay { Capsule().strokeBorder(theme.controlStroke, lineWidth: isOn ? 0 : 1) }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1287,32 +1189,23 @@ struct SwitchSheet: View {
         VStack(alignment: .leading, spacing: Tokens.spaceLabel) {
             if let ask = state.pendingAsk {
                 // The agent's ask that opened this sheet (1.16).
-                HStack(alignment: .top, spacing: 8) {
-                    AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: 20)
+                HStack(alignment: .top, spacing: Tokens.iconGap) {
+                    AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: Tokens.iconBox)
+                        .onLeftEdge()
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(ask.agent) asked")
-                            .font(.system(size: 12))
+                            .font(Tokens.rowFont)
                             .foregroundStyle(theme.textPrimary)
                         Text(AskText.reason(ask))
-                            .font(.system(size: Tokens.typeNote))
+                            .font(Tokens.noteFont)
                             .foregroundStyle(theme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background { RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.fieldFill) }
+                .modifier(CardBox(theme: theme))
             }
-            Text(plan.isEmpty ? "Nothing to change" : plan.title)
-                .font(.system(size: Tokens.typeRow, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-            if !plan.isEmpty {
-                Text(plan.reassuranceText)
-                    .font(Theme.caption)
-                    .foregroundStyle(theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            SheetTitle(title: plan.isEmpty ? "Nothing to change" : plan.title,
+                       line: plan.isEmpty ? nil : plan.reassuranceText, theme: theme)
             ForEach(plan.changes) { change in
                 Rectangle().fill(theme.divider).frame(height: 1)
                 changeRow(change)
@@ -1334,19 +1227,19 @@ struct SwitchSheet: View {
             }
             ForEach(CardText.switchNotes(for: plan), id: \.self) { line in
                 Text(line)
-                    .font(Theme.caption)
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let error = state.switchError {
                 Text(error)
-                    .font(Theme.caption)
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.badText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !plan.isEmpty {
                 Text(SwitchPlan.backupLine)
-                    .font(Theme.caption)
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textTertiary)
             }
         }
@@ -1356,14 +1249,14 @@ struct SwitchSheet: View {
     private func skippedRow(_ agent: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
             TickBox(isOn: false, theme: theme, action: nil)
-            AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: agent)), theme: theme, size: 20)
+            AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: agent)), theme: theme, size: Tokens.iconBox)
                 .opacity(0.5)
             VStack(alignment: .leading, spacing: 2) {
                 Text(agent)
-                    .font(.system(size: 12.5))
+                    .font(Tokens.rowFont)
                     .foregroundStyle(theme.textSecondary)
                 Text("Can't hide single tools from its file. Use its own tool list, or turn \(plan.server) off there.")
-                    .font(.system(size: Tokens.typeNote))
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1381,18 +1274,21 @@ struct SwitchSheet: View {
                 .help(ticked ? "Leave \(change.agents.first ?? "this agent") as it is" : "Change \(change.agents.first ?? "this agent") too")
                 .accessibilityLabel("\(change.agents.joined(separator: ", "))")
             }
+            // With no tick before it, the icon is what starts on the edge.
             AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: change.agents.first ?? "")),
-                           theme: theme, size: 20)
+                           theme: theme, size: Tokens.iconBox)
+                .padding(.leading, plan.tools == nil ? -Tokens.iconInset : 0)
+                .padding(.trailing, plan.tools == nil ? Tokens.iconInset + 2 : 0)
             VStack(alignment: .leading, spacing: 2) {
                 Text(change.agents.joined(separator: ", "))
-                    .font(.system(size: 12.5))
+                    .font(Tokens.rowFont)
                     .foregroundStyle(theme.textPrimary)
                 Text(change.what)
-                    .font(.system(size: Tokens.typeNote))
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(change.when)
-                    .font(.system(size: Tokens.typeNote))
+                    .font(Tokens.noteFont)
                     .foregroundStyle(theme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if state.switchShowsChange {
@@ -1432,20 +1328,21 @@ struct SwitchSheetButtons: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(theme.divider).frame(height: 1)
+            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
+                .padding(.horizontal, Tokens.edge)
             HStack(spacing: 8) {
                 CardButton(title: plan.isEmpty ? "Close" : "Cancel", fillsWidth: true, theme: theme) { state.cancelSwitch() }
                 if !plan.isEmpty {
                     let ticked = PanelState.ticked(plan, unticked: state.untickedPaths).changes.count
                     CardButton(title: plan.tools != nil && ticked != plan.changes.count
                                    ? "\(plan.confirmTitle) in \(ticked) agent\(ticked == 1 ? "" : "s")" : plan.confirmTitle,
-                               fillsWidth: true, theme: theme) {
+                               fillsWidth: true, theme: theme, prominent: true) {
                         state.confirmSwitch()
                     }
                     .disabled(state.isApplyingSwitch || ticked == 0)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Tokens.edge)
             .padding(.vertical, Tokens.spaceLabel)
         }
         .frame(width: DetailCardPresenter.width, height: Self.height)

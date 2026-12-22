@@ -91,12 +91,15 @@ struct FooterGlyphButton: View {
     @State private var isHovered = false
 
     nonisolated static let size: CGFloat = 24
+    /// From the window's side to the last glyph's box, so its drawing ends on
+    /// the right edge.
+    nonisolated static let trailingInset: CGFloat = Tokens.edge - (size - Tokens.iconToggle) / 2
 
     var body: some View {
         Button(action: action) {
             SpinnableIcon(systemName: systemImage, spinning: spinning)
                 .font(.system(size: Tokens.iconToggle, weight: .light))
-                .foregroundStyle(tint ?? (isHovered || selected ? theme.textPrimary : theme.textSecondary))
+                .foregroundStyle(tint ?? (isHovered || selected ? theme.glyphHover : theme.glyphRest))
                 .frame(width: Self.size, height: Self.size)
                 .background {
                     RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
