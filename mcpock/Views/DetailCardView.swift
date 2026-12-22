@@ -1205,8 +1205,10 @@ private struct UsedByRow: View {
     }
 }
 
-/// One tool on the card (Part 2): name and first line of its description,
-/// its calls and last use, and a switch when an agent can hide it.
+/// One tool on the card, on one line (Kika, 22 Dec 2026: "one line tool
+/// rows"): its name, its calls, and a switch when an agent can hide it. The
+/// description, the size and the last use are in the tooltip; a hidden tool
+/// is dimmed, its switch off.
 struct ToolSwitchRow: View {
     let row: CardText.ToolRow
     let theme: ThemeColors
@@ -1215,50 +1217,23 @@ struct ToolSwitchRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: Tokens.iconGap) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.tool.displayName)
-                    .font(.system(size: Tokens.typeNote, design: .monospaced))
-                    .foregroundStyle(row.hiddenEverywhere ? theme.textTertiary : theme.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if !row.hiddenIn.isEmpty {
-                    Text("Hidden in \(CardText.list(row.hiddenIn))")
-                        .font(.system(size: 11))
-                        .foregroundStyle(theme.textTertiary)
-                        .lineLimit(1)
-                } else if !row.tool.firstLineDescription.isEmpty {
-                    // Masked: a server that got a header could echo it here (r3 505c).
-                    Text(SecretMask.scrub(row.tool.firstLineDescription))
-                        .font(.system(size: 11))
-                        .foregroundStyle(row.hiddenEverywhere ? theme.textTertiary : theme.textSecondary)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+            Text(row.tool.displayName)
+                .font(Tokens.rowFont)
+                .foregroundStyle(theme.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.middle)
             Spacer(minLength: 4)
-            // Its calls, and under them its size (1.21, Kika's pick: "the
-            // number only").
-            let size = CardText.toolSize(row.tool)
-            if row.calls != nil || size != nil {
-                VStack(alignment: .trailing, spacing: 2) {
-                    if let calls = row.calls {
-                        Text(calls == 0 && row.lastDay == nil ? "never" : UsageText.compact(calls))
-                            .font(.system(size: 11, design: .monospaced))
-                            .foregroundStyle(calls == 0 ? theme.textTertiary : theme.textSecondary)
-                    }
-                    if let size {
-                        Text(size)
-                            .font(.system(size: Tokens.typeCode).monospacedDigit())
-                            .foregroundStyle(theme.textTertiary)
-                    }
-                    if let last = CardText.toolLastUsedLine(row) {
-                        Text(last)
-                            .font(.system(size: Tokens.typeCode))
-                            .foregroundStyle(theme.textTertiary)
-                    }
-                }
-                .help(CardText.toolNumbersHelp(row))
+            if let calls = row.calls, calls > 0 {
+                Text(calls == 1 ? "1 call" : "\(UsageText.compact(calls)) calls")
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textTertiary)
+                    .lineLimit(1)
+            } else if !row.hiddenIn.isEmpty {
+                Text("Hidden in \(CardText.list(row.hiddenIn))")
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             if let flip {
                 MiniSwitch(isOn: !row.hiddenEverywhere, theme: theme, action: flip)
@@ -1266,9 +1241,16 @@ struct ToolSwitchRow: View {
                     .accessibilityLabel("\(row.tool.displayName) switch")
             }
         }
-        .padding(.vertical, 4)
+        .frame(height: 30)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .help(row.tool.description.isEmpty ? row.tool.displayName : SecretMask.scrub(row.tool.description))
+        .opacity(row.hiddenEverywhere ? 0.45 : 1)
+        .help(tooltip)
+    }
+
+    /// The description, then the numbers: what the row no longer shows.
+    private var tooltip: String {
+        let about = row.tool.description.isEmpty ? row.tool.displayName : SecretMask.scrub(row.tool.description)
+        return [about, CardText.toolNumbersHelp(row)].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 }
 
