@@ -137,3 +137,14 @@ final class PanelListTests: XCTestCase {
         }
     }
 }
+
+/// Devin Desktop, Windsurf's new name, keeps its servers in its own file (22 Dec 2026).
+final class DevinDesktopTests: XCTestCase {
+    func testMcpockReadsDevinDesktopsFile() {
+        let devin = AgentRegistry.known.first { $0.label == "Devin Desktop" }
+        XCTAssertNotNil(devin)
+        XCTAssertTrue(devin?.path.hasSuffix(".config/devin/mcp_config.json") ?? false)
+        XCTAssertNotNil(AgentHost.all.first { $0.id == "devin-desktop" })
+        XCTAssertNotNil(NSImage(named: "agent-devin"))
+    }
+}

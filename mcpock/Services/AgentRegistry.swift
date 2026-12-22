@@ -91,6 +91,9 @@ enum AgentRegistry {
                        shape: .json),
             KnownAgent(label: "Cursor", path: home(".cursor/mcp.json"), shape: .json),
             KnownAgent(label: "Windsurf", path: home(".codeium/windsurf/mcp_config.json"), shape: .json),
+            // Windsurf's new name, with its own file (22 Dec 2026; the path is
+            // from KyttoMCP's client table, MIT, on Kika's shelf).
+            KnownAgent(label: "Devin Desktop", path: home(".config/devin/mcp_config.json"), shape: .json),
             KnownAgent(label: "Cline",
                        path: home("Library/Application Support/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"),
                        shape: .json),
@@ -186,6 +189,7 @@ struct AgentBadge: Hashable, Sendable {
         "Muse Code": "agent-muse", "Muse": "agent-muse",
         // Antigravity, from LobeHub Icons 1.107.0 (22 Dec 2026); see `docs/THIRD-PARTY.md`.
         "Antigravity": "agent-antigravity",
+        "Devin Desktop": "agent-devin", "Devin": "agent-devin",
     ]
 
     /// Spellings the scanner derives from folder names (`~/.gemini` gives
