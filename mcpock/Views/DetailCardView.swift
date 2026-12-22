@@ -68,7 +68,8 @@ struct DetailCardView: View {
     /// The card is as tall as its content, plus the sheet's pinned buttons.
     private func reportHeight() {
         onHeight(contentHeight + (state.pendingSwitch == nil ? 0 : SwitchSheetButtons.height)
-                 + (showsDraftBar ? ToolDraftBar.height : 0))
+                 + (showsDraftBar ? ToolDraftBar.height
+                    : (state.pendingSwitch == nil && !state.isComparing ? Self.footerHeight : 0)))
     }
 
     /// The tool grid has changes the files do not say yet, and no sheet is open.
@@ -88,6 +89,8 @@ struct DetailCardView: View {
                 SwitchSheetButtons(plan: plan, state: state, theme: theme)
             } else if showsDraftBar {
                 ToolDraftBar(server: group.name, columns: state.toolGridColumns(for: group), state: state, theme: theme)
+            } else if !state.isComparing {
+                actions
             }
         }
         .onChange(of: contentHeight) { _, _ in reportHeight() }
@@ -191,7 +194,6 @@ struct DetailCardView: View {
             health
             usedBy
             }
-            actions
         }
     }
 
@@ -691,9 +693,15 @@ struct DetailCardView: View {
     /// Icons only, on the right, like the panel's own footer (Kika, 22 Dec
     /// 2026: "Check again should be in right side ... together with copy
     /// icon only"). Pin and Hide are in the right-click menu.
+    /// The panel's footer, to the point: one rule, a 30 pt row, the words 16
+    /// from the side and the last icon 10 (Kika, 22 Dec 2026: "same ... in
+    /// height and spacing").
+    static let footerHeight: CGFloat = MenuBarPanelView.footerHeight + Tokens.hairline
+
     private var actions: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 0) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
+                .padding(.horizontal, Tokens.edge)
             HStack(spacing: 4) {
                 // "Checked just now" lives here, beside Check again (Kika, 22 Dec 2026).
                 TimelineView(.periodic(from: .now, by: 30)) { context in
@@ -728,6 +736,9 @@ struct DetailCardView: View {
                     }
                 }
             }
+            .padding(.leading, Tokens.edge)
+            .padding(.trailing, Tokens.rowInset)
+            .frame(height: MenuBarPanelView.footerHeight)
         }
     }
 

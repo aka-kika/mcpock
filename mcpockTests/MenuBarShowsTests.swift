@@ -31,9 +31,10 @@ final class MenuBarShowsTests: XCTestCase {
          group("f", .degraded, reason: "Timed out after 15s")]
     }
 
-    func testTheIconAloneIsTheDefaultAndShowsNoNumber() {
-        XCTAssertEqual(MenuBarShows.default, .icon)
-        XCTAssertEqual(AppPreferences.loadMenuBarShows(from: defaults), .icon)
+    /// 22 Dec 2026 (Kika, on the map's mock): the number is the default now.
+    func testTheNumberIsTheDefaultAndTheIconAloneShowsNone() {
+        XCTAssertEqual(MenuBarShows.default, .needsYou)
+        XCTAssertEqual(AppPreferences.loadMenuBarShows(from: defaults), .needsYou)
         XCTAssertNil(MenuBarShows.icon.text(for: six))
         XCTAssertEqual(MenuBarShows.icon.spoken(for: six), "")
     }
@@ -60,14 +61,20 @@ final class MenuBarShowsTests: XCTestCase {
 
     func testTheMonitorFollowsTheSavedPick() {
         let monitor = HealthMonitor(defaults: defaults)
-        XCTAssertEqual(monitor.menuBarShows, .icon)
+        XCTAssertEqual(monitor.menuBarShows, .needsYou)
         defaults.set(MenuBarShows.fine.rawValue, forKey: AppPreferences.menuBarShowsKey)
         monitor.menuBarShowsChanged()
         XCTAssertEqual(monitor.menuBarShows, .fine)
         XCTAssertNil(monitor.menuBarText, "no servers yet")
         XCTAssertEqual(HealthMonitor(defaults: defaults).menuBarShows, .fine, "kept after a restart")
         defaults.set("nonsense", forKey: AppPreferences.menuBarShowsKey)
-        XCTAssertEqual(AppPreferences.loadMenuBarShows(from: defaults), .icon)
+        XCTAssertEqual(AppPreferences.loadMenuBarShows(from: defaults), .needsYou)
+    }
+
+    /// The map's Needs you counts a connector too: so does the number.
+    func testTheNumberCountsWhatElseNeedsHer() {
+        XCTAssertEqual(MenuBarShows.needsYou.text(for: six, others: 1), "3")
+        XCTAssertEqual(MenuBarShows.needsYou.text(for: [group("a", .healthy)], others: 1), "1")
     }
 
     /// The number is part of the one image the menu bar keeps: wider than the

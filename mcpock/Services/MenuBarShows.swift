@@ -12,7 +12,8 @@ enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
     /// The icon, and the servers that are fine of all in use: "4/6", always.
     case fine
 
-    static let `default` = MenuBarShows.icon
+    /// The number of what needs her, as in the map's mock (Kika, 22 Dec 2026).
+    static let `default` = MenuBarShows.needsYou
 
     var id: String { rawValue }
 
@@ -37,9 +38,9 @@ enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
     /// The text beside the icon for the rows the panel lists, or nil for none.
     /// The counts are the panel's own: what needs her is the Needs you
     /// section's count, and a server turned off everywhere is not in use.
-    func text(for groups: [ServerGroup]) -> String? {
+    func text(for groups: [ServerGroup], others: Int = 0) -> String? {
         let inUse = groups.filter { !$0.isOffEverywhere }
-        let needs = groups.filter(PanelSections.needsYou).count
+        let needs = groups.filter(PanelSections.needsYou).count + others
         switch self {
         case .icon:
             return nil

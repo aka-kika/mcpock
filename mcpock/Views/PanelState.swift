@@ -480,7 +480,9 @@ final class PanelState {
 
     /// What Claude Code lists as connectors of the account, problems first.
     /// Empty until she turns the setting on and Claude Code has answered.
-    private(set) var connectors: [ClaudeConnector] = []
+    private(set) var connectors: [ClaudeConnector] = [] {
+        didSet { countOtherNeeds() }
+    }
     /// One grey line in the section's place: "Asking Claude Code…", or why
     /// there is no list, or how old the list is.
     private(set) var connectorsNote: String?
@@ -598,7 +600,16 @@ final class PanelState {
 
     /// What each typed address answered, by the address as typed. Kept only
     /// while mcpock runs.
-    private(set) var managedOnlineChecks: [String: ManagedOnlineCheck] = [:]
+    private(set) var managedOnlineChecks: [String: ManagedOnlineCheck] = [:] {
+        didSet { countOtherNeeds() }
+    }
+
+    /// The menu bar's number counts what the map's Needs you lists.
+    private func countOtherNeeds() {
+        let model = mapModel
+        let others = model.needs.filter { model.squares[$0]?.kind != .server }.count
+        if monitor.otherNeedsYou != others { monitor.otherNeedsYou = others }
+    }
     /// The addresses being asked right now.
     private(set) var managedOnlineChecking: Set<String> = []
     @ObservationIgnored private var managedOnlineCheckedAt: Date?

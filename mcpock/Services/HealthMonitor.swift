@@ -700,7 +700,11 @@ final class HealthMonitor {
     }
 
     /// The number beside the menu bar icon, or nil for the icon alone.
-    var menuBarText: String? { menuBarShows.text(for: visibleGroups) }
+    var menuBarText: String? { menuBarShows.text(for: visibleGroups, others: otherNeedsYou) }
+    /// What needs her besides the servers: claude.ai connectors and typed
+    /// addresses that do not answer. Kept by the panel, so the menu bar's
+    /// number is the map's Needs you count (22 Dec 2026).
+    var otherNeedsYou = 0
     /// The same for VoiceOver, to add to the icon's label.
     var menuBarSpoken: String { menuBarShows.spoken(for: visibleGroups) }
 

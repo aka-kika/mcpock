@@ -104,6 +104,8 @@ struct StatusIconView: View {
 
     static func image(for kind: StatusBadgeKind, asksYou: Bool = false, text: String? = nil) -> NSImage {
         let text = text.flatMap { $0.isEmpty ? nil : $0 }
+        // The number says it: no mark beside it (the map's mock, 22 Dec 2026).
+        let kind = text == nil ? kind : .none
         if kind == .none, !asksYou, text == nil, let plain = glyph() {
             plain.isTemplate = true
             return plain
@@ -139,14 +141,13 @@ struct StatusIconView: View {
             }
 
             switch kind {
+            // Circles only (Kika, 22 Dec 2026: "I like the circle").
             case .ring:
-                NSColor(theme.statusDegraded).setStroke()
-                let path = badgePath(.ring, grow: -ringStroke / 2)
-                path.lineWidth = ringStroke
-                path.stroke()
+                NSColor(theme.statusDegraded).setFill()
+                badgePath(.ring, grow: 0).fill()
             case .diamond:
                 NSColor(theme.statusBroken).setFill()
-                badgePath(.diamond, grow: 0).fill()
+                badgePath(.ring, grow: 0).fill()
             case .none:
                 break
             }
