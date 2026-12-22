@@ -33,26 +33,13 @@ extension PanelState {
 
     /// A press on a dot: the other way round, in the draft only.
     func flipToolInDraft(_ tool: String, column: String, server: String) {
-        let key = ToolDraft.key(column, tool)
-        let onFile = hiddenTools(for: server)[column]?.contains(tool) ?? false
-        let now = toolIsHidden(tool, column: column, server: server)
-        var draft = toolDraft[server] ?? [:]
-        if !now == onFile { draft[key] = nil } else { draft[key] = !now }
+        let draft = ToolDraft.flipped(toolDraft[server] ?? [:], tool: tool, column: column, onFile: hiddenTools(for: server))
         toolDraft[server] = draft.isEmpty ? nil : draft
     }
 
     /// The draft's changes that the files do not say yet, by declaration.
     func pendingToolChanges(server: String) -> [String: (hide: [String], show: [String])] {
-        let onFile = hiddenTools(for: server)
-        var out: [String: (hide: [String], show: [String])] = [:]
-        for (key, hide) in toolDraft[server] ?? [:] {
-            let (column, tool) = ToolDraft.split(key)
-            guard (onFile[column]?.contains(tool) ?? false) != hide else { continue }
-            var entry = out[column] ?? ([], [])
-            if hide { entry.hide.append(tool) } else { entry.show.append(tool) }
-            out[column] = entry
-        }
-        return out.mapValues { ($0.hide.sorted(), $0.show.sorted()) }
+        ToolDraft.pending(toolDraft[server] ?? [:], onFile: hiddenTools(for: server))
     }
 
     func pendingToolChangeCount(server: String) -> Int {
@@ -69,7 +56,33 @@ extension PanelState {
     func undoToolDraft(server: String) { toolDraft[server] = nil }
 }
 
+/// The grid's draft, pure (`ToolDraftTests`): by "declaration\u{1F}tool", true hides.
 enum ToolDraft {
+    static func flipped(_ draft: [String: Bool], tool: String, column: String,
+                        onFile: [String: Set<String>]) -> [String: Bool] {
+        let key = key(column, tool)
+        let fileHides = onFile[column]?.contains(tool) ?? false
+        let now = draft[key] ?? fileHides
+        var out = draft
+        // Back to what the file says: nothing left to save for it.
+        out[key] = !now == fileHides ? nil : !now
+        return out
+    }
+
+    /// What the files do not say yet: a change the file already has (saved,
+    /// or made in the agent) drops out by itself.
+    static func pending(_ draft: [String: Bool], onFile: [String: Set<String>]) -> [String: (hide: [String], show: [String])] {
+        var out: [String: (hide: [String], show: [String])] = [:]
+        for (key, hide) in draft {
+            let (column, tool) = split(key)
+            guard (onFile[column]?.contains(tool) ?? false) != hide else { continue }
+            var entry = out[column] ?? ([], [])
+            if hide { entry.hide.append(tool) } else { entry.show.append(tool) }
+            out[column] = entry
+        }
+        return out.mapValues { ($0.hide.sorted(), $0.show.sorted()) }
+    }
+
     static func key(_ column: String, _ tool: String) -> String { column + "\u{1F}" + tool }
     static func split(_ key: String) -> (String, String) {
         let parts = key.components(separatedBy: "\u{1F}")

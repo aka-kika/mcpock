@@ -211,3 +211,38 @@ final class ConnectorTextTests: XCTestCase {
         XCTAssertEqual(out.first?.state, .needsSignIn)
     }
 }
+
+/// The tool grid's draft (redesign, 22 Dec 2026): nothing is written until
+/// Review, and a change leaves once the file says the same.
+final class ToolDraftTests: XCTestCase {
+    private let file: [String: Set<String>] = ["goose": ["get_tag"], "hermes": []]
+
+    func testAPressHidesInOneAgentOnly() {
+        let draft = ToolDraft.flipped([:], tool: "get_issue", column: "hermes", onFile: file)
+        let pending = ToolDraft.pending(draft, onFile: file)
+        XCTAssertEqual(pending["hermes"]?.hide, ["get_issue"])
+        XCTAssertNil(pending["goose"])
+    }
+
+    func testAPressOnAHiddenToolShowsIt() {
+        let pending = ToolDraft.pending(ToolDraft.flipped([:], tool: "get_tag", column: "goose", onFile: file), onFile: file)
+        XCTAssertEqual(pending["goose"]?.show, ["get_tag"])
+        XCTAssertEqual(pending["goose"]?.hide, [])
+    }
+
+    func testPressingTwiceLeavesNothingToSave() {
+        let once = ToolDraft.flipped([:], tool: "get_issue", column: "hermes", onFile: file)
+        XCTAssertTrue(ToolDraft.flipped(once, tool: "get_issue", column: "hermes", onFile: file).isEmpty)
+    }
+
+    func testASavedChangeDropsOut() {
+        let draft = ToolDraft.flipped([:], tool: "get_issue", column: "hermes", onFile: file)
+        XCTAssertTrue(ToolDraft.pending(draft, onFile: ["goose": ["get_tag"], "hermes": ["get_issue"]]).isEmpty)
+    }
+
+    func testAToolNameWithTheSeparatorSurvives() {
+        let key = ToolDraft.key("a", "b\u{1F}c")
+        XCTAssertEqual(ToolDraft.split(key).0, "a")
+        XCTAssertEqual(ToolDraft.split(key).1, "b\u{1F}c")
+    }
+}

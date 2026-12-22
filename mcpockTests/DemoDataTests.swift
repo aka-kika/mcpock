@@ -32,13 +32,15 @@ final class DemoDataTests: XCTestCase {
 
     func testConfigsCoverTheCuratedFourteenServers() {
         let configs = DemoData.configs
-        XCTAssertEqual(configs.count, 17, "14 servers, one (stripe) declared twice on purpose, two switched off")
+        XCTAssertEqual(configs.count, 19, "16 servers, one (stripe) declared twice on purpose, two switched off")
         XCTAssertEqual(Set(configs.filter(\.turnedOff).map(\.name)), ["puppeteer", "sqlite"])
         let names = Set(configs.filter { !$0.turnedOff }.map(\.name))
         let expected: Set<String> = [
             "github", "filesystem", "playwright", "context7", "linear", "sentry",
             "postgres", "slack", "brave-search", "memory", "notion", "figma",
             "stripe", "cloudflare-docs",
+            // Only in one project folder of Claude Code (22 Dec 2026): the map's folder block.
+            "shopify", "vercel",
         ]
         XCTAssertEqual(names, expected)
         let agents = Set(configs.map(\.source.label))
@@ -96,10 +98,11 @@ final class DemoDataTests: XCTestCase {
         await monitor.reloadConfigs()
         await monitor.refreshNow(force: true)
 
-        XCTAssertEqual(monitor.groups.count, 16, "the 14, and the two that are switched off")
+        XCTAssertEqual(monitor.groups.count, 18, "the 16, and the two that are switched off")
         XCTAssertEqual(Set(monitor.groups.filter(\.isOffEverywhere).map(\.name)), ["puppeteer", "sqlite"])
         let groups = monitor.groups.filter { !$0.isOffEverywhere }
-        XCTAssertEqual(groups.count, 14)
+        XCTAssertEqual(groups.count, 16)
+        XCTAssertEqual(Set(groups.filter { !MapModel.folderPaths(of: $0).isEmpty }.map(\.name)), ["shopify", "vercel"])
         // The sample set's hidden tools exist as tools and as configs.
         for (id, tools) in DemoData.hiddenTools {
             let config = DemoData.configs.first { $0.id == id }
@@ -109,7 +112,7 @@ final class DemoDataTests: XCTestCase {
         }
 
         let healthyAndAgreeing = groups.filter { $0.state == .healthy && !$0.differsNeedsAttention }
-        XCTAssertEqual(healthyAndAgreeing.count, 9, "nine plain healthy rows")
+        XCTAssertEqual(healthyAndAgreeing.count, 11, "eleven plain healthy rows, the two in the folder too")
         for group in healthyAndAgreeing {
             XCTAssertFalse(group.tools.isEmpty, "\(group.name) should show a plausible tool list")
         }
