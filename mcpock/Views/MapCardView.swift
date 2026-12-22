@@ -208,7 +208,7 @@ private struct LocalAgentCard: View {
                     AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: Tokens.iconBox)
                 }
                 if let section {
-                    Text(AgentSections.compactSummary([section], checking: false))
+                    Text(MapText.agentLine(section))
                         .font(Tokens.noteFont)
                         .foregroundStyle(theme.textSecondary)
                         .padding(.leading, Tokens.iconBox + Tokens.iconGap)
@@ -527,6 +527,16 @@ private struct OnlineServerCard: View {
 // MARK: - Words
 
 enum MapText {
+    /// "12 servers · 2 need you", "3 servers, all fine", "No servers".
+    static func agentLine(_ section: AgentSection) -> String {
+        let count = section.servers.count
+        guard count > 0 else { return "No servers" }
+        let servers = "\(count) server\(count == 1 ? "" : "s")"
+        let needs = section.problems.count
+        if needs > 0 { return "\(servers) \u{00B7} \(needs) need\(needs == 1 ? "s" : "") you" }
+        return section.fineCount == count ? (count == 1 ? "1 server, fine" : "\(servers), all fine") : servers
+    }
+
     static func folderLine(agents: [String]) -> String {
         let who = agents.isEmpty ? "An agent" : CardText.list(agents)
         return "\(who) start\(agents.count == 1 ? "s" : "") these only when working in this folder."

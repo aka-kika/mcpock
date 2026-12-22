@@ -321,6 +321,9 @@ enum DemoData {
     static let hiddenTools: [String: Set<String>] = [
         "Code:github": ["create_pull_request", "fork_repository"],
         "Cursor:filesystem": ["write_file"],
+        // Two agents that can hide its tools: the card's grid has two columns (22 Dec 2026).
+        "Cursor:stripe": ["list_charges"],
+        "Claude Desktop:stripe": [],
     ]
 
     /// The canned result for every config above, keyed by `ServerConfig.id`.

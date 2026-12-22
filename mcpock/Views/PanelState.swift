@@ -742,6 +742,10 @@ final class PanelState {
     /// switches work as they always did.
     private(set) var mapSelection: MapSelection?
 
+    /// The tool grid's changes that wait for Review, by server, then by
+    /// declaration and tool ("configID\u{1F}tool"): true hides it.
+    var toolDraft: [String: [String: Bool]] = [:]
+
     /// The map as the monitor, the account's connectors and the agents
     /// managed online have it now.
     var mapModel: MapModel {

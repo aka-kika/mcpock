@@ -61,7 +61,13 @@ struct DetailCardView: View {
 
     /// The card is as tall as its content, plus the sheet's pinned buttons.
     private func reportHeight() {
-        onHeight(contentHeight + (state.pendingSwitch == nil ? 0 : SwitchSheetButtons.height))
+        onHeight(contentHeight + (state.pendingSwitch == nil ? 0 : SwitchSheetButtons.height)
+                 + (showsDraftBar ? ToolDraftBar.height : 0))
+    }
+
+    /// The tool grid has changes the files do not say yet, and no sheet is open.
+    private var showsDraftBar: Bool {
+        state.pendingSwitch == nil && state.pendingToolChangeCount(server: group.name) > 0
     }
 
     var body: some View {
@@ -74,9 +80,12 @@ struct DetailCardView: View {
             scrollingContent
             if let plan = state.pendingSwitch {
                 SwitchSheetButtons(plan: plan, state: state, theme: theme)
+            } else if showsDraftBar {
+                ToolDraftBar(server: group.name, columns: state.toolGridColumns(for: group), state: state, theme: theme)
             }
         }
         .onChange(of: contentHeight) { _, _ in reportHeight() }
+        .onChange(of: showsDraftBar) { _, _ in reportHeight() }
         .onChange(of: state.pendingSwitch != nil) { _, _ in reportHeight() }
         .animation(.easeInOut(duration: 0.16), value: state.isComparing)
         .animation(.easeInOut(duration: 0.16), value: state.pendingSwitch != nil)
@@ -523,7 +532,8 @@ struct DetailCardView: View {
             calls: agentCalls(source),
             window: usageWindow,
             flip: source.canSwitch && state.monitor.switchesEnabled
-                ? { state.askSwitch(group.name, source: source, turnOn: source.isOff) } : nil
+                ? { state.askSwitch(group.name, source: source, turnOn: source.isOff) } : nil,
+            open: { state.selectOnMap(.agent(source.agent)) }
         )
     }
 
@@ -551,6 +561,9 @@ struct DetailCardView: View {
     private var tools: some View {
         let hidden = state.hiddenTools(for: group.name)
         let canHide = state.monitor.switchesEnabled && !hidden.isEmpty && group.state != .off
+        // Demo mode writes nothing, but its pictures show the grid (22 Dec 2026).
+        let showsGrid = (canHide || state.monitor.demoHiddenTools != nil) && !hidden.isEmpty && group.state != .off
+        let columns = showsGrid ? state.toolGridColumns(for: group) : []
         let usage = state.usageStore?.toolUsage(server: group.name, window: usageWindow)
         let sections = CardText.toolSections(tools: group.tools, usage: usage, hidden: hidden,
                                              labels: Dictionary(group.sources.map { ($0.configID, $0.label) },
@@ -573,6 +586,9 @@ struct DetailCardView: View {
                 FilterNotice(text: notice, button: "Set up", prominent: true, theme: theme) {
                     state.askFilter(group.name, setUp: true)
                 }
+            }
+            if !columns.isEmpty && !group.tools.isEmpty {
+                ToolGridHeader(columns: columns, tools: group.tools.map(\.name), server: group.name, state: state, theme: theme)
             }
             if group.tools.isEmpty {
                 Text(group.state == .unknown ? "Tools show up after the first check." : "No tools reported.")
@@ -616,7 +632,14 @@ struct DetailCardView: View {
     }
 
     private func toolRows(_ rows: [CardText.ToolRow], canHide: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let demo = state.monitor.demoHiddenTools != nil
+        let columns = canHide || demo ? state.toolGridColumns(for: group) : []
+        return VStack(alignment: .leading, spacing: 0) {
+            if !columns.isEmpty {
+                ForEach(rows) { row in
+                    ToolGridRow(row: row, columns: columns, server: group.name, state: state, theme: theme)
+                }
+            } else {
             ForEach(rows) { row in
                 ToolSwitchRow(row: row, theme: theme, flip: canHide ? {
                     if row.hiddenEverywhere {
@@ -625,6 +648,7 @@ struct DetailCardView: View {
                         state.askToolSwitch(group.name, hide: [row.tool.name])
                     }
                 } : nil)
+            }
             }
         }
     }
@@ -1060,6 +1084,8 @@ private struct UsedByRow: View {
     /// Flips this agent's switch (opens the sheet); nil when mcpock has no
     /// way to switch it there.
     var flip: (() -> Void)? = nil
+    /// Opens this agent's card in the server's place, and lights it on the map (redesign, 22 Dec 2026).
+    var open: (() -> Void)? = nil
     @State private var isHovered = false
 
     var body: some View {
@@ -1142,10 +1168,13 @@ private struct UsedByRow: View {
 
         if source.path.isEmpty {
             row
+                .contentShape(Rectangle())
+                .onTapGesture { open?() }
         } else {
             row
                 .tokenHover($isHovered)
                 .configPathActions(source.path)
+                .onTapGesture { open?() }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
                 .configPathAccessibilityActions(source.path)
