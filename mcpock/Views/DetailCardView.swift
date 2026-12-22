@@ -214,8 +214,11 @@ struct DetailCardView: View {
                 // 7 or 30 days is a setting now (Settings > General, Kika: "cleaner").
                 SectionHeader(title: "Last \(span) days",
                               count: nil, theme: theme) { EmptyView() }
+                // Its sentence is the strip's hover text (Kika, 22 Dec 2026).
                 HealthStrip(marks: marks, theme: theme, now: now)
                     .padding(.top, 2)
+                    .help([HealthHistoryText.lead(marks), HealthHistoryText.lastProblem(marks, now: now)]
+                        .compactMap { $0 }.joined(separator: " "))
                 HStack {
                     Text(HealthHistoryText.firstDayText(marks, now: now))
                     Spacer(minLength: 8)
@@ -224,15 +227,7 @@ struct DetailCardView: View {
                 .font(.system(size: Tokens.typeLabel))
                 .foregroundStyle(theme.textTertiary)
                 .accessibilityHidden(true)
-                if let lead = HealthHistoryText.lead(marks) {
-                    (Text(lead).foregroundStyle(theme.textPrimary).fontWeight(.medium)
-                        + Text(HealthHistoryText.lastProblem(marks, now: now).map { " " + $0 } ?? "")
-                            .foregroundStyle(theme.textSecondary))
-                        .font(Tokens.noteFont)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 2)
-                        .accessibilityHidden(true)
-                }
+
             }
         }
     }
@@ -296,9 +291,8 @@ struct DetailCardView: View {
             Spacer(minLength: 8)
             // About | Tools: two small icons in the corner, like the map's
             // own switch (Kika, 22 Dec 2026: "so clean").
+            // No x: Esc, the map or the same thing again closes it (Kika, 22 Dec 2026).
             CardTabIcons(selection: $tab, toolCount: group.tools.count, theme: theme)
-            // The map's cards all close the same way (redesign, 22 Dec 2026).
-            MapCardClose(state: state, theme: theme)
         }
     }
 

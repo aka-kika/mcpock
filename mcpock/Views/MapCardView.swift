@@ -86,7 +86,6 @@ struct MapCardTitle<Icon: View>: View {
                     .foregroundStyle(wordColor ?? theme.textSecondary)
                     .fixedSize()
             }
-            MapCardClose(state: state, theme: theme)
         }
     }
 }
