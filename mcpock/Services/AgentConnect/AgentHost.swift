@@ -88,7 +88,7 @@ struct AgentHost: Identifiable, Sendable {
         switch entry(home: home) {
         case .on: return .connected
         case .off: return .turnedOff
-        case .none: break
+        case .none, .broken: break
         }
         let fm = FileManager.default
         let here = fm.fileExists(atPath: fileURL(home: home).path)
@@ -96,7 +96,19 @@ struct AgentHost: Identifiable, Sendable {
         return here ? .notConnected : .notInstalled
     }
 
-    enum Entry: Equatable { case none, on, off }
+    /// `broken`: the entry is there and on, but the program it names is not (the app was moved or
+    /// deleted, or sits in the Trash), so it starts nothing.
+    enum Entry: Equatable { case none, on, off, broken }
+
+    /// `on` when the program is there. A bare name ("mcpock-mcp") is found by the agent itself.
+    private static func on(_ command: String?) -> Entry {
+        guard let command, command.hasPrefix("/") else { return .on }
+        let real = URL(fileURLWithPath: command).resolvingSymlinksInPath().path
+        var isFolder: ObjCBool = false
+        let usable = !real.contains("/.Trash/") && !real.contains("/.Trashes/") && !real.contains("/AppTranslocation/")
+            && FileManager.default.fileExists(atPath: real, isDirectory: &isFolder) && !isFolder.boolValue
+        return usable ? .on : .broken
+    }
 
     /// The "mcpock" entry, read the way the scan reads each format (comments in
     /// JSON included), with the same on/off switches the scan honours.
@@ -120,18 +132,18 @@ struct AgentHost: Identifiable, Sendable {
             guard let value else { return .none }
             let fields = value as? [String: Any] ?? [:]
             let off = (fields["enabled"] as? Bool) == false || (fields["disabled"] as? Bool) == true
-            return off ? .off : .on
+            return off ? .off : Self.on(fields["command"] as? String ?? (fields["command"] as? [String])?.first)
         case .toml:
             // The TOML reader drops `enabled = false` servers: a table header
             // with no server behind it is one switched off.
-            if MCPServersTOML.servers(fromTOML: text)[Self.entry] != nil { return .on }
+            if let fields = MCPServersTOML.servers(fromTOML: text)[Self.entry] { return Self.on(fields["command"] as? String) }
             return text.contains("[mcp_servers.\(Self.entry)]") ? .off : .none
         case .yaml(let section, let style):
             guard let fields = YAMLBlock.entries(in: text, under: section)[Self.entry] else { return .none }
             let enabled = fields["enabled"]?.scalar
             switch style {
-            case .goose: return enabled == nil || enabled?.lowercased() == "true" ? .on : .off
-            case .hermes: return enabled.map(MCPServersYAML.isYAMLFalse) == true ? .off : .on
+            case .goose: return enabled == nil || enabled?.lowercased() == "true" ? Self.on(fields["cmd"]?.scalar) : .off
+            case .hermes: return enabled.map(MCPServersYAML.isYAMLFalse) == true ? .off : Self.on(fields["command"]?.scalar)
             }
         }
     }

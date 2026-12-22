@@ -5,11 +5,13 @@ import XCTest
 /// temporary home folder, and the line to paste. Read-only: nothing is ever written.
 final class AgentConnectTests: XCTestCase {
     private var home: URL!
-    private let helper = "/Applications/mcpock.app/Contents/Helpers/mcpock-mcp"
+    /// A helper that is there: a line that names a missing one does not read Connected.
+    private var helper: String { home.appendingPathComponent("mcpock-mcp").path }
 
     override func setUpWithError() throws {
         home = FileManager.default.temporaryDirectory.appendingPathComponent("mcpock-home-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try Data().write(to: URL(fileURLWithPath: helper))
     }
 
     override func tearDownWithError() throws {
@@ -74,6 +76,20 @@ final class AgentConnectTests: XCTestCase {
                   ".config/opencode/opencode.jsonc")
         XCTAssertEqual(try host("opencode").status(home: home), .connected)
         XCTAssertEqual(try host("opencode").fileURL(home: home).lastPathComponent, "opencode.jsonc")
+    }
+
+    /// An entry whose helper is gone (mcpock was moved, deleted or is in the Trash) starts nothing.
+    func testAnEntryWhoseHelperIsGoneIsNotConnected() throws {
+        let trashed = home.appendingPathComponent(".Trash/mcpock.app/mcpock-mcp")
+        try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: trashed)
+        for agent in AgentHost.all {
+            for (path, wanted) in [(helper, AgentHost.Status.connected), ("/nowhere/mcpock-mcp", .notConnected), (trashed.path, .notConnected)] {
+                let text = agent.format.isClaudeCode ? "{\"mcpServers\": {\"mcpock\": {\"command\": \"\(path)\", \"args\": []}}}" : agent.setup(helper: path)
+                try write(text, agent.file)
+                XCTAssertEqual(agent.status(home: home), wanted, "\(agent.name): \(path)")
+            }
+        }
     }
 
     func testReadingNeverChangesAFile() throws {
