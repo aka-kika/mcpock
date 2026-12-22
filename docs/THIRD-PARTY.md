@@ -232,7 +232,7 @@ used only to name the server.
 Brands whose mark has no clear license for this use (the ones Simple Icons
 no longer carries, and marks only found on a company's own site) show
 mcpock's plain server icon. You can give any server your own picture: see
-"Your own server icons" in the README.
+"Can a server have my own icon?" in [the FAQ](FAQ.md).
 
 ```
 MIT License

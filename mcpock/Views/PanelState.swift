@@ -40,10 +40,26 @@ final class PanelState {
             }
             isComparing = false
             cancelSwitch()
+            closeCardToolSearch()
         }
     }
     /// True while the detail card shows the selected row.
     var isCardOpen = false
+    /// The card's tools search (22 Dec 2026), opened from the card's footer.
+    /// The card never takes the keyboard (the menu bar panel would close), so
+    /// the panel's key handler types into it while it is open.
+    var cardToolSearchOpen = false
+    var cardToolQuery = ""
+
+    func toggleCardToolSearch() {
+        cardToolSearchOpen.toggle()
+        cardToolQuery = ""
+    }
+
+    private func closeCardToolSearch() {
+        cardToolSearchOpen = false
+        cardToolQuery = ""
+    }
     /// The card is showing Compare ("Compare setups") instead of its details.
     var isComparing = false
     /// The card is showing what a flip of the switch would change (1.14).
@@ -529,8 +545,9 @@ final class PanelState {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// What the search keeps: rows whose name, agents or tools match. Nil
-    /// with no search. Pure.
+    /// What the search keeps: rows whose name, agents or tools match, an
+    /// agent by the name the panel shows ("Claude Code", "ChatGPT") as well
+    /// as its label. Nil with no search. Pure.
     nonisolated static func searchMatches(_ model: MapModel, groups: [String: ServerGroup], query: String) -> Set<String>? {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return nil }
@@ -539,6 +556,9 @@ final class PanelState {
             let hit = square.name.localizedStandardContains(needle)
                 || (groups[square.name].map { PanelSections.matches($0, query: needle) } ?? false)
             if hit { squares.insert(square.id) }
+        }
+        for agent in model.agents where agent.name.localizedStandardContains(needle) {
+            squares.formUnion(agent.squares)
         }
         return squares
     }
@@ -589,6 +609,7 @@ final class PanelState {
 
     func closeCard() {
         isCardOpen = false
+        closeCardToolSearch()
         if mapSelection != nil { mapSelection = nil }
         isComparing = false
         cancelSwitch()
@@ -948,6 +969,7 @@ final class PanelState {
 
     private enum KeyCode {
         static let escape: UInt16 = 53
+        static let delete: UInt16 = 51
         static let returnKey: UInt16 = 36
         static let enter: UInt16 = 76
         static let down: UInt16 = 125
@@ -964,6 +986,10 @@ final class PanelState {
         }
         if isComparing {
             isComparing = false
+            return true
+        }
+        if cardToolSearchOpen {
+            closeCardToolSearch()
             return true
         }
         if isCardOpen {
@@ -1016,6 +1042,21 @@ final class PanelState {
             return false
         }
 
+        // The card's tools search is open and the panel's own field is not
+        // being typed in: letters and Delete go to the card's search.
+        if cardToolSearchOpen, isCardOpen, !(window.firstResponder is NSTextView), event.keyCode != KeyCode.escape {
+            if event.keyCode == KeyCode.delete {
+                if !cardToolQuery.isEmpty { cardToolQuery.removeLast() }
+                return true
+            }
+            // Return keeps the search and its card as they are.
+            if event.keyCode == KeyCode.returnKey || event.keyCode == KeyCode.enter { return true }
+            if let typed = Self.typedText(event.characters) {
+                cardToolQuery += typed
+                return true
+            }
+        }
+
         switch event.keyCode {
         case KeyCode.escape:
             return handleEscape()
@@ -1042,6 +1083,15 @@ final class PanelState {
         default:
             return false
         }
+    }
+
+    /// Printable text from a key press: nil for arrows, Return, Tab and the
+    /// like (their characters are control or function-key codes). Pure.
+    nonisolated static func typedText(_ characters: String?) -> String? {
+        guard let characters, !characters.isEmpty,
+              characters.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) })
+        else { return nil }
+        return characters
     }
 
     private func isCardWindow(_ window: NSWindow) -> Bool {

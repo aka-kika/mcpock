@@ -217,4 +217,37 @@ final class PanelStateTests: XCTestCase {
         state.query = "zeta_tool"
         XCTAssertEqual(state.listIDs, ["s:zeta"])
     }
+
+    /// The card's tools search takes what she types through the panel
+    /// (review 22 Dec 2026: the card never takes the keyboard). Arrows,
+    /// Return and Tab stay keys, never text.
+    func testOnlyPrintableKeysTypeIntoTheCardsSearch() {
+        XCTAssertEqual(PanelState.typedText("p"), "p")
+        XCTAssertEqual(PanelState.typedText("P"), "P")
+        XCTAssertNil(PanelState.typedText("\u{F700}"), "an arrow key")
+        XCTAssertNil(PanelState.typedText("\r"))
+        XCTAssertNil(PanelState.typedText("\t"))
+        XCTAssertNil(PanelState.typedText(""))
+    }
+
+    /// Esc closes the card's search first, then the card.
+    func testEscClosesTheCardsSearchBeforeTheCard() async {
+        let state = await listedState()
+        state.show(square: "s:alpha")
+        state.toggleCardToolSearch()
+        state.cardToolQuery = "alp"
+        XCTAssertTrue(state.handleEscape())
+        XCTAssertFalse(state.cardToolSearchOpen)
+        XCTAssertEqual(state.cardToolQuery, "")
+        XCTAssertTrue(state.isCardOpen, "the card stays")
+        XCTAssertTrue(state.handleEscape())
+        XCTAssertFalse(state.isCardOpen)
+    }
+
+    /// A search finds an agent's servers by the name the panel shows.
+    func testASearchFindsServersByTheAgentsName() async {
+        let state = await listedState()
+        state.query = "Claude Code"
+        XCTAssertEqual(Set(state.listIDs), ["s:alpha", "s:broken", "s:zeta"], "all three are in Claude Code (label Code)")
+    }
 }

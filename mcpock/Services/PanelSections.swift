@@ -60,7 +60,9 @@ enum PanelSections {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return true }
         if group.name.localizedStandardContains(needle) { return true }
-        if group.sourceLabels.contains(where: { $0.localizedStandardContains(needle) }) { return true }
+        if group.sourceLabels.contains(where: {
+            $0.localizedStandardContains(needle) || AgentBadge.displayLabel($0).localizedStandardContains(needle)
+        }) { return true }
         return group.tools.contains { $0.name.localizedStandardContains(needle) }
     }
 }

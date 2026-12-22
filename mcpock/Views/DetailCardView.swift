@@ -60,11 +60,10 @@ struct DetailCardView: View {
     @State private var contentHeight: CGFloat = 0
     /// "Copied", for a moment, after the copy icon.
     @State private var copiedNote: String?
-    /// The tools search, opened from the footer's magnifier on the Tools tab
-    /// (Kika, 22 Dec 2026: "add also the search like the main window").
-    @State private var searchingTools = false
-    @State private var toolQuery = ""
-    @FocusState private var toolSearchFocused: Bool
+    /// The tools search lives on `PanelState` (`cardToolSearchOpen`,
+    /// `cardToolQuery`): the card never takes the keyboard, so the panel
+    /// types into it (review 22 Dec 2026).
+    private var toolQuery: String { state.cardToolQuery }
 
     /// The card is as tall as its content, plus the sheet's pinned buttons.
     private func reportHeight() {
@@ -540,7 +539,7 @@ struct DetailCardView: View {
                                                           uniquingKeysWith: { first, _ in first }),
                                        query: toolQuery)
         VStack(alignment: .leading, spacing: 8) {
-            if searchingTools {
+            if state.cardToolSearchOpen {
                 toolSearchField
             }
             // Its tool list changed since she last looked (18 Dec): what, and one OK.
@@ -609,12 +608,22 @@ struct DetailCardView: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: Tokens.typeNote, weight: .light))
                 .foregroundStyle(theme.textTertiary)
-            TextField("Search \(group.tools.count) tools", text: $toolQuery)
+            // What she types reaches it through the panel's key handler.
+            TextField("Search \(group.tools.count) tools", text: $state.cardToolQuery)
                 .textFieldStyle(.plain)
                 .font(Tokens.rowFont)
                 .foregroundStyle(theme.textPrimary)
-                .focused($toolSearchFocused)
-                .onAppear { toolSearchFocused = true }
+                .allowsHitTesting(false)
+            if !state.cardToolQuery.isEmpty {
+                Button { state.cardToolQuery = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: Tokens.typeNote))
+                        .foregroundStyle(theme.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .help("Clear search")
+                .accessibilityLabel("Clear search")
+            }
         }
         .padding(.horizontal, Tokens.rowPadding)
         .frame(height: 26)
@@ -694,10 +703,10 @@ struct DetailCardView: View {
                 }
                 // Search, check again, copy: the panel footer's order (search first).
                 if !group.tools.isEmpty {
-                    FooterGlyphButton(systemImage: "magnifyingglass", title: "Search tools", theme: theme) {
-                        searchingTools.toggle()
-                        toolQuery = ""
-                        if searchingTools { toolSearchFocused = true }
+                    FooterGlyphButton(systemImage: "magnifyingglass",
+                                      title: state.cardToolSearchOpen ? "Close the tools search" : "Search tools",
+                                      theme: theme, selected: state.cardToolSearchOpen) {
+                        state.toggleCardToolSearch()
                     }
                 }
                 if group.state == .paused {

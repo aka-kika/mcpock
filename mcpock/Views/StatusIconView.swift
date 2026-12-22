@@ -132,7 +132,7 @@ struct StatusIconView: View {
             // Punch the knockout through the glyph, then draw the badge in it.
             context.compositingOperation = .destinationOut
             NSColor.black.setFill()
-            if kind != .none { badgePath(kind, grow: knockout).fill() }
+            if kind != .none { badgePath(grow: knockout).fill() }
             if asksYou { askPath(grow: knockout).fill() }
             context.compositingOperation = .sourceOver
             if asksYou {
@@ -144,10 +144,10 @@ struct StatusIconView: View {
             // Circles only (Kika, 22 Dec 2026: "I like the circle").
             case .ring:
                 NSColor(theme.statusDegraded).setFill()
-                badgePath(.ring, grow: 0).fill()
+                badgePath(grow: 0).fill()
             case .diamond:
                 NSColor(theme.statusBroken).setFill()
-                badgePath(.ring, grow: 0).fill()
+                badgePath(grow: 0).fill()
             case .none:
                 break
             }
@@ -170,24 +170,13 @@ struct StatusIconView: View {
         return NSBezierPath(ovalIn: NSRect(x: askCenter.x - r, y: askCenter.y - r, width: r * 2, height: r * 2))
     }
 
-    /// The badge's outline, grown (knockout) or shrunk (stroke inset) by `grow`.
-    private static func badgePath(_ kind: StatusBadgeKind, grow: CGFloat) -> NSBezierPath {
+    /// The badge's outline, grown (knockout) or shrunk (stroke inset) by
+    /// `grow`. Always a circle (22 Dec 2026): the knockout was still cut as a
+    /// diamond around a broken server's round dot (review 22 Dec).
+    private static func badgePath(grow: CGFloat) -> NSBezierPath {
         let c = badgeCenter
-        switch kind {
-        case .diamond:
-            // A square of `diamondSide` turned 45°: its half-diagonal is side/√2.
-            let r = diamondSide / 2 * 2.squareRoot() + grow * 2.squareRoot()
-            let path = NSBezierPath()
-            path.move(to: NSPoint(x: c.x, y: c.y - r))
-            path.line(to: NSPoint(x: c.x + r, y: c.y))
-            path.line(to: NSPoint(x: c.x, y: c.y + r))
-            path.line(to: NSPoint(x: c.x - r, y: c.y))
-            path.close()
-            return path
-        case .ring, .none:
-            let r = ringSize / 2 + grow
-            return NSBezierPath(ovalIn: NSRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-        }
+        let r = ringSize / 2 + grow
+        return NSBezierPath(ovalIn: NSRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
     }
 
     /// One label per state, for VoiceOver; the shapes are not readable aloud.

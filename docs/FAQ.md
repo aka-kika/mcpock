@@ -35,7 +35,7 @@ agent than in the others. Sometimes that's intended; often it is an old path.
 **Compare** on the card shows each version (secret values hidden).
 
 If it's intended (say each agent has its own key and its own small launcher
-script), click **Mark as intended** in the card's yellow box, or right-click
+script), click **Mark as intended** in the box at the top of its card, or right-click
 the row and choose **Mark as Intended**. The row stops counting as a problem, but
 mcpock keeps checking it and still shows real errors. mcpock remembers how the
 agents were set up at that moment (a short fingerprint of each command or

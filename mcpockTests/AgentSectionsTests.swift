@@ -273,8 +273,9 @@ final class AgentSectionsTests: XCTestCase {
             group("feed", [src("Goose")]),
         ]
         XCTAssertEqual(AgentSections.build(groups: groups, query: "goo").map(\.agent), ["Goose"])
-        XCTAssertEqual(AgentSections.build(groups: groups, query: "claude").map(\.agent), ["Code"],
-                       "the display name counts")
+        // The display name counts, for the agent and for its servers (22 Dec
+        // 2026): waypoint is in Claude Code, so Cursor, which has it too, stays.
+        XCTAssertEqual(Set(AgentSections.build(groups: groups, query: "claude").map(\.agent)), ["Code", "Cursor"])
         XCTAssertEqual(Set(AgentSections.build(groups: groups, query: "waypoint_s").map(\.agent)), ["Code", "Cursor"],
                        "tool names find the agents that declare them")
         XCTAssertTrue(AgentSections.build(groups: groups, query: "zzz").isEmpty)

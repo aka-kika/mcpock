@@ -57,10 +57,11 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   (never the rest of its address, which can hold a key) and reads which
   projects switched one off from `~/.claude.json`. It never changes a
   connector.
-- **Agents managed online are links.** The rows for Grok web, ChatGPT, Cursor
-  cloud and Gemini open the vendor's page in your browser. mcpock does not
-  sign in to them, read them or check them; the server names shown there are
-  the ones you typed in Settings.
+- **Agents managed online are names you type.** For Grok web, ChatGPT,
+  Cursor cloud, Gemini and the Muse app, mcpock does not sign in to them,
+  read them or check them; the server names shown are the ones you typed in
+  Settings. Only an address you typed after a name is asked whether it
+  answers.
 - **Tool lists are compared by fingerprint.** To say when a server's tools
   changed, mcpock keeps each tool's name and a short hash of what the server
   says about it, in its own preferences. No description and no input is
