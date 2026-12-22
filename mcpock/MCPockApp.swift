@@ -63,7 +63,6 @@ struct MCPockApp: App {
             monitor.demoHiddenTools = DemoData.hiddenTools
             monitor.probe = { config, _ in DemoData.probeResult(for: config) }
             monitor.seedHealthHistory(DemoData.healthHistory())
-            monitor.seedChangeLog(DemoData.changeLog())
         }
         // Timer rounds re-read only the files already found; the home-folder
         // scan runs at launch and on Refresh (9180).

@@ -19,8 +19,11 @@ struct DetailCardHost: View {
             PanelBackdrop(scheme: scheme, isGlass: isGlass, cornerRadius: DetailCardPresenter.cornerRadius)
             if state.mapShowsServer, let group = state.selectedGroup {
                 DetailCardView(group: group, state: state, theme: theme)
-                    // Fresh view state (the copied flash, hover) per server.
-                    .id(group.name)
+                    // Fresh for each server and each opening: the window is
+                    // only hidden when the card closes, so without the count
+                    // an opened "+2 more" was still open the next time (M1
+                    // check, 22 Dec 2026).
+                    .id("\(group.name)|\(state.cardOpenings)")
             } else if let selection = state.mapSelection {
                 MapCardView(selection: selection, state: state, theme: theme)
                     .id(selection)
@@ -47,6 +50,8 @@ struct DetailCardView: View {
     let group: ServerGroup
     @Bindable var state: PanelState
     let theme: ThemeColors
+    // Every fold of a card is open until the card closes: opening it again
+    // starts it folded (Kika, 22 Dec 2026: "to reset go back and open again").
     /// "+n more" under the agents was clicked: list every agent.
     @State private var showsAllSources = false
     /// "+N more" under the tools was clicked: list every tool (1.5.3).
@@ -121,12 +126,7 @@ struct DetailCardView: View {
                                           tools: group.tools.count, now: now),
             theme: theme
         ) {
-            if !marks.isEmpty {
-                DayStrip(firstDay: HealthHistoryText.firstDayText(marks, now: now), name: HealthHistoryText.axisName, theme: theme) {
-                    HealthStrip(marks: marks, theme: theme, now: now)
-                }
-                .help(HealthHistoryText.spoken(marks, now: now))
-            }
+            if !marks.isEmpty { HealthStrip(marks: marks, theme: theme, now: now) }
         }
         .padding(.horizontal, Tokens.edge)
         .padding(.top, Tokens.edge)
@@ -161,12 +161,15 @@ struct DetailCardView: View {
         VStack(alignment: .leading, spacing: Tokens.spaceBlock) {
             if !state.cardToolSearchOpen {
                 let problems = CardText.problems(for: group)
+                let warning = CardText.plainHTTPWarning(for: group)
                 if problems.contains(.why) { whyBox }
                 if problems.contains(.differs) { differsBox }
                 if let note = quietNote { noteBox(note) }
-                if let warning = CardText.plainHTTPWarning(for: group) { noteBox(warning) }
+                if let warning { noteBox(warning) }
                 askRows
-                facts(marked: problems.contains(.marked))
+                facts(marked: problems.contains(.marked),
+                      first: !problems.contains(.why) && !problems.contains(.differs) && quietNote == nil
+                          && warning == nil && !hasAsks && sharesTheLine)
                 agents
             }
             tools
@@ -184,8 +187,13 @@ struct DetailCardView: View {
     /// The numbers the top has no room for, and the quiet trace of a row
     /// marked as intended, with the way back. That one replaces the "Set up
     /// differently" box, so Mark is never offered twice.
+    ///
+    /// `first`: nothing stands between the dots and them. Then the last of one
+    /// or two facts is on the line of the panel's SERVERS, and AGENTS under it
+    /// stays where it is from server to server; with no fact at all AGENTS is
+    /// on that line itself (22 Dec 2026, Kika's guides through both windows).
     @ViewBuilder
-    private func facts(marked: Bool) -> some View {
+    private func facts(marked: Bool, first: Bool) -> some View {
         let facts = CardText.facts(calls: calls(in: .allTime), inWindow: calls(in: usageWindow), window: usageWindow,
                                    firstDay: state.usageStore?.firstDay(server: group.name),
                                    size: ToolWatch.tokens(group.tools), saved: state.monitor.saved(in: group),
@@ -204,7 +212,23 @@ struct DetailCardView: View {
                     }
                 }
             }
+            .frame(minHeight: first ? Self.toLine + FactRow<EmptyView>.height / 2 : nil, alignment: .bottom)
+        } else if first {
+            Color.clear.frame(height: max(0, Self.toLine - Tokens.spaceBlock - CardHeading<EmptyView>.height / 2))
         }
+    }
+
+    /// From where the details start, under the health dots, down to the line
+    /// of the panel's SERVERS.
+    private static let toLine = PanelListHeader.line - (WindowTop<EmptyView>.stripTop + HealthStrip.troubleHeight + Tokens.spaceBlock)
+
+    /// Both windows have their strip, so there is a line to share.
+    private var sharesTheLine: Bool {
+        state.drawsCallsStrip && state.monitor.healthHistory.hasRecord(for: group.name)
+    }
+
+    private var hasAsks: Bool {
+        state.monitor.switchesEnabled && !(state.asks?.asks(for: group.name).isEmpty ?? true)
     }
 
     /// What agents asked about this server (1.16): Yes / No each.
@@ -358,7 +382,7 @@ struct DetailCardView: View {
             title: "+\(folded) more", expanded: false,
             help: CardText.usedByOrder(for: group).dropFirst(CardText.usedByLimit)
                 .map { AgentBadge.displayLabel($0.label) }.joined(separator: ", "),
-            theme: theme
+            theme: theme, inset: Tokens.iconBox + Tokens.iconGap
         ) { showsAllSources = true }
         .accessibilityLabel("Show \(folded) more agents")
     }
@@ -461,20 +485,15 @@ struct DetailCardView: View {
                 if !lists.used.isEmpty {
                     let (shown, folded) = CardText.toolRows(lists.used, expanded: showsAllTools || !toolQuery.isEmpty)
                     toolRows(shown, canHide: canHide)
-                    if folded > 0 || showsAllTools && lists.used.count > CardText.toolsLimit {
-                        ShowMoreRow(
-                            title: showsAllTools ? CardText.showLessTitle : CardText.showMoreTitle(folded: folded),
-                            expanded: showsAllTools,
-                            help: showsAllTools ? "Show only the first \(CardText.toolsLimit)" : CardText.showMoreHelp(folded: folded),
-                            theme: theme
-                        ) {
-                            showsAllTools.toggle()
-                        }
+                    if folded > 0 {
+                        ShowMoreRow(title: CardText.showMoreTitle(folded: folded), expanded: false,
+                                    help: CardText.showMoreHelp(folded: folded), theme: theme) { showsAllTools = true }
                     }
                 }
                 if !lists.unused.isEmpty {
                     let open = showsUnusedTools || !toolQuery.isEmpty
                     unusedFold(lists.unused, open: open, canHide: canHide)
+                        .padding(.top, lists.used.isEmpty ? 0 : FoldHeading<EmptyView>.over)
                     if open { toolRows(lists.unused, canHide: canHide) }
                 }
                 if lists.used.isEmpty && lists.unused.isEmpty {
@@ -533,19 +552,21 @@ struct DetailCardView: View {
         }
     }
 
-    /// "Not used in 30 days >      19 off [switch]": the line opens its tools
-    /// in place; the switch hides them all, or shows them all again.
+    /// "NOT USED IN 30 DAYS >      19 off [switch]": a heading of its own, like
+    /// AGENTS with its switch, never one more tool (Kika, 22 Dec 2026). It
+    /// opens its tools in place; the switch hides them all, or shows them all
+    /// again.
     private func unusedFold(_ rows: [CardText.ToolRow], open: Bool, canHide: Bool) -> some View {
         let hiddenNames = rows.filter(\.hiddenEverywhere).map(\.tool.name)
         let shownNames = rows.filter { !$0.hiddenEverywhere }.map(\.tool.name)
         let allOn = hiddenNames.isEmpty
-        return HStack(spacing: Tokens.iconGap) {
-            ShowMoreRow(title: CardText.unusedTitle(window: usageWindow), expanded: open,
-                        help: open ? "Fold these tools" : "Show these tools", theme: theme) {
-                showsUnusedTools.toggle()
-            }
+        let title = CardText.unusedTitle(window: usageWindow)
+        return FoldHeading(title: title, isOpen: open, help: open ? "Fold these tools" : "Show these tools",
+                           spoken: "\(title), \(rows.count) tool\(rows.count == 1 ? "" : "s")", theme: theme) {
+            showsUnusedTools.toggle()
+        } trailing: {
             RowEnd(text: CardText.unusedCount(rows.count, off: hiddenNames.count,
-                                                  partly: rows.filter { !$0.hiddenIn.isEmpty }.count), flip: canHide ? RowEnd.Flip(
+                                              partly: rows.filter { !$0.hiddenIn.isEmpty }.count), flip: canHide ? RowEnd.Flip(
                 isOn: allOn, help: allOn ? "Hide all \(rows.count) from every agent" : "Show them all again"
             ) {
                 if allOn {
@@ -564,12 +585,12 @@ struct DetailCardView: View {
         VStack(spacing: 0) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
                 .padding(.horizontal, Tokens.edge)
-            HStack(spacing: 4) {
+            HStack(spacing: 0) {
                 // "Checked just now" lives here, beside Check again (Kika, 22 Dec 2026).
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(copiedNote ?? CardText.checkedLine(for: group, now: context.date))
                         .font(Tokens.noteFont)
-                        .foregroundStyle(theme.textSecondary)
+                        .foregroundStyle(theme.textFaint)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -736,9 +757,11 @@ struct CardHeading<Trailing: View>: View {
     let theme: ThemeColors
     @ViewBuilder var trailing: () -> Trailing
 
+    static var height: CGFloat { 16 }
+
     var body: some View {
         SectionHeader(title: title, count: nil, theme: theme, trailing: trailing)
-            .frame(height: 16)
+            .frame(height: Self.height)
             .padding(.bottom, 6)
     }
 }
@@ -867,14 +890,18 @@ struct QuietLinkButton: View {
     }
 }
 
-/// A line that opens more rows in place ("+3 more", "Not used in 30 days",
-/// "Show the exact change"): its words on the left edge and a small chevron
-/// right after them, like the folds of the panel's list.
+/// A line that opens more rows in place ("+3 more", "Show the exact change"):
+/// its words on the left edge and a small chevron right after them. Quieter
+/// than the names over it, so it is not read as one more of them. A list's
+/// "+3 more" is gone once it is open: no way back but closing the card (Kika,
+/// 22 Dec 2026: "remove the show less").
 struct ShowMoreRow: View {
     let title: String
     let expanded: Bool
     let help: String
     let theme: ThemeColors
+    /// Under rows with an icon the words go on in the column of the names.
+    var inset: CGFloat = 0
     let action: () -> Void
     @State private var isHovered = false
 
@@ -883,7 +910,7 @@ struct ShowMoreRow: View {
             HStack(spacing: 6) {
                 Text(title)
                     .font(Tokens.rowFont)
-                    .foregroundStyle(isHovered ? theme.textHeading : theme.textPrimary)
+                    .foregroundStyle(isHovered ? theme.textHeading : theme.textSecondary)
                     .lineLimit(1)
                 Image(systemName: "chevron.forward")
                     .font(.system(size: Tokens.typeCode, weight: .semibold))
@@ -891,6 +918,7 @@ struct ShowMoreRow: View {
                     .rotationEffect(.degrees(expanded ? 90 : 0))
                 Spacer(minLength: 0)
             }
+            .padding(.leading, inset)
             .frame(height: ToolSwitchRow.height)
             .contentShape(Rectangle())
         }

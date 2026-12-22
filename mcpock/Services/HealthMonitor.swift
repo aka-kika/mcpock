@@ -528,31 +528,6 @@ final class HealthMonitor {
         AppPreferences.saveToolBaselines(baselines, to: defaults)
     }
 
-    // MARK: - Changed this week (1.21)
-
-    /// What was added, removed or changed lately (`ChangeLog`).
-    private(set) var changeLog: ChangeLog
-
-    /// A full check ended: what is new or gone since the one before. Servers
-    /// from a file that waits for her OK are not hers yet, and leave no trace.
-    func recordChanges(now: Date = Date()) {
-        var log = changeLog
-        let declarations = groups.flatMap { group in
-            group.sources.filter { !$0.awaitingFileOK }.map { ChangeLog.Declaration(server: group.name, agent: $0.label) }
-        }
-        log.note(declarations: declarations,
-                 toolChanges: groups.compactMap { group in group.toolChange.map { (server: group.name, change: $0) } },
-                 now: now)
-        guard log != changeLog else { return }
-        changeLog = log
-        AppPreferences.saveChangeLog(log, to: defaults)
-    }
-
-    /// Made-up changes for the demo.
-    func seedChangeLog(_ log: ChangeLog) {
-        changeLog = log
-    }
-
     // MARK: - Health, day by day (1.21)
 
     /// Each server's days (`HealthHistory`): what a card's health strip draws.
@@ -805,7 +780,6 @@ final class HealthMonitor {
         pinnedNames = AppPreferences.loadPinnedServers(from: defaults)
         differsAcknowledged = AppPreferences.loadDiffersAcknowledged(from: defaults)
         toolBaselines = AppPreferences.loadToolBaselines(from: defaults)
-        changeLog = AppPreferences.loadChangeLog(from: defaults)
         menuBarShows = AppPreferences.loadMenuBarShows(from: defaults)
         learnedHostPorts = AppPreferences.loadHostAppPorts(from: defaults)
     }
@@ -1568,10 +1542,7 @@ final class HealthMonitor {
         }
         if !Task.isCancelled { hasCompletedFirstPass = true }
         rememberNewToolLists()
-        if !Task.isCancelled {
-            recordChanges()
-            await recordHealth()
-        }
+        if !Task.isCancelled { await recordHealth() }
         refreshHiddenTools()
         await refreshSessionDrops()
     }

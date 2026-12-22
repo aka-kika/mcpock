@@ -151,7 +151,6 @@ final class HealthHistoryTests: XCTestCase {
         XCTAssertEqual(HealthHistoryText.lead(all), "Fine 2 of 2 days on record.")
         XCTAssertNil(HealthHistoryText.lastProblem(all, now: Self.now, calendar: Self.calendar))
         XCTAssertEqual(HealthHistoryText.help(all[0], now: Self.now, calendar: Self.calendar), "12 Dec: not checked")
-        XCTAssertEqual(HealthHistoryText.firstDayText(all, now: Self.now, calendar: Self.calendar), "12 Dec")
         XCTAssertNil(HealthHistoryText.lead(marks(HealthHistory())), "nothing on record, no line")
     }
 

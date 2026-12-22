@@ -75,6 +75,8 @@ struct ThemeColors: Equatable {
     /// The same strength as `textSecondary` since 22 Dec 2026 (a third grey
     /// read too weak on glass); Settings still asks for it by this name.
     let textTertiary: Color
+    /// What stands under a name and in a footer: there when she looks for it.
+    let textFaint: Color
     let statusHealthy: Color
     let statusDegraded: Color
     let statusBroken: Color
@@ -100,8 +102,10 @@ struct ThemeColors: Equatable {
     /// A bare glyph button at rest and under the pointer.
     let glyphRest: Color
     let glyphHover: Color
-    /// The dots of a strip: not lit, lit, and today's.
+    /// The dots of a strip: not lit, not lit under the pointer, and lit.
+    /// Today's, and a lit day under the pointer, are `textHeading`.
     let dotOff: Color
+    let dotOffPointed: Color
     let dotOn: Color
 
     /// Linen & Ink, one paper and one ink per look (22 Dec 2026, from Kika's
@@ -112,11 +116,15 @@ struct ThemeColors: Equatable {
     /// - `textPrimary`, 0.85: the name of a thing (a server, an agent, a tool).
     /// - `textSecondary`, 0.74: what is said about it (its calls, its path,
     ///   the headings), and the name of a thing that is off.
+    /// - `textFaint`, 0.54 in light and 0.46 in dark (the manual's faint, the
+    ///   same as a resting glyph): the line under each window's name, the words
+    ///   under its number, and both footers (Kika, 22 Dec 2026: "more dimmed").
+    ///   A line that names a problem is `textPrimary`, never faint.
     /// - Green, the needs-you colour and red mean health and nothing else;
     ///   the pale blue is the open row. A switch is ink.
     ///
-    /// No text goes under 0.74: that is where it still reads 4.5:1 and more
-    /// on glass over a dark window.
+    /// No other text goes under 0.74: that is where it still reads 4.5:1 and
+    /// more on glass over a dark window.
     ///
     /// `forGlass`: `PanelBackdrop` paints the surface, so the Settings strip
     /// lays no second fill on it.
@@ -133,6 +141,7 @@ struct ThemeColors: Equatable {
         let statusBroken = Color(hex: light ? 0xB54545 : 0xDF9C9C)
 
         let muted = ink.opacity(increaseContrast ? 0.9 : 0.74)
+        let faint = ink.opacity(increaseContrast ? 0.9 : (light ? 0.54 : 0.46))
         // Words that warn are grey in Light (Kika's pick, 10 Nov): the dot
         // carries the colour. Dark keeps the pastels, which read well there.
         let warnText = light ? muted : statusDegraded
@@ -146,6 +155,7 @@ struct ThemeColors: Equatable {
             textPrimary: ink.opacity(increaseContrast ? 1 : 0.85),
             textSecondary: muted,
             textTertiary: muted,
+            textFaint: faint,
             statusHealthy: statusHealthy,
             statusDegraded: statusDegraded,
             statusBroken: statusBroken,
@@ -159,9 +169,10 @@ struct ThemeColors: Equatable {
             selectedFill: ink.opacity(0.16),
             controlStroke: ink.opacity(increaseContrast ? 0.5 : 0.14),
             knobOff: light ? paper : muted,
-            glyphRest: ink.opacity(increaseContrast ? 0.9 : (light ? 0.54 : 0.46)),
+            glyphRest: faint,
             glyphHover: ink.opacity(increaseContrast ? 1 : 0.72),
             dotOff: ink.opacity(0.14),
+            dotOffPointed: ink.opacity(0.3),
             dotOn: ink.opacity(light ? 0.54 : 0.46)
         )
     }

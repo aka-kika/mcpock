@@ -70,8 +70,9 @@ enum Tokens {
     static let iconBox: CGFloat = 20
     /// From the icon's box to the name.
     static let iconGap: CGFloat = 10
-    /// A bare glyph button (the footer's, the sort control).
-    static let iconToggle: CGFloat = 13.5
+    /// A footer's glyphs: the size of the words beside them (Kika, 22 Dec
+    /// 2026: "smaller icons so they fit the text size").
+    static let iconFooter: CGFloat = typeNote
 
     // MARK: Hover
 

@@ -237,7 +237,6 @@ final class CardTextTests: XCTestCase {
         XCTAssertEqual(CardText.toolRows(few.tools, expanded: false).rows.count, 5)
         XCTAssertEqual(CardText.toolRows(few.tools, expanded: false).folded, 0, "five or fewer: no Show more")
         XCTAssertEqual(CardText.showMoreTitle(folded: 7), "+7 more")
-        XCTAssertEqual(CardText.showLessTitle, "Show less")
     }
 }
 
@@ -392,13 +391,24 @@ final class DetailCardPlacementTests: XCTestCase {
     }
 
     func testTheFactsSayOnlyWhatTheCornerDoesNot() {
-        XCTAssertEqual(facts(calls: 1_204, inWindow: 312, first: "2026-06-18"), ["Calls since 18 Jun: 1,204"])
-        XCTAssertEqual(facts(calls: 3, inWindow: 1, first: "2025-11-02"), ["Calls since 2 Nov 2025: 3"], "another year is named")
+        XCTAssertEqual(facts(calls: 1_204, inWindow: 312, first: "2026-06-18"), ["Calls in total: 1,204"])
+        XCTAssertEqual(facts(calls: 3, inWindow: 1, first: "2025-11-02"), ["Calls in total: 3"])
         XCTAssertEqual(facts(calls: 40, inWindow: 40, first: "2026-12-01"), [], "a young record: the corner said it")
         XCTAssertEqual(facts(calls: 0, inWindow: 0, first: "2026-10-18"), [], "a 0 never gets a date (review 12 Dec, A1)")
-        XCTAssertEqual(facts(calls: 7, inWindow: 2, first: nil), ["Calls on record: 7"])
+        XCTAssertEqual(facts(calls: 7, inWindow: 2, first: nil), ["Calls in total: 7"])
         XCTAssertEqual(facts(calls: 9, inWindow: 9, window: .allTime, first: "2026-06-18"), [])
         XCTAssertEqual(facts(calls: nil, inWindow: nil, window: .off, first: nil), [])
+    }
+
+    /// Since when the total counts is on hover (22 Dec 2026).
+    func testTheTotalSaysSinceWhenOnHover() {
+        func help(_ first: String?) -> String? {
+            CardText.facts(calls: 9, inWindow: 1, window: .thirtyDays, firstDay: first.map { day($0).index }, size: nil,
+                           saved: ToolWatch.Saved(), now: day("2026-12-12").date, calendar: utc).first?.help
+        }
+        XCTAssertEqual(help("2026-06-18"), "Since 18 Jun. " + CardText.callsHelp)
+        XCTAssertEqual(help("2025-11-02"), "Since 2 Nov 2025. " + CardText.callsHelp, "another year is named")
+        XCTAssertEqual(help(nil), CardText.callsHelp)
     }
 
     func testTheFactsSayTheSizeAndWhatIsSaved() {

@@ -3,9 +3,11 @@ import SwiftUI
 // The top both windows share (22 Dec 2026, Kika: the texts on top "feel
 // random"; "i like the number in the corner"). The panel is every server and
 // the card is one, so they open the same way: the state's dot and a name, one
-// line under it, one big number in the corner, then 30 days of dots with what
-// they are written between their first day and today. Everything starts on the
-// one left edge and ends on the one right edge.
+// line under it, one big number in the corner, then 30 days of dots. Everything
+// starts on the one left edge and ends on the one right edge, and what stands
+// side by side in the two windows is on one line (Kika's marks, 22 Dec 2026):
+// the name, the line under it, the first row of dots, then SERVERS and the last
+// of the card's facts.
 
 extension View {
     /// A row's first icon: its drawing starts on the one left edge, and the
@@ -62,6 +64,8 @@ struct WindowTop<Strip: View>: View {
 
     /// The title's row, the gap and the line.
     static var headHeight: CGFloat { titleHeight + 4 + lineHeight }
+    /// Where a strip's first row of dots starts, from the window's top.
+    static var stripTop: CGFloat { Tokens.edge + headHeight + Tokens.spaceBlock }
     static var titleHeight: CGFloat { 20 }
     static var lineHeight: CGFloat { 14 }
 
@@ -83,7 +87,7 @@ struct WindowTop<Strip: View>: View {
                             if number.isAbout {
                                 Text("about")
                                     .font(Tokens.rowFont)
-                                    .foregroundStyle(theme.textSecondary)
+                                    .foregroundStyle(theme.textFaint)
                             }
                             Text(number.value)
                                 .font(.system(size: Tokens.typeNumber, weight: .semibold).monospacedDigit())
@@ -98,13 +102,13 @@ struct WindowTop<Strip: View>: View {
                 .frame(height: Self.titleHeight)
                 HStack(spacing: 8) {
                     Text(line)
-                        .foregroundStyle(lineStands ? theme.textPrimary : theme.textSecondary)
+                        .foregroundStyle(lineStands ? theme.textPrimary : theme.textFaint)
                         .truncationMode(.tail)
                         .help(lineHelp)
                     Spacer(minLength: 8)
                     if let number {
                         Text(number.label)
-                            .foregroundStyle(theme.textSecondary)
+                            .foregroundStyle(theme.textFaint)
                             .fixedSize()
                             .help(number.help)
                             .accessibilityHidden(true)
@@ -141,33 +145,79 @@ extension WindowTop where Strip == EmptyView {
     }
 }
 
-/// A strip and the words under it: its first day, what the dots are, today.
-struct DayStrip<Dots: View>: View {
-    let firstDay: String
-    let name: String
+/// Where a strip's days are: the first one's dots on the left edge, today's on
+/// the right one, the others evenly between them.
+enum StripDays {
+    /// The day under the pointer; nil with no days.
+    static func day(at x: CGFloat, width: CGFloat, count: Int) -> Int? {
+        guard count > 0 else { return nil }
+        let run = width - StripDot.size
+        guard count > 1, run > 0 else { return 0 }
+        let step = (x - StripDot.size / 2) / run * CGFloat(count - 1)
+        return min(max(Int(step.rounded()), 0), count - 1)
+    }
+
+    /// The middle of a day's dots.
+    static func middle(of day: Int, width: CGFloat, count: Int) -> CGFloat {
+        guard count > 1 else { return StripDot.size / 2 }
+        return StripDot.size / 2 + (width - StripDot.size) * CGFloat(day) / CGFloat(count - 1)
+    }
+
+    /// Where the day's words start: under its dots, never past an edge.
+    static func wordsStart(middle: CGFloat, words: CGFloat, width: CGFloat) -> CGFloat {
+        max(0, min(middle - words / 2, width - words))
+    }
+}
+
+/// Nothing is written under a strip at rest. Point at a day: its dots turn to
+/// full ink and its date and what it was stand under it, at once (Kika, 22 Dec
+/// 2026: "move the date to hover on the lines"). It takes no room of its own:
+/// the space under the strip is there anyway.
+private struct DayWords: ViewModifier {
+    let count: Int
     let theme: ThemeColors
-    @ViewBuilder var dots: () -> Dots
+    @Binding var day: Int?
+    let words: (Int) -> String
 
-    static var gap: CGFloat { 8 }
-    static var axisHeight: CGFloat { 14 }
+    /// The pointer counts this far over and under the dots too.
+    static let reach: CGFloat = 8
 
-    var body: some View {
-        VStack(spacing: Self.gap) {
-            dots()
-            ZStack {
-                Text(name).foregroundStyle(theme.textPrimary)
-                HStack {
-                    Text(firstDay)
-                    Spacer()
-                    Text(HealthHistoryText.lastDayText)
+    func body(content: Content) -> some View {
+        content.overlay {
+            GeometryReader { strip in
+                let width = strip.size.width
+                Color.clear
+                    .contentShape(Rectangle().inset(by: -Self.reach))
+                    .onContinuousHover { phase in
+                        switch phase {
+                        case .active(let place): point(StripDays.day(at: place.x, width: width, count: count))
+                        case .ended: point(nil)
+                        }
+                    }
+                if let day, day < count {
+                    Text(words(day))
+                        .font(Tokens.noteFont.monospacedDigit())
+                        .foregroundStyle(theme.textSecondary)
+                        .lineLimit(1)
+                        .alignmentGuide(.leading) { words in
+                            -StripDays.wordsStart(middle: StripDays.middle(of: day, width: width, count: count),
+                                                  words: words.width, width: width)
+                        }
+                        .frame(width: width, alignment: .leading)
+                        .offset(y: strip.size.height + 3)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .transition(.opacity)
                 }
-                .foregroundStyle(theme.textSecondary)
             }
-            .font(Tokens.noteFont.monospacedDigit())
-            .lineLimit(1)
-            .frame(height: Self.axisHeight)
-            .accessibilityHidden(true)
         }
+    }
+
+    /// The words fade in and out; from one day to the next they are just there.
+    private func point(_ next: Int?) {
+        guard next != day else { return }
+        if day != nil && next != nil { day = next; return }
+        withAnimation(.easeOut(duration: next == nil ? Tokens.hoverOut : Tokens.hoverIn)) { day = next }
     }
 }
 
@@ -184,6 +234,7 @@ struct CallsStrip: View {
     let days: [Int]
     let theme: ThemeColors
     var now = Date()
+    @State private var pointed: Int?
     static let dots = 6
     static let height = CGFloat(dots) * StripDot.size + CGFloat(dots - 1) * StripDot.gap
 
@@ -192,7 +243,7 @@ struct CallsStrip: View {
         return Swift.max(1, Int((Double(value) / Double(max) * Double(dots)).rounded()))
     }
 
-    /// The hover text of a column: "3 Dec: 412 calls".
+    /// A day's words: "3 Dec: 412 calls".
     static func help(daysAgo: Int, calls: Int, now: Date = Date(), calendar: Calendar = .current) -> String {
         let day = UsageStore.dayIndex(for: now, calendar: calendar) - daysAgo
         let count = calls == 0 ? "no calls" : "\(calls.formatted()) call\(calls == 1 ? "" : "s")"
@@ -208,46 +259,48 @@ struct CallsStrip: View {
                 VStack(spacing: StripDot.gap) {
                     ForEach(0..<Self.dots, id: \.self) { row in
                         Circle()
-                            .fill(Self.dots - row > on ? theme.dotOff : (today ? theme.textHeading : theme.dotOn))
+                            .fill(Self.dots - row > on ? (index == pointed ? theme.dotOffPointed : theme.dotOff)
+                                  : (today || index == pointed ? theme.textHeading : theme.dotOn))
                             .frame(width: StripDot.size, height: StripDot.size)
                     }
                 }
-                .contentShape(Rectangle())
-                .help(Self.help(daysAgo: days.count - 1 - index, calls: value, now: now))
                 if !today { Spacer(minLength: 0) }
             }
         }
         .frame(height: Self.height)
+        .modifier(DayWords(count: days.count, theme: theme, day: $pointed) { day in
+            Self.help(daysAgo: days.count - 1 - day, calls: days[day], now: now)
+        })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Calls per day, the last \(days.count) days")
     }
 }
 
 /// How it did: one dot per day in a single row, green for a fine day, not lit
-/// for a day with no check. A day with trouble is a tall mark in its colour, so
-/// it is seen by its shape too. Point at a day for what went wrong.
+/// for a day with no check. The row is on the first row of the calls strip
+/// beside it. A day with trouble is a tall mark in its colour that hangs from
+/// that line, so it is seen by its shape too. Point at a day for what went wrong.
 struct HealthStrip: View {
     let marks: [HealthHistory.Mark]
     let theme: ThemeColors
     var now = Date()
 
+    @State private var pointed: Int?
     static let troubleHeight: CGFloat = 14
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(marks) { mark in
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(marks.enumerated()), id: \.element.id) { index, mark in
                 Capsule()
-                    .fill(color(mark.level))
+                    .fill(index == pointed ? (mark.level == nil ? theme.dotOffPointed : theme.textHeading) : color(mark.level))
                     .frame(width: StripDot.size, height: (mark.level ?? .fine) > .fine ? Self.troubleHeight : StripDot.size)
-                    .frame(maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .help(HealthHistoryText.help(mark, now: now))
-                if mark.id != marks.last?.id { Spacer(minLength: 0) }
+                if index < marks.count - 1 { Spacer(minLength: 0) }
             }
         }
         // The same height with and without a bad day, so nothing under it
         // moves from card to card.
-        .frame(height: Self.troubleHeight)
+        .frame(height: Self.troubleHeight, alignment: .top)
+        .modifier(DayWords(count: marks.count, theme: theme, day: $pointed) { HealthHistoryText.help(marks[$0], now: now) })
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(HealthHistoryText.spoken(marks, now: now))
     }
@@ -270,6 +323,8 @@ struct FactRow<Value: View>: View {
     let theme: ThemeColors
     @ViewBuilder var value: () -> Value
 
+    static var height: CGFloat { 22 }
+
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
@@ -282,7 +337,7 @@ struct FactRow<Value: View>: View {
         }
         .font(Tokens.valueFont)
         .lineLimit(1)
-        .frame(height: 22)
+        .frame(height: Self.height)
         .help(help)
         .accessibilityElement(children: .combine)
     }

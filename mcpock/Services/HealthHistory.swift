@@ -207,9 +207,6 @@ enum HealthHistoryText {
         return start.day == marks.first?.day ? "\(word), no problem in \(marks.count) days" : "\(word), no problem since \(day(start.day))"
     }
 
-    /// Under the strip, between its first day and today: what the dots are.
-    static let axisName = "Health, day by day"
-
     /// "Last problem 3 Dec: could not start, about 2 h." Nil with no problem
     /// day in the strip.
     static func lastProblem(_ marks: [HealthHistory.Mark], now: Date = Date(), calendar: Calendar = .current) -> String? {
@@ -219,7 +216,7 @@ enum HealthHistoryText {
         return what.isEmpty ? "Last problem \(day)." : "Last problem \(day): \(what)."
     }
 
-    /// A bar's tooltip: "3 Dec: Could not start, about 2 h", "Today: fine",
+    /// A day's words under the strip: "3 Dec: Could not start, about 2 h", "Today: fine",
     /// "1 Dec: not checked".
     static func help(_ mark: HealthHistory.Mark, now: Date = Date(), calendar: Calendar = .current) -> String {
         let day = dayText(mark.day, now: now, calendar: calendar, capital: true)
@@ -256,13 +253,6 @@ enum HealthHistoryText {
         formatter.dateFormat = calendar.isDate(date, equalTo: now, toGranularity: .year) ? "d MMM" : "d MMM yyyy"
         return formatter.string(from: date)
     }
-
-    /// The strip's left end: its first day.
-    static func firstDayText(_ marks: [HealthHistory.Mark], now: Date = Date(), calendar: Calendar = .current) -> String {
-        marks.first.map { dayText($0.day, now: now, calendar: calendar, capital: true) } ?? ""
-    }
-
-    static let lastDayText = "Today"
 
     static func spanTitle(_ span: Int) -> String { "\(span) d" }
     static func spanHelp(_ span: Int) -> String { "The last \(span) days" }

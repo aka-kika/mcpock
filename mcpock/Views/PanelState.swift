@@ -44,7 +44,12 @@ final class PanelState {
         }
     }
     /// True while the detail card shows the selected row.
-    var isCardOpen = false
+    var isCardOpen = false {
+        didSet { if isCardOpen && !oldValue { cardOpenings += 1 } }
+    }
+    /// How often the card opened: each opening starts with its folds closed
+    /// (Kika, 22 Dec 2026: "to reset go back and open again").
+    private(set) var cardOpenings = 0
     /// The card's tools search (22 Dec 2026), opened from the card's footer.
     /// The card never takes the keyboard (the menu bar panel would close), so
     /// the panel's key handler types into it while it is open.
@@ -88,17 +93,6 @@ final class PanelState {
         guard plan.tools != nil, !unticked.isEmpty else { return plan }
         return SwitchPlan(server: plan.server, turnOn: plan.turnOn, changes: plan.changes.filter { !unticked.contains($0.path) },
                           skipped: plan.skipped, problems: plan.problems, tools: plan.tools)
-    }
-    /// The "Changed this week" fold at the end of the server list is open (1.21).
-    var showsChanged = false
-    /// The fold's rows: the last 7 days, newest first. Empty while she
-    /// searches: the fold is not a result.
-    func changedRows(now: Date = Date()) -> [ChangeLog.Row] {
-        guard query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
-        // A server she hid stays out of here too.
-        let listed = Set(monitor.groups.map { HealthMonitor.normalizedName($0.name) })
-        let shown = Set(monitor.visibleGroups.map { HealthMonitor.normalizedName($0.name) })
-        return monitor.changeLog.week(now: now).filter { !listed.contains($0.id) || shown.contains($0.id) }
     }
     /// The Turned off fold at the end of the server list is open.
     var showsTurnedOff = false {
@@ -174,6 +168,7 @@ final class PanelState {
     init(monitor: HealthMonitor, defaults: UserDefaults = .standard) {
         self.monitor = monitor
         self.defaults = defaults
+        listSort = AppPreferences.loadListSort(from: defaults)
     }
 
     // MARK: - Derived
@@ -188,6 +183,15 @@ final class PanelState {
         usageStore?.count(server: group.name,
                           agents: group.sources.map { AgentBadge.agentName(fromLabel: $0.agent) },
                           window: window ?? usageWindow)
+    }
+
+    /// The panel has calls to draw, so its strip is there and SERVERS stands
+    /// under it: the line a card's facts end on.
+    var drawsCallsStrip: Bool {
+        let window = usageWindow
+        guard window != .off, let store = usageStore else { return false }
+        let counted = monitor.visibleGroups.filter { !$0.isOffEverywhere && serverCalls($0, window: window) != nil }
+        return store.daily(servers: counted.map(\.name), days: PanelOverview.barDays(window))?.contains { $0 > 0 } ?? false
     }
 
     /// Every agent and its servers: what the list's model is built from.
@@ -521,6 +525,19 @@ final class PanelState {
         didSet { if showsHidden != oldValue { dropRowsNoLongerListed() } }
     }
 
+    /// What the list goes by, kept between launches (Kika, 22 Dec 2026).
+    var listSort: ListSort = .name {
+        didSet { if listSort != oldValue { AppPreferences.saveListSort(listSort, to: defaults) } }
+    }
+
+    /// The list's order as it is drawn and as the arrow keys walk it. With
+    /// Usage off there is nothing to count, so it goes by name.
+    func listOrder(_ model: MapModel, groups: [String: ServerGroup]) -> (needs: [PanelEntry], rest: [PanelEntry], off: [PanelEntry]) {
+        let window = usageWindow
+        return PanelEntry.order(model, groups: groups, pinned: monitor.isPinned,
+                                calls: listSort == .calls && window != .off ? { self.serverCalls($0, window: window) } : nil)
+    }
+
     /// The list's rows in on-screen order, as row ids, with the search the
     /// list has: what needs her, the rest, the turned-off ones while their
     /// fold is open, the hidden ones while theirs is. For the arrow keys, and
@@ -528,7 +545,7 @@ final class PanelState {
     var listIDs: [String] {
         let model = mapModel
         let groups = groupsByName
-        let order = PanelEntry.order(model, groups: groups, pinned: monitor.isPinned)
+        let order = listOrder(model, groups: groups)
         let matches = Self.searchMatches(model, groups: groups, query: query)
         let keep: (PanelEntry) -> Bool = { matches?.contains($0.id) ?? true }
         let off = showsTurnedOff || matches != nil ? order.off : []

@@ -77,6 +77,31 @@ final class PanelStateTests: XCTestCase {
         XCTAssertTrue(state.isCardOpen)
     }
 
+    /// Closed and opened again, a card starts with its folds closed; walking
+    /// from one server to the next is no new opening (22 Dec 2026).
+    func testEachOpeningOfTheCardIsCounted() {
+        let state = makeState()
+        XCTAssertEqual(state.cardOpenings, 0)
+        state.rowClicked("reed-md")
+        XCTAssertEqual(state.cardOpenings, 1)
+        state.rowClicked("waypoint")
+        XCTAssertEqual(state.cardOpenings, 1)
+        state.closeCard()
+        state.rowClicked("waypoint")
+        XCTAssertEqual(state.cardOpenings, 2)
+    }
+
+    /// The sort is kept, and it orders the list the arrow keys walk.
+    func testTheListsSortIsKept() {
+        let state = makeState()
+        XCTAssertEqual(state.listSort, .name)
+        let defaults = UserDefaults(suiteName: "mcpock.sort.\(UUID().uuidString)")!
+        AppPreferences.saveListSort(.calls, to: defaults)
+        XCTAssertEqual(AppPreferences.loadListSort(from: defaults), .calls)
+        defaults.set("something else", forKey: AppPreferences.listSortKey)
+        XCTAssertEqual(AppPreferences.loadListSort(from: defaults), .name)
+    }
+
     func testHideOffersUndoAndUndoBringsItBack() {
         let state = makeState()
         state.rowClicked("reed-md")

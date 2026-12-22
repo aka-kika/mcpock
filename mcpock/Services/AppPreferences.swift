@@ -103,19 +103,6 @@ enum AppPreferences {
         defaults.set(try? JSONEncoder().encode(baselines), forKey: toolBaselinesKey)
     }
 
-    /// What changed lately (`ChangeLog`): which agent has which server, and
-    /// the last 30 days of additions, removals and tool changes.
-    static let changeLogKey = "changeLog"
-
-    static func loadChangeLog(from defaults: UserDefaults = store) -> ChangeLog {
-        guard let data = defaults.data(forKey: changeLogKey) else { return ChangeLog() }
-        return (try? JSONDecoder().decode(ChangeLog.self, from: data)) ?? ChangeLog()
-    }
-
-    static func saveChangeLog(_ log: ChangeLog, to defaults: UserDefaults = store) {
-        defaults.set(try? JSONEncoder().encode(log), forKey: changeLogKey)
-    }
-
     static func loadDiffersAcknowledged(from defaults: UserDefaults = store) -> [String: [String]] {
         switch defaults.object(forKey: differsAcknowledgedKey) {
         case let text as String:
@@ -198,6 +185,17 @@ enum AppPreferences {
     /// reading entirely. New installs start off; 30 days is what the switch turns
     /// on, and an earlier install keeps the 7 days or All time it chose.
     static let usageWindowKey = "usageWindow"
+
+    /// What the panel's list goes by: the right-click on its heading.
+    static let listSortKey = "listSort"
+
+    static func loadListSort(from defaults: UserDefaults = store) -> ListSort {
+        defaults.string(forKey: listSortKey).flatMap(ListSort.init(rawValue:)) ?? .name
+    }
+
+    static func saveListSort(_ sort: ListSort, to defaults: UserDefaults = store) {
+        defaults.set(sort.rawValue, forKey: listSortKey)
+    }
 
     /// Settings > Agents "Include claude.ai connectors" (22 Nov). Off by
     /// default: mcpock has to ask Claude Code for them, and that is not free.

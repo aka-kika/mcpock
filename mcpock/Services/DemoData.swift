@@ -351,21 +351,6 @@ enum DemoData {
         probeResultsByID[config.id] ?? ProbeResult(state: .healthy, failureReason: nil, tools: [])
     }
 
-    // MARK: - Changed this week
-
-    /// Made-up changes for the fold at the end of the list (1.21).
-    static func changeLog(now: Date = Date(), calendar: Calendar = .current) -> ChangeLog {
-        func ago(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: now) ?? now }
-        var log = ChangeLog()
-        log.known = configs.map { ChangeLog.Declaration(server: $0.name, agent: $0.source.label).key }.sorted()
-        log.events = [
-            ChangeLog.Event(server: "linear", kind: .tools, agent: nil, detail: "2 new tools", at: ago(1)),
-            ChangeLog.Event(server: "figma", kind: .added, agent: "Goose", detail: nil, at: ago(3)),
-            ChangeLog.Event(server: "sentry", kind: .removed, agent: "Code", detail: nil, at: ago(5)),
-        ]
-        return log
-    }
-
     // MARK: - Health, day by day
 
     /// Made-up days for the cards' health strips (1.21): 30 days for every

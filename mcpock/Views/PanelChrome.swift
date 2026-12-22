@@ -74,17 +74,14 @@ extension NeutralSegments {
     }
 }
 
-/// One footer glyph (round 2, like 1.4.1): attention, search, refresh, settings.
-/// All share one size, weight and colour so the row reads as one set of
-/// controls; the tap target is 24×24 around a 13pt symbol. `selected` puts the
-/// neutral selected fill behind it (never the accent); `tint` overrides the
-/// colour, which only the attention toggle uses, to signal quietly.
+/// One footer glyph: search, refresh, settings, copy. As big and as strong as
+/// the words it shares the row with, in a 24 x 24 target. `selected` puts the
+/// neutral selected fill behind it (never the accent).
 struct FooterGlyphButton: View {
     let systemImage: String
     let title: String
     let theme: ThemeColors
     var selected = false
-    var tint: Color? = nil
     var spinning = false
     var disabled = false
     let action: () -> Void
@@ -93,13 +90,13 @@ struct FooterGlyphButton: View {
     nonisolated static let size: CGFloat = 24
     /// From the window's side to the last glyph's box, so its drawing ends on
     /// the right edge.
-    nonisolated static let trailingInset: CGFloat = Tokens.edge - (size - Tokens.iconToggle) / 2
+    nonisolated static let trailingInset: CGFloat = Tokens.edge - (size - Tokens.iconFooter) / 2
 
     var body: some View {
         Button(action: action) {
             SpinnableIcon(systemName: systemImage, spinning: spinning)
-                .font(.system(size: Tokens.iconToggle, weight: .light))
-                .foregroundStyle(tint ?? (isHovered || selected ? theme.glyphHover : theme.glyphRest))
+                .font(.system(size: Tokens.iconFooter, weight: .regular))
+                .foregroundStyle(isHovered || selected ? theme.glyphHover : theme.glyphRest)
                 .frame(width: Self.size, height: Self.size)
                 .background {
                     RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
@@ -171,6 +168,54 @@ struct SectionHeader<Trailing: View>: View {
 extension SectionHeader where Trailing == EmptyView {
     init(title: String, count: Int?, theme: ThemeColors) {
         self.init(title: title, count: count, theme: theme) { EmptyView() }
+    }
+}
+
+/// A heading that opens what is under it: "NOT USED IN 30 DAYS >    4", "TURNED
+/// OFF >    3". The same capitals as every other heading, so it reads as a
+/// group and never as one more tool or server (Kika, 22 Dec 2026: "the not used
+/// tools look like one of the tools"). The whole line up to `trailing` opens it.
+struct FoldHeading<Trailing: View>: View {
+    let title: String
+    let isOpen: Bool
+    let help: String
+    let spoken: String
+    let theme: ThemeColors
+    let toggle: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+    @State private var isHovered = false
+
+    /// As tall as a row, so it is easy to press; the words are in its middle.
+    static var height: CGFloat { Tokens.heightRow }
+    /// Over it, for the same room between the groups as over any heading.
+    static var over: CGFloat { Tokens.spaceBlock - (height - 14) / 2 }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: toggle) {
+                HStack(spacing: 6) {
+                    Text(title.uppercased())
+                        .font(Tokens.labelFont)
+                        .tracking(0.6)
+                        .foregroundStyle(isHovered ? theme.textHeading : theme.textSecondary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.forward")
+                        .font(.system(size: 8, weight: .semibold))
+                        .foregroundStyle(isHovered ? theme.textHeading : theme.textSecondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    Spacer(minLength: 0)
+                }
+                .frame(height: Self.height)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .tokenHover($isHovered)
+            .help(help)
+            .accessibilityLabel(spoken)
+            .accessibilityValue(isOpen ? "open" : "closed")
+            trailing()
+        }
+        .frame(height: Self.height)
     }
 }
 

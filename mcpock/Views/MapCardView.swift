@@ -62,10 +62,10 @@ private struct MapCardFrame<Content: View>: View {
             .panelScrollIndicators()
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
                 .padding(.horizontal, Tokens.edge)
-            HStack(spacing: 4) {
+            HStack(spacing: 0) {
                 Text(copied ? "Copied" : source)
                     .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textSecondary)
+                    .foregroundStyle(theme.textFaint)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 FooterGlyphButton(systemImage: "doc.on.doc", title: copyHelp, theme: theme) {

@@ -72,8 +72,9 @@ enum CardText {
                       slowStart: Double? = nil, now: Date = Date(), calendar: Calendar = .current) -> [Fact] {
         var facts: [Fact] = []
         if window.days != nil, let calls, calls > (inWindow ?? 0) {
-            let since = firstDay.map { "Calls since \(HealthHistoryText.dayText($0, now: now, calendar: calendar, capital: false))" }
-            facts.append(Fact(label: since ?? "Calls on record", value: RowCounts.grouped(calls), help: callsHelp))
+            // Since when is on hover (Kika, 22 Dec 2026: "rephrase").
+            let since = firstDay.map { "Since \(HealthHistoryText.dayText($0, now: now, calendar: calendar, capital: false)). " }
+            facts.append(Fact(label: "Calls in total", value: RowCounts.grouped(calls), help: (since ?? "") + callsHelp))
         }
         if let size {
             facts.append(Fact(label: "Size of its tool list", value: ToolWatch.words(size), help: toolListHelp))
@@ -503,7 +504,6 @@ enum CardText {
     /// "+9 more", like "+n more" under "Used by" (2026-09-26: it said
     /// "Show more").
     static func showMoreTitle(folded: Int) -> String { "+\(folded) more" }
-    static let showLessTitle = "Show less"
 
     /// "Show 9 more tools": the tooltip and accessibility label of "+N more".
     static func showMoreHelp(folded: Int) -> String {

@@ -107,12 +107,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   fine, slow or broken, a short reason with keys hidden (the same words the
   row shows), and roughly for how long. It is in `~/Library/Application
   Support/mcpock/health.json`, readable only by you, and days older than 90
-  are dropped. For "Changed this week" mcpock remembers, in its preferences,
-  which agent has which server and what was added, removed or changed in the
-  last 30 days: server names, agent names and a count such as "2 new tools"
-  (to tell one tool change from the next it keeps a short fingerprint, not
-  the names). Never a command, an address, a key or a tool's name. Nothing is
-  sent.
+  are dropped. Nothing is sent.
 - **Session logs, read only.** To spot a server lost in an open Claude Code
   session, mcpock reads `~/.claude/sessions/*.json` (which sessions run, and
   in which folder) and those sessions' lines in Claude Code's own MCP logs

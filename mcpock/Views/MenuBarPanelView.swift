@@ -38,8 +38,9 @@ struct MenuBarPanelView: View {
 
     nonisolated static let panelWidth: CGFloat = 380
     nonisolated static let panelHeight: CGFloat = 588
-    /// The 16pt over the search field and the field (26pt), only while it's open.
-    nonisolated static let searchHeight: CGFloat = 42
+    /// The search field, only while it's open, with one block's room over it as
+    /// under it.
+    nonisolated static let searchHeight: CGFloat = Tokens.spaceBlock + SearchBox.height
     /// One row, the same in the card.
     nonisolated static let footerHeight: CGFloat = 36
     /// The 1pt rule above the footer.
@@ -68,7 +69,7 @@ struct MenuBarPanelView: View {
                     .padding(.top, Self.searchHeight - SearchBox.height)
                     .frame(height: Self.searchHeight)
             }
-            PanelListHeader(window: usageWindow, theme: theme)
+            PanelListHeader(window: usageWindow, total: summary.calls, sort: $panel.listSort, theme: theme)
             VStack(spacing: 0) {
                 PanelServerList(model: model, groups: groupsByName,
                                 matches: PanelState.searchMatches(model, groups: groupsByName, query: panel.query),
@@ -221,14 +222,14 @@ struct MenuBarPanelView: View {
     /// One thin row: the summary (or "Undo hide" for 5 s after a Hide) on the
     /// left, then search, refresh and settings.
     private var footer: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             if panel.undoHideName != nil {
                 FooterTextButton(title: "Undo hide", theme: theme) { panel.undoHide() }
             } else {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(copiedNote ?? footerText(now: context.date))
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.textTertiary)
+                        .font(Tokens.noteFont)
+                        .foregroundStyle(theme.textFaint)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .help(footerTooltip(now: context.date))
@@ -315,148 +316,5 @@ struct MenuBarPanelView: View {
             hiddenCount: hidden,
             now: now
         )
-    }
-}
-
-/// "Turned off · 2" with a chevron: the last line of the server list. A click
-/// opens the servers switched off in every agent that has them (1.14).
-/// "Changed this week · 3": the fold at the very end of the list (1.21).
-/// Drawn like the Turned off fold over it; right under that fold it needs no
-/// second rule.
-struct ChangedFold: View {
-    let count: Int
-    let isOpen: Bool
-    let theme: ThemeColors
-    /// It stands right under the closed Turned off fold: one rule is enough.
-    var afterFold = false
-    let toggle: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack {
-                Text(ChangeLogText.title(count: count))
-                    .font(Tokens.rowFont)
-                    .foregroundStyle(theme.textSecondary)
-                Spacer()
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: Tokens.typeCode, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .padding(.horizontal, Tokens.rowPadding)
-            .frame(height: Tokens.heightRow)
-            .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .tokenHover($isHovered)
-        .padding(.top, afterFold ? 0 : Tokens.spaceDivider * 2 - Tokens.rowGap)
-        .overlay(alignment: .top) {
-            if !afterFold {
-                Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-                    .padding(.horizontal, Tokens.rowPadding)
-                    .padding(.top, Tokens.spaceDivider - Tokens.rowGap)
-            }
-        }
-        .help(isOpen ? ChangeLogText.closeHelp : ChangeLogText.openHelp)
-        .accessibilityLabel("Changed this week, \(count) server\(count == 1 ? "" : "s")")
-        .accessibilityValue(isOpen ? "open" : "closed")
-    }
-}
-
-/// One server under "Changed this week": its icon and name, what happened
-/// under the name, the day on the right. A click opens its card; a server
-/// no agent has any more is dimmed and opens nothing.
-struct ChangedRow: View {
-    let row: ChangeLog.Row
-    /// The server's row in the list; nil when it is gone or hidden.
-    let group: ServerGroup?
-    let theme: ThemeColors
-    let select: (() -> Void)?
-    @State private var isHovered = false
-
-    var body: some View {
-        Button { select?() } label: {
-            VStack(alignment: .leading, spacing: Tokens.rowGap) {
-                HStack(spacing: Tokens.iconGap) {
-                    ServerIconView(icon: group.map(ServerIcons.icon(for:)) ?? ServerIcons.icon(name: row.server, targets: []),
-                                   theme: theme)
-                    Text(row.server)
-                        .font(Tokens.rowFont)
-                        .foregroundStyle(group == nil ? theme.textSecondary : theme.textPrimary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    Spacer(minLength: 8)
-                    Text(row.day)
-                        .font(Tokens.valueFont)
-                        .foregroundStyle(theme.textTertiary)
-                        .lineLimit(1)
-                }
-                .frame(height: Tokens.iconBox)
-                Text(row.text)
-                    .font(Tokens.noteFont)
-                    .foregroundStyle(theme.textTertiary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.leading, (Tokens.iconBox + Tokens.iconGap))
-            }
-            .padding(.horizontal, Tokens.rowPadding)
-            .padding(.vertical, (Tokens.heightRow - Tokens.iconBox) / 2)
-            .frame(maxWidth: .infinity, minHeight: Tokens.heightRow, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous)
-                    .fill(isHovered && select != nil ? theme.rowHighlight : .clear)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .tokenHover($isHovered)
-        .help(select == nil ? ChangeLogText.goneHelp : "")
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(ChangeLogText.spoken(row))
-    }
-}
-
-struct TurnedOffFold: View {
-    let count: Int
-    let isOpen: Bool
-    let theme: ThemeColors
-    let toggle: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack {
-                Text("Turned off \u{00B7} \(count)")
-                    .font(Tokens.rowFont)
-                    .foregroundStyle(theme.textSecondary)
-                Spacer()
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: Tokens.typeCode, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .padding(.horizontal, Tokens.rowPadding)
-            .frame(height: Tokens.heightRow)
-            .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .tokenHover($isHovered)
-        // The same room over the line as under it.
-        .padding(.top, Tokens.spaceDivider * 2 - Tokens.rowGap)
-        .overlay(alignment: .top) {
-            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
-                .padding(.horizontal, Tokens.rowPadding)
-                .padding(.top, Tokens.spaceDivider - Tokens.rowGap)
-        }
-        .help(isOpen ? "Hide the servers that are turned off" : "Show the servers that are turned off")
-        .accessibilityLabel("Turned off, \(count) server\(count == 1 ? "" : "s")")
-        .accessibilityValue(isOpen ? "open" : "closed")
     }
 }

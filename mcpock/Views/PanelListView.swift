@@ -17,19 +17,30 @@ struct PanelEntry: Identifiable, Equatable {
 
     /// The list's order (Kika's rule): what needs her first, in the map's
     /// order, then the pinned ones, then the rest by name, then the ones
-    /// turned off.
-    static func order(_ model: MapModel, groups: [String: ServerGroup],
-                      pinned: (String) -> Bool = { _ in false }) -> (needs: [PanelEntry], rest: [PanelEntry], off: [PanelEntry]) {
+    /// turned off. With `calls` (she sorted by them) the pinned ones and the
+    /// rest go by their calls, most first; where the calls are not known the
+    /// name decides, after every number.
+    static func order(_ model: MapModel, groups: [String: ServerGroup], pinned: (String) -> Bool = { _ in false },
+                      calls: ((ServerGroup) -> Int?)? = nil) -> (needs: [PanelEntry], rest: [PanelEntry], off: [PanelEntry]) {
         let entries = model.squares.values.map { square -> PanelEntry in
             let off = square.kind == .server && (groups[square.name]?.isOffEverywhere ?? false)
             return PanelEntry(square: square, isOff: off && !square.needsYou)
         }
         let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let needs = model.needs.compactMap { byID[$0] }
+        // Counted once each, not at every comparison.
+        var counted: [String: Int] = [:]
+        if let calls {
+            for entry in entries where entry.square.kind == .server && !entry.isOff {
+                counted[entry.id] = groups[entry.name].flatMap(calls)
+            }
+        }
         let sorted = entries.filter { !$0.square.needsYou }
             .sorted { a, b in
                 let pa = a.square.kind == .server && pinned(a.name), pb = b.square.kind == .server && pinned(b.name)
                 if pa != pb { return pa }
+                let ca = counted[a.id] ?? -1, cb = counted[b.id] ?? -1
+                if ca != cb { return ca > cb }
                 return a.name.localizedStandardCompare(b.name) == .orderedAscending
             }
         return (needs, sorted.filter { !$0.isOff }, sorted.filter(\.isOff))
@@ -50,9 +61,7 @@ struct PanelTopView: View {
 
     /// How tall the top is, with the calls or without them.
     static func height(hasCalls: Bool) -> CGFloat {
-        let head = Tokens.edge + WindowTop<EmptyView>.headHeight
-        let strip = Tokens.spaceBlock + CallsStrip.height + DayStrip<EmptyView>.gap + DayStrip<EmptyView>.axisHeight
-        return hasCalls ? head + strip : head
+        hasCalls ? WindowTop<EmptyView>.stripTop + CallsStrip.height : Tokens.edge + WindowTop<EmptyView>.headHeight
     }
 
     var hasCalls: Bool { overview.callsPerDay.contains { $0 > 0 } }
@@ -63,14 +72,7 @@ struct PanelTopView: View {
                   openTitle: needs == 1 ? { open(model.needs[0]) } : nil,
                   line: Self.countsText(overview, toolsInCorner: number?.label.hasPrefix("tool") == true && !hasSaved),
                   number: number, theme: theme) {
-            if hasCalls {
-                let days = overview.callsPerDay
-                DayStrip(firstDay: Self.firstDay(days: days.count),
-                         name: Self.axisName(total: hasSaved ? total : nil), theme: theme) {
-                    CallsStrip(days: days, theme: theme)
-                }
-                .help(callsHelp)
-            }
+            if hasCalls { CallsStrip(days: overview.callsPerDay, theme: theme) }
         }
         .padding(.horizontal, Tokens.edge)
         .padding(.top, Tokens.edge)
@@ -80,7 +82,6 @@ struct PanelTopView: View {
 
     private var needs: Int { model.needs.count }
     private var hasSaved: Bool { saved.bytes > 0 }
-    private var total: Int { overview.calls ?? overview.callsPerDay.reduce(0, +) }
 
     private var mark: HealthState {
         guard needs > 0 else { return checking ? .unknown : .healthy }
@@ -120,21 +121,6 @@ struct PanelTopView: View {
             .compactMap { $0 }.joined(separator: " \u{00B7} ")
     }
 
-    /// Under the strip: "8,863 calls, day by day", or without the total when
-    /// the corner says it.
-    static func axisName(total: Int?) -> String {
-        guard let total else { return "Calls, day by day" }
-        return "\(total.formatted()) call\(total == 1 ? "" : "s"), day by day"
-    }
-
-    static func firstDay(days: Int, now: Date = Date(), calendar: Calendar = .current) -> String {
-        HealthHistoryText.dayText(UsageStore.dayIndex(for: now, calendar: calendar) - (days - 1), now: now, calendar: calendar, capital: true)
-    }
-
-    private var callsHelp: String {
-        "\(total.formatted()) \(Self.callsWords(window: window, count: total)), by the agents mcpock can read"
-    }
-
     /// "calls in 30 days", "calls in 7 days", "calls, all time".
     static func callsWords(window: UsageWindow, count: Int) -> String {
         let noun = count == 1 ? "call" : "calls"
@@ -145,13 +131,38 @@ struct PanelTopView: View {
     }
 }
 
+/// What the list goes by, under what needs her and the pinned ones.
+enum ListSort: String, CaseIterable {
+    case name
+    case calls
+
+    var title: String {
+        switch self {
+        case .name: return "Name"
+        case .calls: return "Calls"
+        }
+    }
+}
+
 /// The two columns of the list, named once: the rows under it are a name and
-/// a number, with no word repeated on every line.
+/// a number, with no word repeated on every line. A right-click sorts (Kika,
+/// 22 Dec 2026: "add right click on calls to sort by").
 struct PanelListHeader: View {
     let window: UsageWindow
+    /// Every server's calls together, said when she points at CALLS.
+    let total: Int?
+    @Binding var sort: ListSort
     let theme: ThemeColors
 
     static let height: CGFloat = Tokens.spaceBlock + 14 + 8
+    /// The middle of its words, from the window's top: the card's last fact is on it.
+    static let line: CGFloat = WindowTop<EmptyView>.stripTop + CallsStrip.height + Tokens.spaceBlock + 7
+
+    static func help(window: UsageWindow, total: Int?) -> String {
+        let counts = total.map { "\($0.formatted()) \(PanelTopView.callsWords(window: window, count: $0)), by the agents mcpock can read." }
+            ?? "Each server's \(PanelTopView.callsWords(window: window, count: 2))."
+        return counts + " Right-click to sort."
+    }
 
     var body: some View {
         SectionHeader(title: "Servers", count: nil, theme: theme) {
@@ -160,12 +171,21 @@ struct PanelListHeader: View {
                 Text("CALLS")
                     .padding(.trailing, -0.6)
                     .foregroundStyle(theme.textSecondary)
-                    .help("Each server's " + PanelTopView.callsWords(window: window, count: 2))
+                    .help(Self.help(window: window, total: total))
             }
         }
         .padding(.horizontal, Tokens.edge)
         .padding(.bottom, 8)
         .frame(height: Self.height, alignment: .bottom)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if window != .off {
+                Picker("Sort by", selection: $sort) {
+                    ForEach(ListSort.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.inline)
+            }
+        }
     }
 }
 
@@ -186,10 +206,9 @@ struct PanelServerList: View {
     }
 
     var body: some View {
-        let order = PanelEntry.order(model, groups: groups, pinned: panel.monitor.isPinned)
+        let order = panel.listOrder(model, groups: groups)
         let hidden = PanelState.hiddenListed(panel.monitor.hiddenGroups, query: panel.query)
         let hiddenOpen = panel.showsHidden || matches != nil
-        let changed = panel.changedRows()
         let keep: (PanelEntry) -> Bool = { matches?.contains($0.id) ?? true }
         let needs = order.needs.filter(keep)
         let rest = order.rest.filter(keep)
@@ -203,14 +222,16 @@ struct PanelServerList: View {
                 if !needs.isEmpty && !rest.isEmpty { Color.clear.frame(height: 8) }
                 ForEach(rest) { row($0) }
                 if !off.isEmpty {
-                    TurnedOffFold(count: off.count, isOpen: offOpen, theme: theme) {
-                        panel.showsTurnedOff.toggle()
-                    }
+                    ListFold(title: "Turned off", count: off.count, isOpen: offOpen,
+                             help: offOpen ? "Fold the servers that are turned off" : "Show the servers that are turned off",
+                             theme: theme) { panel.showsTurnedOff.toggle() }
                     if offOpen { ForEach(off) { row($0) } }
                 }
                 // Hidden servers wait here, not in Settings (22 Dec 2026).
                 if !hidden.isEmpty {
-                    HiddenFold(count: hidden.count, isOpen: hiddenOpen, theme: theme) { panel.showsHidden.toggle() }
+                    ListFold(title: "Hidden", count: hidden.count, isOpen: hiddenOpen,
+                             help: hiddenOpen ? "Fold the hidden servers" : "Show the servers you hid. Right-click one to bring it back.",
+                             theme: theme) { panel.showsHidden.toggle() }
                     if hiddenOpen {
                         // Their own ids: the same id as the row the server gets
                         // back in the list kept this dimmed drawing there
@@ -219,22 +240,6 @@ struct PanelServerList: View {
                             PanelServerRow(entry: PanelEntry(square: Self.square(for: group), isOff: true), group: group,
                                            connector: nil, onlineAgent: nil, panel: panel, theme: theme)
                                 .id("hidden|" + group.name)
-                        }
-                    }
-                }
-                // What was added, removed or changed in the last 7 days,
-                // behind one line at the very end (1.21, Kika's pick).
-                if !changed.isEmpty {
-                    ChangedFold(count: changed.count, isOpen: panel.showsChanged, theme: theme) {
-                        panel.showsChanged.toggle()
-                    }
-                    if panel.showsChanged {
-                        ForEach(changed) { change in
-                            let group = panel.monitor.visibleGroups.first {
-                                HealthMonitor.normalizedName($0.name) == change.id
-                            }
-                            ChangedRow(row: change, group: group, theme: theme,
-                                       select: group.map { group in { panel.show(square: MapModel.serverID(group.name)) } })
                         }
                     }
                 }
@@ -255,6 +260,10 @@ struct PanelServerList: View {
             guard case .square(let id)? = selection else { return }
             // The first and the last row take the list's own edge with them.
             proxy.scrollTo(id, anchor: id == (needs + rest).first?.id ? .top : nil)
+        }
+        // A new order is read from its start.
+        .onChange(of: panel.listSort) { _, _ in
+            if let first = (needs + rest).first?.id { proxy.scrollTo(first, anchor: .top) }
         }
         }
     }
@@ -408,38 +417,25 @@ struct PanelServerRow: View {
     }
 }
 
-/// "Hidden · 3": the servers she hid, folded at the end of the list.
-/// Right-click one, "Show in the list", to bring it back.
-struct HiddenFold: View {
+/// "TURNED OFF >    3" and "HIDDEN >    2": the ends of the list. A fold is a
+/// heading like SERVERS over it, never a row, so it can't be taken for one more
+/// server; its number ends in the calls' column.
+private struct ListFold: View {
+    let title: String
     let count: Int
     let isOpen: Bool
+    let help: String
     let theme: ThemeColors
     let toggle: () -> Void
-    @State private var isHovered = false
 
     var body: some View {
-        Button(action: toggle) {
-            HStack {
-                Text("Hidden \u{00B7} \(count)")
-                    .font(Tokens.rowFont)
-                    .foregroundStyle(theme.textSecondary)
-                Spacer()
-                Image(systemName: "chevron.forward")
-                    .font(.system(size: Tokens.typeCode, weight: .semibold))
-                    .foregroundStyle(theme.textTertiary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .padding(.horizontal, Tokens.rowPadding)
-            .frame(height: Tokens.heightRow)
-            .background {
-                RoundedRectangle(cornerRadius: Tokens.radiusRow, style: .continuous).fill(isHovered ? theme.rowHighlight : .clear)
-            }
-            .contentShape(Rectangle())
+        FoldHeading(title: title, isOpen: isOpen, help: help, spoken: "\(title), \(count) server\(count == 1 ? "" : "s")",
+                    theme: theme, toggle: toggle) {
+            Text(count.formatted())
+                .font(Tokens.valueFont)
+                .foregroundStyle(theme.textSecondary)
         }
-        .buttonStyle(.plain)
-        .tokenHover($isHovered)
-        .padding(.top, 4)
-        .help(isOpen ? "Fold the hidden servers" : "Show the servers you hid. Right-click one to bring it back.")
-        .accessibilityLabel("Hidden, \(count) server\(count == 1 ? "" : "s")")
+        .padding(.horizontal, Tokens.rowPadding)
+        .padding(.top, FoldHeading<EmptyView>.over - Tokens.rowGap)
     }
 }

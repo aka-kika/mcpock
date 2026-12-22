@@ -55,6 +55,21 @@ final class PanelListTests: XCTestCase {
         XCTAssertEqual(o.rest.map(\.name), ["zeta", "alpha"])
     }
 
+    /// Sorted by calls (22 Dec 2026): what needs her and the pins keep their
+    /// place, a real 0 comes before "not known", and equals go by name.
+    func testSortedByCallsMostFirst() {
+        let groups = [group("alpha", [src("Code")]), group("beta", [src("Code")]), group("gamma", [src("Code")]),
+                      group("delta", [src("Code")]), group("pin", [src("Code")]), group("off", [src("Code", .off)]),
+                      group("sentry", [src("Codex", .broken, reason: "boom")])]
+        let model = MapModel.build(groups: groups, sections: AgentSections.build(groups: groups))
+        let byName = Dictionary(groups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        let calls = ["beta": 0, "gamma": 40, "delta": 40, "pin": 1, "off": 900, "sentry": 900]
+        let o = PanelEntry.order(model, groups: byName, pinned: { $0 == "pin" }, calls: { calls[$0.name] })
+        XCTAssertEqual(o.needs.map(\.name), ["sentry"])
+        XCTAssertEqual(o.rest.map(\.name), ["pin", "delta", "gamma", "beta", "alpha"])
+        XCTAssertEqual(o.off.map(\.name), ["off"])
+    }
+
     func testAConnectorThatNeedsSignInIsWithWhatNeedsHer() {
         let linear = ClaudeConnector(name: "Linear", host: "mcp.linear.app", state: .needsSignIn, said: "! Needs authentication")
         let o = order([group("github", [src("Code")])], connectors: [linear])
@@ -91,7 +106,6 @@ final class PanelListTests: XCTestCase {
         XCTAssertEqual(CallsStrip.help(daysAgo: 19, calls: 1412, now: now, calendar: calendar), "3 Dec: 1,412 calls")
         XCTAssertEqual(CallsStrip.help(daysAgo: 1, calls: 1, now: now, calendar: calendar), "21 Dec: 1 call")
         XCTAssertEqual(CallsStrip.help(daysAgo: 0, calls: 0, now: now, calendar: calendar), "Today: no calls")
-        XCTAssertEqual(PanelTopView.firstDay(days: 30, now: now, calendar: calendar), "23 Nov")
     }
 
     // MARK: - The top's corner (22 Dec 2026)
@@ -120,9 +134,35 @@ final class PanelListTests: XCTestCase {
         XCTAssertNil(PanelTopView.number(saved: ToolWatch.Saved(), overview: emptyOverview, window: .off), "nothing to say: no 0")
     }
 
-    func testTheStripSaysTheTotalOnlyWhenTheCornerDoesNot() {
-        XCTAssertEqual(PanelTopView.axisName(total: 8863), "8,863 calls, day by day")
-        XCTAssertEqual(PanelTopView.axisName(total: nil), "Calls, day by day")
+    /// The total left the strip (22 Dec 2026): it is said on hover, with the sort.
+    func testTheCallsHeadingSaysTheTotalAndHowToSort() {
+        XCTAssertEqual(PanelListHeader.help(window: .thirtyDays, total: 8863),
+                       "8,863 calls in 30 days, by the agents mcpock can read. Right-click to sort.")
+        XCTAssertEqual(PanelListHeader.help(window: .thirtyDays, total: nil), "Each server's calls in 30 days. Right-click to sort.")
+    }
+
+    // MARK: - The strips
+
+    /// The pointer picks the day whose dots are nearest, and never one outside.
+    func testTheDayUnderThePointer() {
+        let width: CGFloat = 340   // 30 days: a day's middle every 11.55 pt from 2.5
+        XCTAssertEqual(StripDays.day(at: 0, width: width, count: 30), 0)
+        XCTAssertEqual(StripDays.day(at: -30, width: width, count: 30), 0)
+        XCTAssertEqual(StripDays.day(at: 340, width: width, count: 30), 29)
+        XCTAssertEqual(StripDays.day(at: 900, width: width, count: 30), 29)
+        for day in 0..<30 {
+            XCTAssertEqual(StripDays.day(at: StripDays.middle(of: day, width: width, count: 30), width: width, count: 30), day)
+        }
+        XCTAssertNil(StripDays.day(at: 10, width: width, count: 0))
+        XCTAssertEqual(StripDays.day(at: 200, width: width, count: 1), 0)
+    }
+
+    /// A day's words are under its dots and stop at the window's two edges.
+    func testADaysWordsStayBetweenTheEdges() {
+        XCTAssertEqual(StripDays.wordsStart(middle: 170, words: 80, width: 340), 130)
+        XCTAssertEqual(StripDays.wordsStart(middle: 2.5, words: 80, width: 340), 0)
+        XCTAssertEqual(StripDays.wordsStart(middle: 337.5, words: 80, width: 340), 260)
+        XCTAssertEqual(StripDays.wordsStart(middle: 200, words: 400, width: 340), 0, "longer than the strip: from the left edge")
     }
 
     // MARK: - The Tools tab
