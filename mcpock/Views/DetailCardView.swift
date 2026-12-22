@@ -126,7 +126,7 @@ struct DetailCardView: View {
                 titleRow
                 VStack(alignment: .leading, spacing: Tokens.rowGap) {
                     // The state's word under the name, never in the corner (Kika, 22 Dec 2026).
-                    Text("\(Text(HealthMark.word(for: group)).foregroundColor(wordColor).fontWeight(.medium)) \u{00B7} \(CardText.subLine(for: group, now: Date()))")
+                    Text("\(Text(HealthMark.word(for: group)).foregroundColor(wordColor).fontWeight(.medium)) \u{00B7} \(CardText.subLine(for: group, now: Date(), checked: false))")
                     // Its calls, all agents together (1.19, Kika: "it can show
                     // also the total server call last 30 days and overall").
                     if let calls = callsLine {
@@ -390,7 +390,7 @@ struct DetailCardView: View {
     }
 
     /// Gap between the problem boxes' buttons, across and down.
-    private static let buttonGap: CGFloat = 6
+    private static let buttonGap: CGFloat = 8
 
     private var askAgentButton: some View {
         CopyFlashButton(
@@ -695,10 +695,12 @@ struct DetailCardView: View {
         VStack(spacing: 8) {
             Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
             HStack(spacing: 4) {
-                if let copiedNote {
-                    Text(copiedNote)
+                // "Checked just now" lives here, beside Check again (Kika, 22 Dec 2026).
+                TimelineView(.periodic(from: .now, by: 30)) { context in
+                    Text(copiedNote ?? CardText.checkedLine(for: group, now: context.date))
                         .font(Theme.caption)
                         .foregroundStyle(theme.textTertiary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if group.awaitsFileOK {
@@ -1165,13 +1167,11 @@ private struct UsedByRow: View {
                         : "Turn off in \(AgentBadge.displayLabel(source.label))")
                     .accessibilityLabel("\(AgentBadge.displayLabel(source.label)) switch")
             }
+            // A plain word, no coloured pill (color-60-30-10, 22 Dec 2026).
             if differs {
                 Text("differs")
-                    .font(Tokens.labelFont)
-                    .foregroundStyle(theme.warnText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(theme.statusDegraded.opacity(0.12)))
+                    .font(Tokens.noteFont)
+                    .foregroundStyle(theme.textTertiary)
             }
         }
         .padding(.vertical, 4)

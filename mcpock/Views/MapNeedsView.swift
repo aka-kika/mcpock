@@ -14,7 +14,7 @@ struct MapNeedsView: View {
     @State private var index = 0
 
     /// Its fixed height in the panel's budget (`MenuBarPanelView`).
-    static let height: CGFloat = 140
+    static let height: CGFloat = 152
 
     var body: some View {
         Group {
@@ -36,8 +36,8 @@ struct MapNeedsView: View {
         let needs = model.needs
         let current = min(index, needs.count - 1)
         let id = needs[current]
-        return VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
+        return VStack(alignment: .leading, spacing: Tokens.spaceLabel) {
+            HStack(spacing: 8) {
                 Text("NEEDS YOU")
                     .font(Tokens.labelFont)
                     .tracking(0.6)
@@ -112,8 +112,8 @@ private struct NeedsCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 7) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 HealthMark(state: square.state, theme: theme)
                 ServerIconView(icon: group.map(ServerIcons.icon(for:)) ?? ServerIcons.icon(name: square.name, targets: square.targets),
                                theme: theme, size: 16, glyphSize: 11)
@@ -149,7 +149,7 @@ private struct NeedsCard: View {
             }
             .font(Tokens.noteFont)
             .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if let group, let rowStep = RowStep.step(for: group) {
                     RowStepButton(step: rowStep, busy: panel.isChecking(group.name), theme: theme, prominent: true) {
                         panel.rowActions(for: group.name).run(rowStep)
@@ -164,7 +164,8 @@ private struct NeedsCard: View {
                 Spacer()
             }
         }
-        .padding(10)
+        .padding(.horizontal, 16)
+        .padding(.vertical, Tokens.spaceLabel)
         .background {
             RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous)
                 .fill(isHovered || isSelected ? theme.rowSelected : theme.rowHighlight)

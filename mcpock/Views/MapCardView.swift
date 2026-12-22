@@ -170,7 +170,8 @@ struct MapCardSection<Content: View>: View {
         VStack(alignment: .leading, spacing: Tokens.rowGap) {
             SectionHeader(title: title, count: count, theme: theme) { EmptyView() }
                 .padding(.horizontal, Tokens.rowPadding)
-                .padding(.bottom, 4)
+                // With the row gap: the manual's 10 from a label to its first row.
+                .padding(.bottom, Tokens.spaceLabel - Tokens.rowGap)
             content()
         }
     }
@@ -202,7 +203,7 @@ private struct LocalAgentCard: View {
         let inFolders = servers.filter { !(model.squares[MapModel.serverID($0.name)]?.folders.isEmpty ?? true) }
         let everywhere = servers.filter { server in !inFolders.contains { $0.name == server.name } }
         VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 MapCardTitle(title: agent.name, theme: theme, state: state) {
                     AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: Tokens.iconBox)
                 }
@@ -273,7 +274,7 @@ private struct FolderCard: View {
         let groups = Dictionary(state.monitor.visibleGroups.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         let agents = Array(Set(squares.flatMap(\.agents))).sorted()
         VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 MapCardTitle(title: MapModel.folderName(path), word: "\(squares.count) server\(squares.count == 1 ? "" : "s")",
                              theme: theme, state: state) {
                     Image(systemName: "folder")
@@ -353,7 +354,7 @@ private struct ConnectorCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 MapCardTitle(title: connector.name, word: connector.word ?? "Connected",
                              wordColor: theme.word(for: connector.mark), theme: theme, state: state) {
                     HealthMark(state: connector.mark, theme: theme)
@@ -373,10 +374,9 @@ private struct ConnectorCard: View {
                 }
                 if let step = ConnectorText.step(for: connector) {
                     BoxLabel(title: "What to do", theme: theme)
-                        .padding(.top, 2)
                     Text(step).font(Tokens.noteFont).foregroundStyle(theme.textPrimary)
                 }
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     CardButton(title: "Open claude.ai", help: "Open your connectors on claude.ai to sign in", theme: theme,
                                prominent: connector.needsYou) {
                         if let url = URL(string: ConnectorText.settingsURL) { NSWorkspace.shared.open(url) }
@@ -391,11 +391,12 @@ private struct ConnectorCard: View {
                         }
                     }
                 }
-                .padding(.top, 2)
             }
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(12)
+            // The same box as the server card's: 16 across, the manual's 10 down.
+            .padding(.horizontal, 16)
+            .padding(.vertical, Tokens.spaceLabel)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: Tokens.radiusCard, style: .continuous).fill(Color.primary.opacity(0.05)))
             if !connector.offProjects.isEmpty {
@@ -439,7 +440,7 @@ private struct OnlineAgentCard: View {
     var body: some View {
         let online = state.managedOnline.first { MapModel.onlineAgentID($0.id) == agent.id }
         VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 MapCardTitle(title: agent.name, theme: theme, state: state) {
                     AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: Tokens.iconBox)
                 }
@@ -486,7 +487,7 @@ private struct OnlineServerCard: View {
         let url = square.targets.first
         let check = url.flatMap { state.managedOnlineChecks[$0] }
         VStack(alignment: .leading, spacing: Tokens.spaceDivider) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 MapCardTitle(title: square.name, word: MapText.onlineWord(square), wordColor: theme.word(for: square.state),
                              theme: theme, state: state) {
                     HealthMark(state: square.state, theme: theme)

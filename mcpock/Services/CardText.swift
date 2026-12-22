@@ -5,25 +5,33 @@ import Foundation
 /// sentence, shortened config paths and masked secrets.
 enum CardText {
     /// "14 tools · stdio · checked 1 min ago".
-    static func subLine(for group: ServerGroup, now: Date) -> String {
+    /// `checked: false` leaves "checked just now" out: the card shows it in
+    /// its bottom row, beside Check again (Kika, 22 Dec 2026).
+    static func subLine(for group: ServerGroup, now: Date, checked: Bool = true) -> String {
         var parts: [String] = []
         let tools = group.tools.count
         parts.append(tools == 0 ? "No tools yet" : "\(tools) tool\(tools == 1 ? "" : "s")")
         let transports = transports(of: group)
         if !transports.isEmpty { parts.append(transports) }
-        if group.state == .paused {
-            parts.append("paused")
-        } else if group.state == .selfManaged {
-            parts.append("not checked by mcpock")
-        } else if let checked = group.lastChecked {
-            parts.append("checked " + PanelText.ago(checked, now: now))
-        } else {
-            parts.append("not checked yet")
-        }
+        if checked, let line = checkedWords(for: group, now: now) { parts.append(line) }
         if group.state == .healthy, let note = slowStartNote(group.slowStartSeconds) {
             parts.append(note)
         }
         return parts.joined(separator: " \u{00B7} ")
+    }
+
+    /// "checked just now", "paused", "not checked by mcpock", "not checked yet".
+    static func checkedWords(for group: ServerGroup, now: Date) -> String? {
+        if group.state == .paused { return "paused" }
+        if group.state == .selfManaged { return "not checked by mcpock" }
+        if let checked = group.lastChecked { return "checked " + PanelText.ago(checked, now: now) }
+        return "not checked yet"
+    }
+
+    /// The card's bottom row: "Checked just now", capitalised.
+    static func checkedLine(for group: ServerGroup, now: Date) -> String {
+        let words = checkedWords(for: group, now: now) ?? ""
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     /// The card's second line (1.19): a server's calls across every agent's

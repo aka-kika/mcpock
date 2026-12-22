@@ -97,10 +97,10 @@ struct MapView: View {
                 AgentBadgeView(badge: AgentBadge.forLabel(agent.badgeLabel), theme: theme, size: 13)
                     .frame(width: MapLayout.agentBadge, height: MapLayout.agentBadge)
                     .background(Circle().fill(theme.fieldFill))
+                    // No colour on an agent (color-60-30-10, 22 Dec 2026): its
+                    // problem lines already carry it. Ink only while pressed.
                     .overlay {
-                        if let color = ring(agent.mark ?? .healthy, needsYou: agent.mark != nil, selected: selected) {
-                            Circle().strokeBorder(color, lineWidth: 1.5)
-                        }
+                        if selected { Circle().strokeBorder(theme.textPrimary, lineWidth: 1.5) }
                     }
             }
             .frame(width: width, height: MapLayout.agentBadge, alignment: .trailing)
@@ -190,7 +190,7 @@ struct MapView: View {
         }()
         let dimmed = lit != nil && !selected && !(group?.squares.contains { lit?.squares.contains($0) == true } ?? false)
         return Button { select(selected ? nil : target) } label: {
-            HStack(spacing: 3) {
+            HStack(spacing: 4) {
                 Image(systemName: symbol)
                     .font(.system(size: 9, weight: .light))
                 Text(label.title)
