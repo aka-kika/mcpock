@@ -10,6 +10,8 @@ struct SettingsGeneralPane: View {
     /// The app's single health monitor.
     var monitor: HealthMonitor?
     let theme: ThemeColors
+    /// The look `theme` was made for: the menu bar preview draws in it.
+    let scheme: ColorScheme
 
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
     @AppStorage(AppPreferences.showScrollBarsKey, store: AppPreferences.store) private var showScrollBars = false
@@ -69,6 +71,13 @@ struct SettingsGeneralPane: View {
     /// The value text's font: a row's value, with fixed-width digits.
     static let valueFont = Tokens.valueNSFont
 
+    /// The menu bar item as it is now, drawn in Settings' own look.
+    static func menuBarPreview(_ monitor: HealthMonitor?, shows: MenuBarShows, asksYou: Bool, scheme: ColorScheme) -> NSImage {
+        let kind = monitor.map { StatusBadgeKind.forAggregate($0.aggregate) } ?? .none
+        let text = monitor.flatMap { shows.text(for: $0.visibleGroups, others: $0.otherNeedsYou) }
+        return StatusIconView.image(for: kind, asksYou: asksYou, text: text, dark: scheme == .dark)
+    }
+
     static func valueTextWidth(_ text: String) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: valueFont]).width
     }
@@ -98,15 +107,17 @@ struct SettingsGeneralPane: View {
                 SettingsSwitchRow(title: Self.scrollBarsTitle, theme: theme, isOn: $showScrollBars)
             }
             SettingsGroup(theme: theme) {
-                // What the menu bar item shows, with a sample of it (1.21,
-                // Kika's pick).
+                // What the menu bar item shows, with a preview: the real one, not
+                // a made-up sample (Kika, 23 Dec 2026: a blue dot here, a red
+                // one in the menu bar).
                 SettingsRow(title: MenuBarShows.settingTitle, theme: theme) {
                     HStack(spacing: 8) {
-                        Image(nsImage: StatusIconView.image(for: .ring, text: menuBarShows.sampleText))
+                        Image(nsImage: Self.menuBarPreview(monitor, shows: menuBarShows,
+                                                           asksYou: SettingsLauncher.asks?.hasWaiting ?? false, scheme: scheme))
                             .padding(.horizontal, 8)
                             .frame(height: 22)
                             .background { Capsule().fill(theme.fieldFill) }
-                            .help(MenuBarShows.sampleHelp)
+                            .help(MenuBarShows.previewHelp)
                             .accessibilityHidden(true)
                         NeutralSegments(
                             options: MenuBarShows.allCases.map { ($0.rawValue, $0.title) },

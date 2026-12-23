@@ -253,6 +253,7 @@ struct MCPockApp: App {
             let asks = AskCenter()
             _askCenter = State(initialValue: asks)
             panel.asks = asks
+            SettingsLauncher.asks = asks
             monitor.askRecords = { [weak asks] in asks?.records ?? [] }
             asks.onChange = { [weak monitor] in monitor?.asksChanged() }
             asks.onNew = { AskNotifier.shared.post($0) }

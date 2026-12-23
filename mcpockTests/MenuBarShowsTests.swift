@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import mcpock
 
@@ -64,10 +65,72 @@ final class MenuBarShowsTests: XCTestCase {
         XCTAssertNil(MenuBarShows.fine.text(for: [group("u", .unknown)]), "right after launch: the icon alone")
     }
 
-    func testTheSampleIsTwoOfSixNeedingHer() {
-        XCTAssertNil(MenuBarShows.icon.sampleText)
-        XCTAssertEqual(MenuBarShows.needsYou.sampleText, MenuBarShows.needsYou.text(for: six))
-        XCTAssertEqual(MenuBarShows.fine.sampleText, MenuBarShows.fine.text(for: six))
+    /// Kika, 23 Dec 2026: the menu bar had a red dot, Settings a blue one. The
+    /// preview is the menu bar item itself: broken is red, needs sign-in is blue, fine has none.
+    func testThePreviewInSettingsIsTheRealIcon() async throws {
+        for (state, hue) in [(HealthState.broken, "red"), (.degraded, "blue"), (.healthy, "none")] {
+            let monitor = HealthMonitor(defaults: defaults)
+            monitor.discover = { [ServerConfig(id: "Code:a", name: "a", source: .code, projectPath: nil, transport: .stdio, command: "a-mcp",
+                                                 args: [], env: [:], url: nil, headers: [:])] }
+            monitor.probe = { _, _ in ProbeResult(state: state == .degraded ? .broken : state, failureReason: state == .healthy ? nil : "Needs authentication (HTTP 401)",
+                                                       tools: [], needsAttention: state == .degraded) }
+            await monitor.reloadConfigs()
+            await monitor.refreshNow(force: true)
+            XCTAssertEqual(monitor.visibleGroups.map(\.state), [state])
+            for scheme in [ColorScheme.light, .dark] {
+                let image = SettingsGeneralPane.menuBarPreview(monitor, shows: .icon, asksYou: false, scheme: scheme)
+                let dot = try Self.pixel(image, at: StatusIconView.badgeCenter)
+                switch hue {
+                case "red": XCTAssertGreaterThan(dot.redComponent, dot.blueComponent + 0.1, "\(scheme)")
+                case "blue": XCTAssertGreaterThan(dot.blueComponent, dot.redComponent + 0.1, "\(scheme)")
+                default: XCTAssertEqual(image.size, StatusIconView.glyphSize, "no dot, no room for one")
+                }
+            }
+            XCTAssertEqual(SettingsGeneralPane.menuBarPreview(monitor, shows: .needsYou, asksYou: false, scheme: .dark).size.width,
+                           StatusIconView.image(for: .none, text: MenuBarShows.needsYou.text(for: monitor.visibleGroups), dark: true).size.width)
+        }
+    }
+
+    /// Kika, 23 Dec 2026: after a theme change the preview was drawn under the
+    /// look before it, white on white. It draws in the look it is given.
+    func testThePreviewDrawsInTheLookItIsGiven() throws {
+        for current in [NSAppearance.Name.aqua, .darkAqua] {
+            for text in [nil, "2"] {
+                var light: NSColor?, dark: NSColor?
+                try XCTUnwrap(NSAppearance(named: current)).performAsCurrentDrawingAppearance {
+                    light = try? Self.glyphColor(StatusIconView.image(for: .none, text: text, dark: false))
+                    dark = try? Self.glyphColor(StatusIconView.image(for: .none, text: text, dark: true))
+                }
+                XCTAssertLessThan(try XCTUnwrap(light).brightnessComponent, 0.3, "dark glyph on a light page")
+                XCTAssertGreaterThan(try XCTUnwrap(dark).brightnessComponent, 0.7, "light glyph on a dark page")
+            }
+        }
+    }
+
+    private static func bitmap(_ image: NSImage) throws -> NSBitmapImageRep {
+        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(image.size.width) * 2, pixelsHigh: Int(image.size.height) * 2,
+                                                 bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                 colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        rep.size = image.size
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(origin: .zero, size: image.size))
+        return rep
+    }
+
+    /// `point` in points from the top left.
+    private static func pixel(_ image: NSImage, at point: NSPoint) throws -> NSColor {
+        let rep = try bitmap(image)
+        guard Int(point.x * 2) < rep.pixelsWide else { return .clear }
+        return try XCTUnwrap(rep.colorAt(x: Int(point.x * 2), y: Int(point.y * 2)))
+    }
+
+    /// The colour of the glyph: the most solid pixel of the image.
+    private static func glyphColor(_ image: NSImage) throws -> NSColor {
+        let rep = try bitmap(image)
+        let all = (0..<rep.pixelsWide).flatMap { x in (0..<rep.pixelsHigh).compactMap { rep.colorAt(x: x, y: $0) } }
+        return try XCTUnwrap(all.max { $0.alphaComponent < $1.alphaComponent })
     }
 
     func testTheMonitorFollowsTheSavedPick() {

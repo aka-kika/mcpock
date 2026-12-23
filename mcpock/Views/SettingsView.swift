@@ -44,7 +44,7 @@ struct SettingsView: View {
     private var pane: some View {
         switch selection.tab {
         case .general:
-            SettingsGeneralPane(monitor: monitor, theme: theme)
+            SettingsGeneralPane(monitor: monitor, theme: theme, scheme: scheme)
         case .agents:
             SettingsAgentsPane(monitor: monitor, theme: theme)
         case .about:

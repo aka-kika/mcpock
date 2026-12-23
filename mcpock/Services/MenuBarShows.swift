@@ -56,16 +56,7 @@ enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// The preview in Settings: a made-up Mac where 2 of 6 servers need her.
-    var sampleText: String? {
-        switch self {
-        case .icon: return nil
-        case .needsYou: return "2"
-        case .fine: return "4/6"
-        }
-    }
-
-    static let sampleHelp = "A sample: 2 of 6 servers need you"
+    static let previewHelp = "What your menu bar shows now"
     static let settingTitle = "Menu bar"
 
     /// VoiceOver, after the icon's own label: ", 2 need you", ", 4 of 6 fine".

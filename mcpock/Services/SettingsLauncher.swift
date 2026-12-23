@@ -21,6 +21,9 @@ enum SettingsLauncher {
     /// The usage counter, so turning Usage on in Settings reads at once.
     static weak var usageStore: UsageStore?
 
+    /// The agents' asks: General's menu bar preview shows their dot too.
+    static weak var asks: AskCenter?
+
     /// Which pane the window shows. Kept here, not in the view, so `open(tab:)`
     /// can switch a window that is already open and a reopened window keeps
     /// its last pane.

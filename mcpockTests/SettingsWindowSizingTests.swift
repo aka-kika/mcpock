@@ -60,7 +60,7 @@ final class SettingsWindowSizingTests: XCTestCase {
     /// document with the visible area.
     func testGeneralPaneFitsWithoutScrolling() throws {
         let available = SettingsMetrics.paneHeight
-        let pane = SettingsGeneralPane(monitor: nil, theme: ThemeColors.resolve(.dark))
+        let pane = SettingsGeneralPane(monitor: nil, theme: ThemeColors.resolve(.dark), scheme: .dark)
             .frame(width: SettingsMetrics.width, height: available)
         let hosting = NSHostingView(rootView: pane)
         hosting.frame = NSRect(x: 0, y: 0, width: SettingsMetrics.width, height: available)
