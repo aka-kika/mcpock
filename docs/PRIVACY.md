@@ -9,7 +9,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   what the config holds, keys included, readable only by you), then replaces
   the file in one step. It uses the agent's own way: Claude Code's blocked
   list, the `enabled` line in Codex, Grok, Goose, Hermes (its profiles too)
-  and OpenCode, the `disabled` line in Cline. Claude Desktop, Cursor, VS Code
+  and OpenCode, the `disabled` line in Cline. Claude Desktop, Grok Build, VS Code
   and Windsurf have none, and an app that rewrites its own file can drop
   what it does not know (Claude Desktop does), so for these four the entry
   waits in `~/Library/Application Support/mcpock/parked/` (readable only by
@@ -19,7 +19,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   Hermes, `available_tools` in Goose, a deny rule in OpenCode. Nothing is
   deleted, and agents can't flip a switch: they can only ask, and your Yes
   goes through the same sheet.
-- **The tool filter, for agents that can't hide single tools.** Cursor, Claude
+- **The tool filter, for agents that can't hide single tools.** Grok Build, Claude
   Desktop, VS Code, Cline and Windsurf have no setting for that. If you press
   **Set up** on a server's card, mcpock changes that server's entry in the
   agent's file, through the same sheet and backup: the entry then starts
@@ -64,7 +64,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   projects switched one off from `~/.claude.json`. It never changes a
   connector.
 - **Agents managed online are names you type.** For Grok web, ChatGPT,
-  Cursor cloud, Gemini and the Muse app, mcpock does not sign in to them,
+  Grok Build web, Gemini and the Muse app, mcpock does not sign in to them,
   read them or check them; the server names shown are the ones you typed in
   Settings. Only an address you typed after a name is asked whether it
   answers.
@@ -102,7 +102,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   agent, the server name, the tool name and the day, in `~/Library/Application
   Support/mcpock/usage.json`, plus what it needs to never count a call twice:
   for each history file a hashed key, how far it has read and the time of the
-  newest call it counted, and for Cursor the record keys of recent calls with
+  newest call it counted, and for Cursor (now Grok Build) the record keys of recent calls with
   their times. Never a message, an argument, a result or a file path.
   On a new install they are off until you turn on **Usage counts** in
   Settings > General. An install from before 1.13, when counting was the

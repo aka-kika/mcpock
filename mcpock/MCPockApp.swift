@@ -145,6 +145,7 @@ struct MCPockApp: App {
         monitor.toolUsage = { [weak usageStore] server, window in
             usageStore?.toolUsage(server: server, window: window)
         }
+        monitor.uncountedAgents = { [weak usageStore] group in usageStore?.uncountedAgents(of: group) ?? [] }
         usageStore.onCountsChanged = { [weak monitor] in monitor?.usageCountsChanged() }
         // The widgets' calls strip and most used servers (22 Dec 2026).
         monitor.widgetCalls = { [weak usageStore] groups in

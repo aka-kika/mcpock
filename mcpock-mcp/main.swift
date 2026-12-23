@@ -27,6 +27,7 @@ if CommandLine.arguments.contains("--help") || CommandLine.arguments.contains("-
         Add it to an agent's MCP config as a stdio server with this file's path as the command.
         Tools: mcpock_status, mcpock_problems, mcpock_server, mcpock_switches (read only), and
         mcpock_ask (asks the user in mcpock; changes nothing on its own).
+        Skill: setup, the first-time walk through mcpock (say "set up mcpock").
         Reads: \(statusURL.path)
         """)
     exit(0)

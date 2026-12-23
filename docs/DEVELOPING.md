@@ -73,6 +73,7 @@ mcpock/                 The app
 mcpock-mcp/             The MCP helper (main.swift)
 mcpockWidgets/          The desktop widget (one, in three sizes)
 Shared/                 Code compiled into both app and helper
+skills/setup/SKILL.md   The first-time setup skill the helper serves over MCP
 mcpockTests/            Unit tests
 project.yml             XcodeGen spec (source of truth for the Xcode project)
 scripts/ci.sh           Local CI: generate, build, test

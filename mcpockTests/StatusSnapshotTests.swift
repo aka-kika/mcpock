@@ -102,6 +102,13 @@ final class StatusSnapshotTests: XCTestCase {
                                       toolUsage: usage, usageWindow: .thirtyDays)
         XCTAssertEqual(on.usageWindow, "30 days")
         XCTAssertEqual(on.servers.first { $0.name == "waypoint" }?.toolCalls?.map(\.calls), [7])
+        XCTAssertNil(on.servers.first { $0.name == "waypoint" }?.uncountedAgents)
+        let partly = StatusSnapshot.build(servers: fixture(), isHidden: { _ in false }, isPinned: { _ in false },
+                                          checking: false, firstCheckDone: true, interval: .fifteenMinutes, now: now,
+                                          toolUsage: usage, uncountedAgents: { $0.name == "waypoint" ? ["Claude Desktop"] : [] },
+                                          usageWindow: .thirtyDays)
+        XCTAssertEqual(partly.servers.first { $0.name == "waypoint" }?.uncountedAgents, ["Claude Desktop"])
+        XCTAssertTrue(partly.servers.filter { $0.name != "waypoint" }.allSatisfy { $0.uncountedAgents == nil }, "none: left out")
         let off = StatusSnapshot.build(servers: fixture(), isHidden: { _ in false }, isPinned: { _ in false },
                                        checking: false, firstCheckDone: true, interval: .fifteenMinutes, now: now,
                                        toolUsage: usage, usageWindow: .off)
@@ -128,7 +135,7 @@ final class StatusSnapshotTests: XCTestCase {
         XCTAssertEqual(firecrawl.status, "broken")
         XCTAssertTrue(firecrawl.needsAttention)
         XCTAssertEqual(firecrawl.configPaths, ["/Users/k/.cursor/mcp.json"])
-        XCTAssertEqual(firecrawl.agents, ["Cursor"])
+        XCTAssertEqual(firecrawl.agents, ["Grok Build"])
         XCTAssertEqual(firecrawl.sources.first?.envNames, ["FIRECRAWL_API_KEY"])
         XCTAssertEqual(firecrawl.sources.first?.target, "npx -y firecrawl-mcp --api-key \(SecretMask.dots)")
 
@@ -141,7 +148,7 @@ final class StatusSnapshotTests: XCTestCase {
         XCTAssertEqual(waypoint.status, "set up differently")
         XCTAssertTrue(waypoint.pinned)
         XCTAssertEqual(waypoint.sources.filter(\.differs).map(\.agent), ["Grok"])
-        XCTAssertEqual(waypoint.differs, "Grok points at a different command than Cursor and Goose.")
+        XCTAssertEqual(waypoint.differs, "Grok points at a different command than Grok Build and Goose.")
         XCTAssertEqual(waypoint.tools, ["waypoint_search"])
 
         XCTAssertEqual(status.servers.first { $0.name == "quiet" }?.status, "paused")
@@ -244,7 +251,7 @@ final class StatusSnapshotTests: XCTestCase {
         // the Agents tab itself would build from the same groups.
         let status = build()
         let agents = try XCTUnwrap(status.perAgent)
-        let cursor = try XCTUnwrap(agents.first { $0.name == "Cursor" })
+        let cursor = try XCTUnwrap(agents.first { $0.name == "Grok Build" })
         // Cursor declares firecrawl (broken), waypoint (fine), old (broken, hidden
         // but back while broken) and quiet (paused and hidden: left out, as
         // the Agents tab leaves it out).

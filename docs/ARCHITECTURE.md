@@ -89,14 +89,14 @@ The one place mcpock changes another app's file, and only on her click.
 
 | File | Role |
 |------|------|
-| `Services/Switch/ServerSwitch.swift` | `SwitchMechanism`: how each agent says off (Claude Code's `deniedMcpServers` in `~/.claude/settings.json`, never `~/.claude.json`; `enabled` in TOML and YAML; OpenCode's two shapes; `.parkOutside` for Claude Desktop and Cursor; `.park`, under `_mcpock_disabled` in the same file, is kept for entries already parked that way and used by no agent). `edited` returns the new text, `verify` checks it is the old one with exactly that change (JSON compared as data, TOML and YAML line by line and through the readers) |
-| `Services/Switch/ParkedStore.swift` | Claude Desktop rewrites its config at launch and drops keys it does not know (seen with the real app, 2026-11-10), and a logged-in Cursor may rewrite `mcp.json` too, so their switched-off entries are moved, as written, into `~/Library/Application Support/mcpock/parked/<agent>.json` (0600) and back on Turn On. The store is written before the config loses the entry and cleaned after it has it again; discovery lists what is in it as turned off The store also keeps the names of the entry's neighbours (`Place`), and Turn On puts it back between them with `JSONSpanEditor.insertMember(after:before:)`: the same place, the same bytes. A store from before 1.18 has no place and the entry goes last. |
-| 1.18 additions | `SwitchMechanism.jsonDisabled`: Cline's own `"disabled": true` under `mcpServers.<name>`. `.parkOutside(key:)` now names the object the servers sit in: `mcpServers` for Claude Desktop, Cursor and Windsurf, `servers` for VS Code (its schema allows no unknown key, so nothing may wait inside that file). A Hermes profile's `config.yaml` (a scan-found file) is switched like Hermes's own, never while it still waits for her OK. `ClaudeProjectOff.swift` reads which Claude Code projects switched a server off (`disabledMcpServers`), for the card's "Off in one project" line: read only. `JSONSpanEditor.removeMember` keeps the comments around an entry it takes out. |
+| `Services/Switch/ServerSwitch.swift` | `SwitchMechanism`: how each agent says off (Claude Code's `deniedMcpServers` in `~/.claude/settings.json`, never `~/.claude.json`; `enabled` in TOML and YAML; OpenCode's two shapes; `.parkOutside` for Claude Desktop and Grok Build; `.park`, under `_mcpock_disabled` in the same file, is kept for entries already parked that way and used by no agent). `edited` returns the new text, `verify` checks it is the old one with exactly that change (JSON compared as data, TOML and YAML line by line and through the readers) |
+| `Services/Switch/ParkedStore.swift` | Claude Desktop rewrites its config at launch and drops keys it does not know (seen with the real app, 2026-11-10), and a logged-in Grok Build may rewrite `mcp.json` too, so their switched-off entries are moved, as written, into `~/Library/Application Support/mcpock/parked/<agent>.json` (0600) and back on Turn On. The store is written before the config loses the entry and cleaned after it has it again; discovery lists what is in it as turned off The store also keeps the names of the entry's neighbours (`Place`), and Turn On puts it back between them with `JSONSpanEditor.insertMember(after:before:)`: the same place, the same bytes. A store from before 1.18 has no place and the entry goes last. |
+| 1.18 additions | `SwitchMechanism.jsonDisabled`: Cline's own `"disabled": true` under `mcpServers.<name>`. `.parkOutside(key:)` now names the object the servers sit in: `mcpServers` for Claude Desktop, Grok Build and Windsurf, `servers` for VS Code (its schema allows no unknown key, so nothing may wait inside that file). A Hermes profile's `config.yaml` (a scan-found file) is switched like Hermes's own, never while it still waits for her OK. `ClaudeProjectOff.swift` reads which Claude Code projects switched a server off (`disabledMcpServers`), for the card's "Off in one project" line: read only. `JSONSpanEditor.removeMember` keeps the comments around an entry it takes out. |
 | `Services/Switch/JSONSpanEditor.swift` | Span-level JSON / JSONC edits: one member or element in or out, every other character kept (comments, order, indentation) |
 | `Services/Switch/LineSwitch.swift` | `TOMLSwitch`, `YAMLSwitch`: one line changed or added; a layout they can't change safely returns nil, never a guess |
 | `Services/Switch/SwitchPlan.swift` | `SwitchPlanner` builds a `SwitchPlan` (per file: plain words, when it counts, masked changed lines) without writing; `SwitchWriter` checks the file is still what the sheet showed, copies it to `backups/` (0600, newest 60), writes a temp file beside it and renames. A symlinked config is written where it really is. While hosting tests only the temporary folder may be written |
 | `HealthMonitor.switchPlan` / `applySwitch`, `PanelState.askSwitch` / `confirmSwitch` | A flip opens the sheet (`SwitchSheet` in `DetailCardView`, in place of the card's details); only its button writes. Off in demo mode (`switchesEnabled`) |
-| `HealthState.off`, `PanelSection.Kind.turnedOff` | A declaration switched off is listed and never started; a row off in every agent sits in the Turned off fold (`TurnedOffFold`), a row off in some says "Off in Cursor" |
+| `HealthState.off`, `PanelSection.Kind.turnedOff` | A declaration switched off is listed and never started; a row off in every agent sits in the Turned off fold (`TurnedOffFold`), a row off in some says "Off in Grok Build" |
 
 ### Probing
 
@@ -179,7 +179,7 @@ Same sheet, writer, backups and checks as the server switch; only the edits are 
 
 ### The tool filter (1.18)
 
-For agents with no setting for hiding single tools (Cursor, Claude Desktop, VS Code, Cline, Windsurf). A third write, through the same sheet, writer, backups and checks.
+For agents with no setting for hiding single tools (Grok Build, Claude Desktop, VS Code, Cline, Windsurf). A third write, through the same sheet, writer, backups and checks.
 
 | File | Role |
 |------|------|
@@ -195,7 +195,7 @@ For agents with no setting for hiding single tools (Cursor, Claude Desktop, VS C
 | File | Role |
 |------|------|
 | `Services/ClaudeConnectors.swift` | The Claude account's connectors, as Claude Code lists them: `claude mcp list` parsed for the `claude.ai …` lines (name, host only, state), off by default. Asked when the panel opens and the last ask is older than 30 minutes (the time and the list are saved), on Refresh, and never while mcpock's own check runs. Never written |
-| `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Cursor cloud, Gemini, Muse): a row per product with an agent on this Mac (or, for Muse, its app or folder), a link, and the server names she typed. Nothing is read. A name typed with its address (`bridge https://…`) is a row of its own, asked like any remote server with no key (`ManagedOnline.check`): it answers, or not; a 401 or 403 counts as answering. Asked when the panel opens (every 30 minutes at most) and on Refresh; only the host is shown |
+| `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Grok Build web, Gemini, Muse): a row per product with an agent on this Mac (or, for Muse, its app or folder), a link, and the server names she typed. Nothing is read. A name typed with its address (`bridge https://…`) is a row of its own, asked like any remote server with no key (`ManagedOnline.check`): it answers, or not; a 401 or 403 counts as answering. Asked when the panel opens (every 30 minutes at most) and on Refresh; only the host is shown |
 | `Views/AccountSectionsView.swift` | The two sections under the agents |
 
 ### Asks from agents (1.16)
@@ -217,7 +217,7 @@ For agents with no setting for hiding single tools (Cursor, Claude Desktop, VS C
 | `Services/Usage/UsageReaders.swift` | `UsageReaders.all`: the readers in use |
 | `Services/Usage/ClaudeCodeUsageReader.swift` | `~/.claude/projects/**/*.jsonl`, `mcp__<server>__<tool>`, byte offsets per file |
 | `Services/Usage/GrokUsageReader.swift` | `~/.grok/sessions/*/*/events.jsonl`, `mcp_tool_call_started` (server and tool already split) |
-| `Services/Usage/CursorUsageReader.swift` | Cursor's `state.vscdb` (SQLite, read-only), `cursorDiskKV` bubbles with `toolFormerData.name` `mcp-<server>-<tool>`, terminal statuses only, last rowid |
+| `Services/Usage/CursorUsageReader.swift` (the label in code and in stored files stays `Cursor`; `AgentBadge.displayNames` shows it as Grok Build) | Cursor's `state.vscdb` (SQLite, read-only; Grok Build moved its chats elsewhere, then `hasRecord` is false and its calls are "not known"), `cursorDiskKV` bubbles with `toolFormerData.name` `mcp-<server>-<tool>`, terminal statuses only, last rowid |
 | `Services/Usage/HermesUsageReader.swift` | `~/.hermes/state.db` and each profile's own (`role = 'tool'` rows named `mcp_…`), profiles reported as "Hermes · <name>" |
 
 Where every other agent keeps its calls: [USAGE-SOURCES.md](USAGE-SOURCES.md).
@@ -243,7 +243,8 @@ the snapshot's `agents`, for the status file and older widgets.
 |------|------|
 | `mcpock-mcp/main.swift` | stdin loop: one JSON-RPC line in, at most one out |
 | `Shared/MCPockStatus.swift` | The status file's model (schema 1). Compiled into the app and the helper |
-| `Shared/MCPStatusServer.swift` | `initialize`, `ping`, `tools/list`, `tools/call`, empty resources/prompts; and the same without a handshake (spec 2026-07-28): `server/discover`, requests with their version in `_meta`, results with `resultType`, the server's name and, on lists, `ttlMs` and `cacheScope` |
+| `Shared/MCPStatusServer.swift` | `initialize`, `ping`, `tools/list`, `tools/call`, the setup skill (`skills/list`, `skills/get`, `resources/list`, `resources/read`), empty prompts; and the same without a handshake (spec 2026-07-28): `server/discover`, requests with their version in `_meta`, results with `resultType`, the server's name and, on lists, `ttlMs` and `cacheScope` |
+| `Shared/SetupSkill.swift` | The first-time setup skill, served as the MCP Skills extension says (SEP-2640, `io.modelcontextprotocol/skills`). The text is `skills/setup/SKILL.md`, bundled at `Contents/Resources/skills/setup/SKILL.md`, found from the helper's own path and read once at start, so an update of the app never changes it under an open session. With no file there the server doesn't mention skills |
 | `Shared/StatusReport.swift` | The text answers of `mcpock_status`, `mcpock_problems`, `mcpock_server` and `mcpock_switches` (1.14: what is off, and where; 1.16: tool calls, asks), and `mcpock_ask`'s checks and answer, including "isn't running" and "results are old" |
 
 The helper also compiles `MCPJSONRPC.swift` and `Models.swift` from the app
@@ -452,7 +453,7 @@ is replayed or deleted.
 21. **Usage readers only read, and keep three facts.** Agent, server, date:
     never arguments, results or chat text. SQLite stores open read-only
     (never a write, never a WAL checkpoint). `UsageTests` and each reader's tests.
-22. **Usage starts after discovery.** Cursor and Hermes split call names
+22. **Usage starts after discovery.** Grok Build and Hermes split call names
     against the known server names, and a cursor never goes back, so
     `MCPockApp` starts `UsageStore` only once `monitor.groups` has names.
 23. **Settings copy before anything reads defaults** (`MCPockApp.init`,

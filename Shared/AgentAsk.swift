@@ -62,7 +62,7 @@ struct AgentAsk: Codable, Equatable, Sendable {
         let key = raw.lowercased().filter { $0.isLetter || $0.isNumber }
         let known: [String: String] = [
             "claudecode": "Claude Code", "claudeai": "Claude Desktop", "claudedesktop": "Claude Desktop",
-            "cursor": "Cursor", "codex": "Codex", "codexmcpclient": "Codex", "grok": "Grok", "grokcli": "Grok",
+            "cursor": "Grok Build", "cursorvscode": "Grok Build", "grokbuild": "Grok Build", "codex": "Codex", "codexmcpclient": "Codex", "grok": "Grok", "grokcli": "Grok", "grokshell": "Grok",
             "goose": "Goose", "hermes": "Hermes", "opencode": "OpenCode", "vscode": "VS Code",
             "visualstudiocode": "VS Code", "windsurf": "Windsurf", "gemini": "Gemini CLI", "geminicli": "Gemini CLI",
             "muse": "Muse Code", "musecode": "Muse Code",

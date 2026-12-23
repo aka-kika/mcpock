@@ -17,7 +17,7 @@ product decision before implementation — the app is intentionally small.
 mcpock is **not in the MCP data path.** On each check it spawns each server *itself*
 (`StdioProbe` / `HTTPProbe`), runs its own `initialize` + `tools/list` handshake,
 then tears the process down (see [ARCHITECTURE.md §3](ARCHITECTURE.md)). It never
-forwards or observes the real Claude Code / Cursor / Claude Desktop → server
+forwards or observes the real Claude Code / Grok Build / Claude Desktop → server
 traffic. So real tool **invocations**, their latency, and their token usage are
 invisible from where it sits today.
 
@@ -30,7 +30,7 @@ would be a different product.
 |-----|---------------------|-----|
 | **Which leak tokens** | Yes, now | mcpock already fetches `tools/list` and **discards the schemas** (`MCPJSONRPC.parseTools` keeps only name + description). The serialized size of names + descriptions + `inputSchema` is the *fixed context cost* each server injects into every request — the dominant real-world token leak (a many-tool server with fat schemas silently eats the context budget on every call). |
 | **Which are slow** | Partial | It can time its own handshake (responsiveness / cold-start), but not real per-call latency under real payloads. Probes currently record no duration. |
-| **Which are actually used** | Built in 1.7 (counts) | Read-only readers of each agent's own history: Claude Code transcripts (`~/.claude/projects/**/*.jsonl`), Grok, Cursor and Hermes (`Services/Usage/`, see [ARCHITECTURE.md](ARCHITECTURE.md)). They count calls per agent and server; no arguments, results, latency or tokens. |
+| **Which are actually used** | Built in 1.7 (counts) | Read-only readers of each agent's own history: Claude Code transcripts (`~/.claude/projects/**/*.jsonl`), Grok, Cursor (before it became Grok Build) and Hermes (`Services/Usage/`, see [ARCHITECTURE.md](ARCHITECTURE.md)). They count calls per agent and server; no arguments, results, latency or tokens. |
 | **Which hallucinate** | Never | Hallucination is an LLM-output property, not an MCP-server signal. MCP carries nothing to measure it. Claiming it would be dishonest. |
 
 ## Recommendation
@@ -54,7 +54,7 @@ of the same `~/` surfaces). Ranked by fit:
    and the `AppPreferences` / UserDefaults idiom — no new dependency.
 2. **Fits with effort (still read-only) — usage from transcripts.** Built in 1.7
    as counts only: readers parse each agent's own history (Claude Code, Grok,
-   Cursor, Hermes) for how often each agent called each server, shown as 7-day,
+   Cursor before it became Grok Build, Hermes) for how often each agent called each server, shown as 7-day,
    30-day or all-time counts. This is where **"which tools are actually used"**
    truly comes from. Error rates, result sizes and real latency / tokens per tool
    are not built.

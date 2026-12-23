@@ -54,12 +54,12 @@ extension MCPockWidgetSnapshot {
         problemCount: 2,
         fineCount: 44,
         problems: [
-            .init(name: "firecrawl", status: "not answering", isBroken: true, agents: ["Claude Code", "Cursor"]),
-            .init(name: "figma", status: "needs sign-in", isBroken: false, agents: ["Cursor"]),
+            .init(name: "firecrawl", status: "not answering", isBroken: true, agents: ["Claude Code", "Grok Build"]),
+            .init(name: "figma", status: "needs sign-in", isBroken: false, agents: ["Grok Build"]),
         ],
         agents: [
             .init(name: "Claude Code", logo: "agent-claudecode", serverCount: 14, problemCount: 1, fineCount: 13, brokenCount: 1),
-            .init(name: "Cursor", logo: "agent-cursor", serverCount: 9, problemCount: 2, fineCount: 7, brokenCount: 1),
+            .init(name: "Grok Build", logo: "agent-cursor", serverCount: 9, problemCount: 2, fineCount: 7, brokenCount: 1),
             .init(name: "Goose", logo: "agent-goose", serverCount: 12, problemCount: 0, fineCount: 9, offCount: 3),
             .init(name: "Grok", logo: "agent-grok", serverCount: 10, problemCount: 0, fineCount: 10),
             .init(name: "Hermes", logo: "agent-hermesagent", serverCount: 15, problemCount: 0, fineCount: 15),

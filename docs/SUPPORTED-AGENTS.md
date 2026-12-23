@@ -17,7 +17,7 @@ change asks again.
 |-------|-------------|--------|
 | Claude Code | `~/.claude.json` (global and per-project servers), and `.mcp.json` files the scan finds, but only inside `~/.config`, `~/Library/Application Support` or a hidden folder in your home folder, not in ordinary project folders (only the servers you approved in Claude Code) | JSON |
 | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` | JSON |
-| Cursor | `~/.cursor/mcp.json` | JSON |
+| Grok Build (the desktop app, it was Cursor) | `~/.cursor/mcp.json` | JSON |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` | JSON |
 | Devin Desktop | `~/.config/devin/mcp_config.json` (read only for now) | JSON |
 | Antigravity | `~/.gemini/config/mcp_config.json` | JSON |

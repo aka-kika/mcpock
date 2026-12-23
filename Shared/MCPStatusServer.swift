@@ -31,6 +31,8 @@ struct MCPStatusServer {
         mcpock is a macOS menu bar app that checks the MCP servers the user's agents use. \
         Call mcpock_problems when the user says "check my mcpock" (or asks what is wrong with their \
         MCP servers), then tell the user what it reports and ask before changing any config file. \
+        When the user says "set up mcpock", follow this server's setup skill (\(SetupSkill.uri), read with \
+        resources/read). If you cannot read it: mcpock_status, then mcpock_problems, one step at a time. \
         mcpock changes a config only when the user flips a switch or presses Connect in the app. Only the user turns servers on or \
         off, or hides single tools, there; do not edit a config unless the user says yes. To suggest hiding or \
         showing a tool, or turning a server off or on, call mcpock_ask with a short reason: it changes nothing, \
@@ -54,6 +56,8 @@ struct MCPStatusServer {
     /// Where `mcpock_ask` leaves requests; tests point it at a temp folder.
     var askFolder: URL = AskBox.directory()
     var newID: () -> String = { UUID().uuidString }
+    /// How an agent walks the user through mcpock the first time.
+    var skill: SetupSkill? = SetupSkill.bundled()
     let session = Session()
 
     /// Handle one line. Returns the response line (no trailing newline), or nil
@@ -89,7 +93,7 @@ struct MCPStatusServer {
                 ?? Self.handshakeVersions[0]
             return encode(result: [
                 "protocolVersion": version,
-                "capabilities": ["tools": ["listChanged": false]],
+                "capabilities": capabilities(tools: ["listChanged": false]),
                 "serverInfo": ["name": Self.serverName, "title": "mcpock", "version": self.version],
                 "instructions": Self.instructions,
             ], id: id)
@@ -105,12 +109,39 @@ struct MCPStatusServer {
             }
             return encode(result: ["content": [["type": "text", "text": text]], "isError": false], id: id)
         case "resources/list":
-            return encode(result: ["resources": [Any]()], id: id)
+            return encode(result: ["resources": skill.map { [$0.resource] } ?? []], id: id)
         case "prompts/list":
             return encode(result: ["prompts": [Any]()], id: id)
         default:
-            return encode(error: -32601, message: "Method not found: \(method)", id: id)
+            return skillAnswer(method, params: params, id: id)
+                ?? encode(error: -32601, message: "Method not found: \(method)", id: id)
         }
+    }
+
+    /// The Skills extension (SEP-2640), the same with and without a
+    /// handshake: `skills/list`, `skills/get` and `resources/read`. Nil for
+    /// another method, and for all three in a build with no skill inside.
+    private func skillAnswer(_ method: String, params: [String: Any], id: Any) -> String? {
+        guard let skill else { return nil }
+        let asked = params["uri"] as? String ?? ""
+        switch method {
+        case "skills/list":
+            return encode(result: complete(["skills": [skill.entry]], cached: true), id: id)
+        case "skills/get":
+            guard asked == SetupSkill.uri else { return encode(error: -32602, message: "Unknown skill: \(asked)", id: id) }
+            return encode(result: complete(["skill": skill.entry], cached: true), id: id)
+        case "resources/read":
+            guard asked == SetupSkill.uri else { return encode(error: -32602, message: "Unknown resource: \(asked)", id: id) }
+            return encode(result: complete(["contents": [skill.contents]], cached: true), id: id)
+        default:
+            return nil
+        }
+    }
+
+    /// What this server can do. The skill is declared only when it is there.
+    private func capabilities(tools: [String: Any]) -> [String: Any] {
+        guard skill != nil else { return ["tools": tools] }
+        return ["tools": tools, "resources": [String: Any](), "extensions": [SetupSkill.extensionKey: [String: Any]()]]
     }
 
     /// One request from a client with no handshake. The same tools and the
@@ -135,7 +166,7 @@ struct MCPStatusServer {
         case "server/discover":
             return encode(result: complete([
                 "supportedVersions": Self.supportedVersions,
-                "capabilities": ["tools": [String: Any]()],
+                "capabilities": capabilities(tools: [:]),
                 "instructions": Self.instructions,
             ], cached: true), id: id)
         case "tools/list":
@@ -148,11 +179,12 @@ struct MCPStatusServer {
             }
             return encode(result: complete(["content": [["type": "text", "text": text]], "isError": false]), id: id)
         case "resources/list":
-            return encode(result: complete(["resources": [Any]()], cached: true), id: id)
+            return encode(result: complete(["resources": skill.map { [$0.resource] } ?? []], cached: true), id: id)
         case "prompts/list":
             return encode(result: complete(["prompts": [Any]()], cached: true), id: id)
         default:
-            return encode(error: -32601, message: "Method not found: \(method)", id: id)
+            return skillAnswer(method, params: params, id: id)
+                ?? encode(error: -32601, message: "Method not found: \(method)", id: id)
         }
     }
 
@@ -226,7 +258,8 @@ struct MCPStatusServer {
         tool("mcpock_status",
              title: "mcpock summary",
              description: "Counts from mcpock: how many MCP servers are fine, broken, slow, waiting for a sign-in "
-                + "or set up differently across agents, and when mcpock last checked."),
+                + "or set up differently across agents, and when mcpock last checked. Also which agents can ask "
+                + "mcpock, and the biggest tool lists with how many of their tools were not used."),
         tool("mcpock_problems",
              title: "mcpock problems",
              description: "Every MCP server that needs attention (broken, slow, needs sign-in, set up differently) "

@@ -109,9 +109,9 @@ final class SettingsPanesTests: XCTestCase {
             group("feed", sources: [("Continue", "/u/.continue/config.json")]),
         ]
         let rows = rows(groups, hosts: ["claude-code", "cursor", "goose"], targets: ["Cline", "aka", "Other agents"])
-        XCTAssertEqual(rows.map(\.name), ["Claude Code", "Cline", "Continue", "Cursor", "Goose", "aka", "Other agents"],
+        XCTAssertEqual(rows.map(\.name), ["Claude Code", "Cline", "Continue", "Goose", "Grok Build", "aka", "Other agents"],
                        "found or only installed, once each; aka and Other agents last")
-        XCTAssertEqual(rows.map { $0.host?.id }, ["claude-code", nil, nil, "cursor", "goose", nil, nil])
+        XCTAssertEqual(rows.map { $0.host?.id }, ["claude-code", nil, nil, "goose", "cursor", nil, nil])
         XCTAssertEqual(rows.filter { $0.target != nil }.map(\.name), ["Cline", "aka", "Other agents"])
     }
 
@@ -122,7 +122,7 @@ final class SettingsPanesTests: XCTestCase {
         ]
         let lines = Dictionary(uniqueKeysWithValues: rows(groups, empty: ["Grok Bot"], hosts: ["codex"])
             .map { ($0.name, SettingsAgentsPane.line($0)) })
-        XCTAssertEqual(lines["Cursor"], "2 servers · /u/.cursor/mcp.json")
+        XCTAssertEqual(lines["Grok Build"], "2 servers · /u/.cursor/mcp.json")
         XCTAssertEqual(lines["Hermes"], "2 servers · 2 config files")
         XCTAssertEqual(lines["Goose"], "1 server")
         XCTAssertEqual(lines["Codex / ChatGPT desktop"], "No servers yet")

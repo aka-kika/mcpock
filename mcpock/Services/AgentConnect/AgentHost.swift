@@ -18,8 +18,10 @@ struct AgentHost: Identifiable, Sendable {
     enum YAMLStyle: Sendable { case goose, hermes }
 
     var id: String
-    /// The agent as the row shows it; also its badge (`AgentBadge.forLabel`).
+    /// The agent's registry label, also its badge (`AgentBadge.forLabel`).
     var name: String
+    /// Its name in a sentence: short for Codex, the new one for Cursor.
+    var spokenName: String { id == "cursor" ? AgentBadge.displayLabel(name) : name }
     /// The settings file, from the home folder.
     var file: String
     var format: Format
@@ -40,7 +42,8 @@ struct AgentHost: Identifiable, Sendable {
                   format: .json(top: "mcpServers", style: .standard), detect: ["/Applications/Claude.app", "Library/Application Support/Claude"],
                   after: "Quit and open Claude Desktop again."),
         AgentHost(id: "cursor", name: "Cursor", file: ".cursor/mcp.json", format: .json(top: "mcpServers", style: .standard),
-                  detect: ["/Applications/Cursor.app", ".cursor"], after: "Cursor picks it up in its MCP settings."),
+                  detect: ["/Applications/Grok Build.app", "/Applications/Cursor.app", ".cursor"],
+                  after: "Grok Build lists it under Customize."),
         AgentHost(id: "vscode", name: "VS Code", file: "Library/Application Support/Code/User/mcp.json", format: .json(top: "servers", style: .vscode),
                   detect: ["/Applications/Visual Studio Code.app", "Library/Application Support/Code"], after: "Start it in VS Code's MCP list (Copilot agent mode)."),
         AgentHost(id: "windsurf", name: "Windsurf", file: ".codeium/windsurf/mcp_config.json", format: .json(top: "mcpServers", style: .standard),

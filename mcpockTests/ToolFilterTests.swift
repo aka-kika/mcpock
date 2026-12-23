@@ -302,10 +302,10 @@ final class ToolFilterTests: XCTestCase {
 
         // Set up.
         let setUp = filterPlan(setUp: true)
-        XCTAssertEqual(setUp.changes.map(\.agents), [["Cursor"]])
-        XCTAssertEqual(setUp.title, "Let mcpock filter github for Cursor?")
+        XCTAssertEqual(setUp.changes.map(\.agents), [["Grok Build"]])
+        XCTAssertEqual(setUp.title, "Let mcpock filter github for Grok Build?")
         XCTAssertEqual(setUp.confirmTitle, "Use the Filter")
-        XCTAssertEqual(setUp.changes[0].when, "Filtered the next time Cursor opens")
+        XCTAssertEqual(setUp.changes[0].when, "Filtered the next time Grok Build opens")
         XCTAssertFalse(setUp.changes[0].diff.joined().contains("ghp_abcdef"), "the diff never shows a key")
         XCTAssertNil(SwitchWriter.apply(setUp, backups: backups, parked: parked).error)
 
@@ -328,7 +328,7 @@ final class ToolFilterTests: XCTestCase {
         XCTAssertEqual(hide.changes.map(\.path), [hideFile])
         XCTAssertNil(hide.changes[0].before, "the list does not exist until the first tool is hidden")
         XCTAssertEqual(hide.changes[0].what, "Goes on the list mcpock's filter leaves out.")
-        XCTAssertEqual(hide.changes[0].when, "Hidden the next time Cursor lists its tools")
+        XCTAssertEqual(hide.changes[0].when, "Hidden the next time Grok Build lists its tools")
         XCTAssertTrue(hide.skipped.isEmpty)
         XCTAssertNil(SwitchWriter.apply(hide, backups: backups, parked: parked).error)
         XCTAssertEqual(text(".cursor/mcp.json"), configFile, "Cursor's own file is not touched by a tool switch")
@@ -361,7 +361,7 @@ final class ToolFilterTests: XCTestCase {
         XCTAssertNil(CardText.filterNotice(for: group))
         XCTAssertNil(CardText.filteredLine(for: group))
         group.sources = [source("Code", .none), source("Cursor", .available), source("VS Code", .available), source("Cline", .on)]
-        XCTAssertEqual(CardText.filterNotice(for: group), "Cursor and VS Code can't hide single tools. mcpock's filter can.")
+        XCTAssertEqual(CardText.filterNotice(for: group), "Grok Build and VS Code can't hide single tools. mcpock's filter can.")
         XCTAssertEqual(CardText.filteredLine(for: group), "Cline's tools go through mcpock's filter.")
         XCTAssertEqual(CardText.filteredToolNote("2 tools hidden"), "2 tools hidden through mcpock's filter")
         XCTAssertEqual(CardText.filteredToolNote(nil), "Through mcpock's filter")

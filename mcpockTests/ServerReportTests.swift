@@ -62,7 +62,7 @@ final class ServerReportTests: XCTestCase {
         XCTAssertTrue(text.contains("Tools: 7"))
         XCTAssertTrue(text.contains("Last checked: "))
         XCTAssertTrue(text.contains("(1 min ago)"), "the newest check, with its age")
-        XCTAssertTrue(text.contains("- Cursor (stdio, broken, set up differently)\n  config: /Users/k/.cursor/mcp.json"))
+        XCTAssertTrue(text.contains("- Grok Build (stdio, broken, set up differently)\n  config: /Users/k/.cursor/mcp.json"))
         XCTAssertTrue(text.contains("  runs: npx -y firecrawl-mcp --api-key \(SecretMask.dots)"))
         XCTAssertTrue(text.contains("  env: FIRECRAWL_API_KEY (values not shown)"))
         XCTAssertTrue(text.contains("- Claude Code (http, fine, set up differently)\n  config: /Users/k/.claude.json\n  runs: https://api.firecrawl.dev/mcp"))
@@ -85,7 +85,7 @@ final class ServerReportTests: XCTestCase {
         ]
         let text = ServerReport.detailsText(entry(servers, name: "waypoint"), now: now)
         XCTAssertTrue(text.contains("Status: set up differently"))
-        XCTAssertTrue(text.contains("Set up differently: Grok points at a different command than Claude Code and Cursor."))
+        XCTAssertTrue(text.contains("Set up differently: Grok points at a different command than Claude Code and Grok Build."))
         XCTAssertTrue(text.contains("- Grok (stdio, fine, set up differently)"))
         XCTAssertTrue(text.contains("Last checked: not yet"))
     }
@@ -104,7 +104,7 @@ final class ServerReportTests: XCTestCase {
             XCTAssertTrue(prompt.contains(ask), ask)
         }
         XCTAssertTrue(prompt.contains("Server details\nMCP server: firecrawl"))
-        XCTAssertTrue(prompt.contains("Error\n- Cursor:\n  \(StatusReport.untrustedIntro)\n  ```\n  Non-zero exit (1) — Invalid key \(SecretMask.dots)\n  ```"),
+        XCTAssertTrue(prompt.contains("Error\n- Grok Build:\n  \(StatusReport.untrustedIntro)\n  ```\n  Non-zero exit (1) — Invalid key \(SecretMask.dots)\n  ```"),
                       "the error, masked")
         XCTAssertFalse(prompt.contains("mcpock_server"), "no mcpock server set up: not mentioned")
     }
@@ -118,9 +118,9 @@ final class ServerReportTests: XCTestCase {
             ServerSnapshot(config: config("mcpock", agent: "Code", path: "/c2", command: "x")),
         ]
         let agents = ServerReport.mcpockAgents(in: servers)
-        XCTAssertEqual(agents, ["Claude Code", "Cursor"], "by name or by the helper it runs, each agent once")
+        XCTAssertEqual(agents, ["Claude Code", "Grok Build"], "by name or by the helper it runs, each agent once")
         let prompt = ServerReport.askAgentPrompt(entry(servers, name: "firecrawl"), mcpockAgents: agents, now: now)
-        XCTAssertTrue(prompt.contains("\"mcpock\" (set up in Claude Code and Cursor)"))
+        XCTAssertTrue(prompt.contains("\"mcpock\" (set up in Claude Code and Grok Build)"))
         XCTAssertTrue(prompt.contains("call mcpock_server with name \"firecrawl\""))
     }
 

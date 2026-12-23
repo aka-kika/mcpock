@@ -58,7 +58,7 @@ final class AgentSectionsTests: XCTestCase {
         XCTAssertNil(ShortReason.line(for: group("klaviyo", [src("Code")])))
         // Beside "Off in Cursor", and never in place of a problem's line.
         let off = inFolder(src("Cursor", .off, project: "blog"), "/Users/k/code/blog")
-        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop, off])), "Off in Cursor (blog) \u{00B7} In folders shop and blog")
+        XCTAssertEqual(ShortReason.line(for: group("klaviyo", [shop, off])), "Off in Grok Build (blog) \u{00B7} In folders shop and blog")
         let broken = inFolder(src("Code", .broken, reason: "Spawn error: Command not found: uvx", project: "shop"), "/Users/k/code/shop")
         XCTAssertEqual(ShortReason.line(for: group("klaviyo", [broken])), "Could not start: command not found")
     }

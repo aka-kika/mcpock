@@ -147,7 +147,7 @@ final class AgentAskTests: XCTestCase {
 
     func testAgentLabels() {
         XCTAssertEqual(AgentAsk.agentLabel("claude-code"), "Claude Code")
-        XCTAssertEqual(AgentAsk.agentLabel("Cursor"), "Cursor")
+        XCTAssertEqual(AgentAsk.agentLabel("Cursor"), "Grok Build")
         XCTAssertEqual(AgentAsk.agentLabel(nil), "An agent")
         XCTAssertEqual(AgentAsk.agentLabel("my\nbot"), "my bot")
     }

@@ -71,7 +71,7 @@ final class ShortReasonTests: XCTestCase {
     func testDiffersWording() {
         let notes = ["Grok", "Cursor", "Goose"].map { DiffNote(label: $0, target: "t") }
         XCTAssertEqual(ShortReason.differs(Array(notes.prefix(1))), "Set up differently in Grok")
-        XCTAssertEqual(ShortReason.differs(Array(notes.prefix(2))), "Set up differently in Grok and Cursor")
+        XCTAssertEqual(ShortReason.differs(Array(notes.prefix(2))), "Set up differently in Grok and Grok Build")
         XCTAssertEqual(ShortReason.differs(notes), "Set up differently in 3 agents")
         // Round 7: the registry's short "Code" reads as Claude Code.
         XCTAssertEqual(ShortReason.differs([DiffNote(label: "Claude Desktop", target: "a"), DiffNote(label: "Code", target: "b")]),

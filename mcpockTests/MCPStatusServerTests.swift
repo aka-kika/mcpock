@@ -312,7 +312,7 @@ final class MCPStatusServerTests: XCTestCase {
         let s = server(at: try fixtureFile())
         let unknownTool = try reply(s, #"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"write_config"}}"#)
         XCTAssertEqual((unknownTool["error"] as? [String: Any])?["code"] as? Int, -32602)
-        let unknownMethod = try reply(s, #"{"jsonrpc":"2.0","id":5,"method":"resources/read"}"#)
+        let unknownMethod = try reply(s, #"{"jsonrpc":"2.0","id":5,"method":"resources/subscribe"}"#)
         XCTAssertEqual((unknownMethod["error"] as? [String: Any])?["code"] as? Int, -32601)
         let garbage = try reply(s, "not json")
         XCTAssertEqual((garbage["error"] as? [String: Any])?["code"] as? Int, -32700)

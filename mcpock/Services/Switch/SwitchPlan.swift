@@ -248,7 +248,8 @@ enum SwitchPlanner {
             return running ? "Claude Desktop is open: \(word.lowercased()) after you quit and open it again"
                 : "\(word) the next time Claude Desktop opens"
         case "Cursor", "VS Code", "Windsurf":
-            return running ? "\(agent) is open: \(word.lowercased()) after it reopens" : "\(word) the next time \(agent) opens"
+            let name = AgentBadge.displayLabel(agent)
+            return running ? "\(name) is open: \(word.lowercased()) after it reopens" : "\(word) the next time \(name) opens"
         default:
             return "\(word) from its next run"
         }

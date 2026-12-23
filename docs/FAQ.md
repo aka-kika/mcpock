@@ -64,6 +64,11 @@ Make sure mcpock is running (start it from Applications if its icon isn't in
 the menu bar). It starts checking at launch and writes the status file once the
 first check is done, then ask again.
 
+**I said "set up mcpock" and my agent doesn't know what I mean.**
+It learns it when a session starts, so start a new one after you press
+**Connect**. In Claude Code, `/mcp` shows whether mcpock is connected, and the
+skill is `/mcpock:setup` from version 2.1.331 on.
+
 **Can a server have my own icon?**
 Yes. Put a file named like the server (`my-server.svg`, `.pdf` or `.png`) in
 `~/Library/Application Support/mcpock/ServerIcons/`. mcpock draws it in one
@@ -80,10 +85,10 @@ back.
 1. **Remove mcpock's tool filter first**, on every server that has it: open
    the server's card and press **Remove** (the line "…'s tools go through
    mcpock's filter"). A filtered server starts through a helper inside
-   mcpock.app; with the app gone, Cursor, Claude Desktop, VS Code, Cline or
+   mcpock.app; with the app gone, Grok Build, Claude Desktop, VS Code, Cline or
    Windsurf can't start that server until its entry is put back.
 2. If you turned a server off with mcpock, turn it back on: one turned off
-   for Claude Desktop, Cursor, VS Code or Windsurf waits in
+   for Claude Desktop, Grok Build, VS Code or Windsurf waits in
    `~/Library/Application Support/mcpock/parked/`, not in the agent's file.
 3. In mcpock, open Settings > Agents and choose **Remove** in the three dots of
    each connected agent (in Cline and aka, take it out in their own settings).

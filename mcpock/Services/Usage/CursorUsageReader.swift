@@ -88,6 +88,17 @@ struct CursorUsageReader: UsageReader {
     /// ones, so it only ever grows).
     static let cursorKey = "cursorRowid"
 
+    /// Beside the database once Grok Build (Cursor's new name) has moved the
+    /// chats to a store of its own (seen on 3.35.11, 23 Dec 2026: the ledger
+    /// is there and `state.vscdb` is gone). mcpock can't read that store yet.
+    static let movedFileName = "agent-host-import-ledger.json"
+
+    var hasRecord: Bool {
+        let folder = (databasePath as NSString).deletingLastPathComponent
+        return FileManager.default.fileExists(atPath: databasePath)
+            && !FileManager.default.fileExists(atPath: (folder as NSString).appendingPathComponent(Self.movedFileName))
+    }
+
     private static let rowLikePattern = "bubbleId:%"
     private static let mcpPrefix = "mcp-"
 

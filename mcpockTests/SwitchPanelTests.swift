@@ -153,7 +153,7 @@ final class SwitchPanelTests: XCTestCase {
 
         state.selectedName = "openrouter"
         state.askSwitch("openrouter", source: cursor, turnOn: false)
-        XCTAssertEqual(state.pendingSwitch?.title, "Turn off openrouter in Cursor?")
+        XCTAssertEqual(state.pendingSwitch?.title, "Turn off openrouter in Grok Build?")
         XCTAssertEqual(try String(contentsOfFile: path(".cursor/mcp.json"), encoding: .utf8), before, "nothing written yet")
 
         XCTAssertTrue(state.handleEscape())

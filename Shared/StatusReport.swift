@@ -94,7 +94,62 @@ enum StatusReport {
         lines.append(needs == 0
             ? "Nothing needs attention."
             : "\(needs) need\(needs == 1 ? "s" : "") attention: call mcpock_problems for the details.")
+        for block in [agentLines(status), toolListLines(status)] where !block.isEmpty { lines += [""] + block }
         return lines.joined(separator: "\n")
+    }
+
+    /// Which agents can ask mcpock and which can't yet (23 Dec 2026), for the
+    /// setup skill. An agent's profiles and projects count as the agent.
+    static func agentLines(_ status: MCPockStatus) -> [String] {
+        func base(_ label: String) -> String {
+            let agent = label.components(separatedBy: " \u{00B7} ")[0]
+            return agent.components(separatedBy: " (")[0]
+        }
+        func unique(_ names: [String]) -> [String] {
+            var seen = Set<String>()
+            return names.filter { seen.insert($0).inserted }
+        }
+        let all = unique((status.perAgent ?? []).map { base($0.name) })
+        guard !all.isEmpty else { return [] }
+        // An entry that is off, or whose program is gone, can't answer.
+        let connected = Set(status.servers.filter { normalized($0.name) == "mcpock" }
+            .flatMap(\.sources).filter { $0.state != "off" && $0.state != "broken" }.map { base($0.agent) })
+        let not = all.filter { !connected.contains($0) }
+        let can = all.filter(connected.contains)
+        var lines = ["Agents that can ask mcpock: \(can.isEmpty ? "none on record" : can.joined(separator: ", "))"]
+        if !not.isEmpty {
+            lines.append("Not connected yet: \(not.joined(separator: ", ")) "
+                + "(the user presses Connect beside an agent in mcpock, Settings > Agents)")
+        }
+        return lines
+    }
+
+    /// Most rows in "Biggest tool lists", and the size worth a row.
+    static let maxToolLists = 5
+    static let bigToolList = 1000
+
+    /// The biggest tool lists of the servers that are on, with how many of
+    /// their tools nobody called (23 Dec 2026). A tool hidden in every agent is
+    /// out already and not counted; where some agents' calls can't be counted
+    /// the row says so, and where none can it gives no number.
+    static func toolListLines(_ status: MCPockStatus) -> [String] {
+        let rows = status.servers
+            .filter { !$0.hidden && $0.state != "off" && ($0.toolListTokens ?? 0) >= bigToolList }
+            .sorted { ($0.toolListTokens ?? 0, $1.name) > ($1.toolListTokens ?? 0, $0.name) }
+            .prefix(maxToolLists)
+        guard !rows.isEmpty else { return [] }
+        return ["Biggest tool lists (what an agent loads, an estimate):"] + rows.map { server in
+            var line = "- \(oneLine(server.name)): \(server.toolCount) tools, about \(shortCount(server.toolListTokens ?? 0)) tokens"
+            guard let calls = server.toolCalls, let window = status.usageWindow else { return line }
+            let on = server.agents.filter { !(server.offIn ?? []).contains($0) }
+            let uncounted = server.uncountedAgents ?? []
+            guard on.contains(where: { !uncounted.contains($0) }) else { return line + ", calls not known" }
+            let hidden = on.map { Set(server.hiddenTools?[$0] ?? []) }
+            let unused = calls.filter { tool in tool.calls == 0 && !hidden.allSatisfy { $0.contains(tool.name) } }.count
+            line += ", \(unused) \(window == "all time" ? "never used" : "not used in the last \(window)")"
+            if !uncounted.isEmpty { line += " (calls from \(uncounted.joined(separator: ", ")) not counted)" }
+            return line
+        }
     }
 
     // MARK: - mcpock_problems
@@ -328,6 +383,10 @@ enum StatusReport {
                 lines.append("Tools (\(s.toolCount)):")
                 lines.append(contentsOf: untrustedBlock(toolNames(s.tools)))
                 lines.append(contentsOf: toolCallLines(s.toolCalls, window: usageWindow))
+                if s.toolCalls != nil, usageWindow != nil, let uncounted = s.uncountedAgents, !uncounted.isEmpty {
+                    lines.append("Not counted: calls from \(uncounted.joined(separator: ", ")), which keep\(uncounted.count == 1 ? "s" : "") "
+                        + "no record mcpock can read. A tool with no calls here may be in use there.")
+                }
             }
         }
         return lines

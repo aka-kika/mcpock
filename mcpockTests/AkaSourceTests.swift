@@ -268,7 +268,7 @@ final class AkaSourceTests: XCTestCase {
         XCTAssertEqual(group.issues.map(\.label), ["aka"])
         let sentence = CardText.differsSentence(for: group)
         XCTAssertFalse(sentence.contains("aka"), sentence)
-        XCTAssertEqual(sentence, "Grok points at a different command than Claude Code and Cursor.")
+        XCTAssertEqual(sentence, "Grok points at a different command than Claude Code and Grok Build.")
 
         let sections = AgentSections.build(groups: groups)
         let akaSection = try XCTUnwrap(sections.first { $0.agent == "aka" })

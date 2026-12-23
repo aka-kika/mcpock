@@ -16,11 +16,14 @@ New in 1.21.0
 - **Circles, not diamonds:** every status mark is a small filled circle.
 - **A new widget, in three sizes:** small says if anything needs you and shows your calls of the last 30 days as dot columns; medium and large show a big number (servers that answer, or what needs you), your calls against the month before, and on large the most used servers. It replaces the Status, Problems and Agents widgets: add it again from Edit Widgets.
 - **Menu bar:** the icon and how many things need you, the same count as the top of the panel. Settings > General can show the icon alone, or how many are fine ("4/6").
+- **Cursor is Grok Build now,** and mcpock calls it by its new name. Its file is the same (`~/.cursor/mcp.json`), and your pins and switches stay. It moved its chat history, so mcpock says "not known" for its new calls, not 0. Grok, the terminal agent, stays a row of its own.
 - **More logos:** Google, Google Analytics, Google Search Console, Gemini, Postiz, Firecrawl and Goose servers show their own logo; Antigravity and Devin Desktop too.
 - **Devin Desktop:** Windsurf's new name keeps its servers in its own file; mcpock reads it.
 - **Pins and hidden servers in the list:** pinned servers come first after what needs you; the ones you hid wait in a Hidden fold at the end: right-click one, **Show in the List**, to bring it back. The Servers pane left Settings.
 - **A new Settings window:** smaller, calmer, three pages. Agents and Connect are one page now: each agent on this Mac once, with its servers, its file, and whether it has mcpock. New in General: **Show scroll bars** (off).
 - **Connect in one press:** Settings > Agents, **Connect** beside an agent, and it can answer "check my mcpock". It adds one entry, mcpock's own, after saving a copy of the file. Remove takes it out again.
+- **"Set up mcpock":** say it to an agent you connected and it walks you through the first time: what needs you, in plain words, your other agents, and big tool lists you don't use. The steps come with mcpock's own MCP server (a skill; `/mcpock:setup` in Claude Code). You make every change, in mcpock.
+- **Agents know which calls can't be counted:** a tool with no calls may be in use in an agent that keeps no record, and mcpock's answer now says so.
 - **Right-click menus keep their items in place:** what a server has no use for is grey, not gone. Hide This Server stands alone at the end.
 - **A tool's size:** point at a tool on a card to see roughly how many tokens it takes; the card says the size of the server's whole tool list.
 - **Search a card's tools:** while you search, the card shows only its tools, so what is found is always in view.

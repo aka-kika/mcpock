@@ -27,6 +27,9 @@ final class HealthMonitor {
     /// Each tool's calls of one server in a Usage window (1.16), from the
     /// app's `UsageStore`; nil until counts exist. Set by the app.
     @ObservationIgnored var toolUsage: ((String, UsageWindow) -> [String: ToolUsage]?)?
+    /// The agents of a row whose calls can't be counted, from the app's
+    /// `UsageStore`: they keep no record mcpock reads.
+    @ObservationIgnored var uncountedAgents: ((ServerGroup) -> [String])?
     /// What agents asked with mcpock_ask (1.16), from the app's `AskCenter`.
     @ObservationIgnored var askRecords: (() -> [AskRecord])?
     /// Work that keeps `isRefreshing` on: each probe cycle, and a user's Refresh
@@ -107,6 +110,7 @@ final class HealthMonitor {
                                         allTools: group.tools.map(\.name), claudeSettingsPath: settings, read: read)
             } : nil,
             toolUsage: toolUsage.map { usage in { group in usage(group.name, window) } },
+            uncountedAgents: uncountedAgents,
             usageWindow: toolUsage == nil ? .off : window,
             asks: askRecords?()
         )

@@ -468,9 +468,9 @@ struct SettingsAgentsPane: View {
         "Adds mcpock to \(CardText.shortPath(host.fileURL(home: home).path)). A copy of the file is saved first."
     }
 
-    /// "Connected. Start a new Codex session."
+    /// "Connected. Start a new Codex session. Then say “set up mcpock”."
     nonisolated static func doneText(_ host: AgentHost, connect: Bool) -> String {
-        connect ? "Connected. \(host.after)" : "Removed. \(host.name) forgets it the next time it starts."
+        connect ? "Connected. \(host.after) Then say \u{201C}set\u{00A0}up\u{00A0}mcpock\u{201D}." : "Removed. \(host.spokenName) forgets it the next time it starts."
     }
 
     private func change(_ host: AgentHost, row: SettingsAgentRow, connect: Bool) {

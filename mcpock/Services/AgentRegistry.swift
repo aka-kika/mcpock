@@ -282,6 +282,10 @@ struct AgentBadge: Hashable, Sendable {
         // The ChatGPT desktop app reads the same ~/.codex/config.toml (OpenAI's
         // docs), so the row names both (11 Nov).
         "Codex": "Codex / ChatGPT desktop",
+        // Renamed by its maker on 30 Nov 2026 (grok.com/news/cursor-is-now-grok-build).
+        // Its folder (~/.cursor) and its cube mark are the same, and so is the
+        // label here: pins, counts and choices are stored under it. "Grok" is the terminal agent, with a file of its own.
+        "Cursor": "Grok Build",
         // Agents only the scan finds are named after their dot folder (r3 3301).
         "gemini": "Gemini CLI",
         "qwen": "Qwen Code",
@@ -292,7 +296,7 @@ struct AgentBadge: Hashable, Sendable {
     ]
 
     /// A source label as people read it: "Code (MyApp)" becomes "Claude Code (MyApp)",
-    /// "Hermes · scribe" and "Cursor" stay as they are.
+    /// "Hermes · scribe" and "Goose" stay as they are.
     static func displayLabel(_ label: String) -> String {
         for (short, long) in displayNames {
             if label == short { return long }

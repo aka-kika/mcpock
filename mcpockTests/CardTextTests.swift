@@ -100,7 +100,7 @@ final class CardTextTests: XCTestCase {
         let broken = group(.broken, sources: [source("Code"), source("Cursor")], issues: issues)
         XCTAssertEqual(CardText.whyTitle(for: broken), "Why it is broken")
         XCTAssertEqual(CardText.whyLines(for: broken),
-                       ["Claude Code: Non-zero exit (127)", "Cursor: Spawn error: Command not found"])
+                       ["Claude Code: Non-zero exit (127)", "Grok Build: Spawn error: Command not found"])
 
         let auth = group(.degraded, sources: [source("Code")],
                          issues: [ServerIssue(label: "Code", reason: "Needs authentication (HTTP 401)", command: "")])
@@ -119,14 +119,14 @@ final class CardTextTests: XCTestCase {
             source("Grok", target: "https://b", transport: .http),
         ], differs: ["Grok"])
         XCTAssertEqual(CardText.differsSentence(for: g),
-                       "Grok points at a different address than Claude Code and Cursor.")
+                       "Grok points at a different address than Claude Code and Grok Build.")
     }
 
     func testDiffersSentenceForCommands() {
         let g = group(sources: [source("Code"), source("Cursor"), source("Goose", target: "uvx other")],
                       differs: ["Goose"])
         XCTAssertEqual(CardText.differsSentence(for: g),
-                       "Goose points at a different command than Claude Code and Cursor.")
+                       "Goose points at a different command than Claude Code and Grok Build.")
     }
 
     /// A 2-vs-2 split has no majority; the sentence says how the agents split.
@@ -136,7 +136,7 @@ final class CardTextTests: XCTestCase {
             source("Hermes", target: "npx b"), source("mcporter", target: "npx b"),
         ], differs: ["Cursor", "Grok", "Hermes", "mcporter"])
         XCTAssertEqual(CardText.differsSentence(for: g),
-                       "Cursor and Grok use one command, Hermes and mcporter another.")
+                       "Grok Build and Grok use one command, Hermes and mcporter another.")
     }
 
     func testDiffersSentenceOneVersusOne() {

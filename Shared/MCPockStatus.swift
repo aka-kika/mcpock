@@ -112,6 +112,11 @@ struct MCPockStatus: Codable, Equatable, Sendable {
         /// across the agents mcpock reads usage from: the card's own numbers
         /// (1.16). Absent when Usage counts are off and in older files.
         var toolCalls: [ToolCalls]? = nil
+        /// The agents that have it on and keep no record of their calls
+        /// ("Claude Desktop"): a tool with 0 calls may be in use there (23 Dec
+        /// 2026). Absent when every one is counted, when Usage counts are off
+        /// and in older files.
+        var uncountedAgents: [String]? = nil
         /// Roughly the tokens its tool list takes when an agent loads all of
         /// it, without the tools every agent hides (1.20). An estimate for
         /// comparing servers. Absent in older files and with no measured list.

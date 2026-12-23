@@ -80,6 +80,15 @@ final class UsageStore {
         self.directory = directory
         self.isHostingTests = isHostingTests
         self.defaults = defaults
+        recorded = Self.recorded(readers)
+    }
+
+    /// The agents that keep a record mcpock reads. Looked up at the start and
+    /// after each read, not on every row.
+    private var recorded: Set<String>
+
+    private nonisolated static func recorded(_ readers: [UsageReader]) -> Set<String> {
+        Set(readers.filter(\.hasRecord).map(\.agent))
     }
 
     nonisolated static let fileName = "usage.json"
@@ -148,9 +157,21 @@ final class UsageStore {
 
     /// Whether `agent` (the base label — strip a "· profile" or "(Project)"
     /// suffix with `AgentBadge.agentName(fromLabel:)` first) has a reader at
-    /// all. False means "this agent keeps no record": the view shows a dash.
+    /// all, and still writes the record it reads. False means "this agent
+    /// keeps no record": the view says "not known".
     func hasReader(for agent: String) -> Bool {
-        readers.contains { $0.agent == agent }
+        recorded.contains(agent)
+    }
+
+    /// The agents that have the server on and keep no record of their calls, by
+    /// the names people read: a tool nobody called may still be in use there.
+    func uncountedAgents(of group: ServerGroup) -> [String] {
+        var names: [String] = []
+        for source in group.sources where !source.isOff && !hasReader(for: AgentBadge.agentName(fromLabel: source.agent)) {
+            let name = AgentBadge.displayLabel(source.agent)
+            if !names.contains(name) { names.append(name) }
+        }
+        return names
     }
 
     /// Calls for `server` by `agent` in `window`, or nil when this agent keeps
@@ -308,6 +329,7 @@ final class UsageStore {
             self.cursors = result.cursors
             self.needsToolBackfill = false
             self.hasCounts = true
+            self.recorded = Self.recorded(readers)
             self.refreshTask = nil
             self.onCountsChanged?()
         }

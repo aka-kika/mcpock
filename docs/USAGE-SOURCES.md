@@ -18,7 +18,7 @@ Checked 2026-09-26.
   format still shaky, or needs a non-trivial reader): **8**. Not countable
   (cloud-only or no local record): **4**. Unknown (too little public information,
   or needs hands-on install to confirm): **5**.
-- **Countable (13):** Claude Code, Grok, Cursor, Hermes — already built. Plus
+- **Countable (13):** Claude Code, Grok, Cursor (before it became Grok Build), Hermes: already built. Plus
   Goose, OpenCode, MiniMax, aka (all installed here and now checked), and Cline,
   Codex, Kimi Code, Roo Code, LM Studio (confirmed from their own source/docs,
   not installed here).
@@ -40,7 +40,7 @@ confirmed.
 |---|---|---|---|---|---|---|---|
 | Claude Code | yes | `~/.claude/projects/**/*.jsonl` | JSONL, one line per event | `mcp__<server>__<tool>` | yes, per line | checked on this Mac | Already built. Files go back to at least June 2026 with no sign of rotation. |
 | Grok | yes | `~/.grok/sessions/<url-encoded-project-path>/<session-uuid>/events.jsonl` (the built reader reads only this file) | JSONL | event `mcp_tool_call_started`, with `server_name` and `tool_name` already split (`chat_history.jsonl` wraps calls in `use_tool` as `<server>__<tool>`, not used) | yes | checked on this Mac | Already built. Session folders are keyed by URL-encoded project path, one level deeper than it looks at first glance. |
-| Cursor | yes | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`, table `cursorDiskKV` | SQLite key-value store; each `bubbleId:*` row's value is a JSON blob | `toolFormerData.name` = `mcp-<server>-<tool>` | conversation-level yes (`composerData:*` rows carry `createdAt`/`lastUpdatedAt` epoch-ms); the bubble's own `createdAt` is the call time | checked on this Mac | Already built. 66k+ bubble rows on this Mac alone — no visible pruning. |
+| Cursor, before it became Grok Build (which moved its chats to its own store beside this file; not readable yet, so its calls say "not known") | yes | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb`, table `cursorDiskKV` | SQLite key-value store; each `bubbleId:*` row's value is a JSON blob | `toolFormerData.name` = `mcp-<server>-<tool>` | conversation-level yes (`composerData:*` rows carry `createdAt`/`lastUpdatedAt` epoch-ms); the bubble's own `createdAt` is the call time | checked on this Mac | Already built. 66k+ bubble rows on this Mac alone — no visible pruning. |
 | Hermes | yes | `~/.hermes/state.db` and each profile's `state.db` (the built reader does not read the `sessions/*.jsonl` transcripts) | SQLite | `mcp_<server>_<tool>` or `mcp__<server>__<tool>` | yes | checked on this Mac | Already built. Sessions go back to April 2026, no rotation seen. |
 | Goose | yes | `~/.local/share/goose/sessions/sessions.db`, table `messages`, column `content_json` | SQLite, JSON blob per message | `<extension>__<tool>` | yes | checked on this Mac | Not yet built — next in line. Calls made *inside* `execute_typescript` are invisible (Goose doesn't log what runs inside that sandboxed script). |
 | OpenCode | yes | `~/.local/share/opencode/opencode.db`, table `part`, columns `data` (JSON), `time_created`/`time_updated` | SQLite, JSON blob per part | tool name sits in the `data` blob's `tool` key; on this Mac's data the only calls logged so far are OpenCode's own built-ins (`bash`, `read`, `write`, …) — no MCP call has actually gone through yet to confirm the exact server-prefixed spelling. Sibling entries like `complete-task_complete_task` suggest a single-underscore `<server>_<tool>` shape, but that's inference, not a confirmed MCP example | yes, per row | checked on this Mac (structure); call-name pattern for an actual MCP call is unconfirmed — needs one real MCP call from OpenCode to nail down | Not yet built. Table/column structure is solid; just needs a live example to lock the regex. |
@@ -76,7 +76,7 @@ source, not a real agent — nothing to research there.
 ## Build order suggestion (after the current four)
 
 Ranked by a mix of "how sure are we this works" and "how many people run it."
-Claude Code, Grok, Cursor and Hermes are already built.
+Claude Code, Grok, Cursor (before it became Grok Build) and Hermes are already built.
 
 1. **Goose** — fully verified on this Mac already, clean SQLite/JSON shape, no
    surprises. Cheapest next win.

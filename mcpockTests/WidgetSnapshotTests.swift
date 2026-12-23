@@ -137,7 +137,7 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.problems.map(\.isBroken), [true, false])
         XCTAssertEqual(snapshot.brokenCount, 1)
         let codex = snapshot.agents.first { $0.name == "Codex / ChatGPT desktop" }
-        let cursor = snapshot.agents.first { $0.name == "Cursor" }
+        let cursor = snapshot.agents.first { $0.name == "Grok Build" }
         XCTAssertEqual(codex?.brokenCount, 1)
         XCTAssertEqual(codex?.problemCount, 1)
         XCTAssertEqual(cursor?.brokenCount, 0, "slow is amber, not red")

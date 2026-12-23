@@ -168,7 +168,8 @@ POSSIBILITY OF SUCH DAMAGE.
 
 ## Agent logos: LobeHub Icons (MIT)
 
-- **What:** Amp, Cherry Studio, Claude, Claude Code, Cline, Codex, Cursor,
+- **What:** Amp, Cherry Studio, Claude, Claude Code, Cline, Codex, Cursor (shown for
+  Grok Build, its new name; the mark is the same),
   Gemini CLI, GitHub Copilot (shown for VS Code), Goose, Grok, Hermes Agent,
   Junie, Kilo Code, Kimi, Kiro, LM Studio, MCP, MiniMax, OpenAI (shown for
   ChatGPT), OpenCode, Perplexity, Qwen, Roo Code, Trae, Windsurf.

@@ -23,6 +23,8 @@ enum StatusSnapshot {
         /// Per row: each tool's calls in the Usage window (1.16), the card's
         /// own numbers. Nil when Usage counts are off or not read yet.
         toolUsage: ((ServerGroup) -> [String: ToolUsage]?)? = nil,
+        /// Per row: the agents whose calls no reader can count.
+        uncountedAgents: ((ServerGroup) -> [String])? = nil,
         usageWindow: UsageWindow = .off,
         /// What agents asked with mcpock_ask and what became of it (1.16).
         asks: [AskRecord]? = nil,
@@ -56,6 +58,7 @@ enum StatusSnapshot {
             }
             if usageWindow != .off, let usage = toolUsage?(group) {
                 entry.toolCalls = Self.toolCalls(tools: group.tools.map(\.name), usage: usage, now: now)
+                entry.uncountedAgents = uncountedAgents.map { $0(group) }.flatMap { $0.isEmpty ? nil : $0 }
             }
             // A tool whose name holds a known secret is written under its
             // masked name everywhere (second look 12 Dec, Muse 2).

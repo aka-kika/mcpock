@@ -70,11 +70,11 @@ final class SwitchPlanTests: XCTestCase {
 
         let off = plan(before, on: false, running: true)
         XCTAssertEqual(off.title, "Turn off openrouter everywhere?")
-        XCTAssertEqual(off.changes.map(\.agents), [["Claude Code"], ["Codex / ChatGPT desktop"], ["Cursor"], ["Goose"]])
+        XCTAssertEqual(off.changes.map(\.agents), [["Claude Code"], ["Codex / ChatGPT desktop"], ["Grok Build"], ["Goose"]])
         XCTAssertEqual(off.skipped, ["Continue"])
         XCTAssertEqual(off.problems, [])
         XCTAssertEqual(off.changes.map(\.when), [
-            "Off in new sessions", "Off from its next run", "Cursor is open: off after it reopens", "Off in new sessions",
+            "Off in new sessions", "Off from its next run", "Grok Build is open: off after it reopens", "Off in new sessions",
         ])
         XCTAssertEqual(off.changes[0].what, "Goes on Claude Code's blocked list.")
         XCTAssertEqual(off.changes[1].diff, ["+ enabled = false"])
@@ -101,7 +101,7 @@ final class SwitchPlanTests: XCTestCase {
 
         let on = plan(discover(), on: true)
         XCTAssertEqual(on.changes.count, 4)
-        XCTAssertEqual(on.changes[2].when, "On the next time Cursor opens")
+        XCTAssertEqual(on.changes[2].when, "On the next time Grok Build opens")
         XCTAssertNil(SwitchWriter.apply(on, backups: backups, parked: parked).error)
         XCTAssertEqual(discover().filter(\.turnedOff).count, 0)
         // The list mcpock added stays, empty: it never removes a key it may not own.
@@ -115,7 +115,7 @@ final class SwitchPlanTests: XCTestCase {
         try seed()
         let cursor = discover().filter { $0.source.label == "Cursor" }
         let off = plan(cursor, on: false)
-        XCTAssertEqual(off.title, "Turn off openrouter in Cursor?")
+        XCTAssertEqual(off.title, "Turn off openrouter in Grok Build?")
         XCTAssertEqual(off.changes.count, 1)
         XCTAssertEqual(off.changes[0].diff, [
             "- \"mcpServers\": { \"openrouter\": {\u{2026}} }",
@@ -472,7 +472,7 @@ final class SwitchPlanTests: XCTestCase {
         XCTAssertEqual(hide.title, "Hide delete_key in openrouter?")
         XCTAssertEqual(hide.confirmTitle, "Hide")
         XCTAssertEqual(Set(hide.changes.flatMap(\.agents)), ["Claude Code", "Codex / ChatGPT desktop", "Goose"])
-        XCTAssertEqual(Set(hide.skipped), ["Cursor", "Continue"], "no setting for single tools there")
+        XCTAssertEqual(Set(hide.skipped), ["Grok Build", "Continue"], "no setting for single tools there")
         XCTAssertTrue(CardText.switchNotes(for: hide).isEmpty, "they are rows of their own on the sheet")
         let before = [".claude/settings.json", ".cursor/mcp.json", ".codex/config.toml", ".config/goose/config.yaml"].map(text)
 

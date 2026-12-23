@@ -144,4 +144,11 @@ protocol UsageReader: Sendable {
     /// `HealthMonitor.normalizedName`, for call names that can't be split on
     /// their own (Cursor's `mcp-cursor-ide-browser-browser_cdp`).
     func read(since cursor: UsageCursor, knownServers: Set<String>) -> (events: [UsageEvent], cursor: UsageCursor)
+    /// Whether the agent still writes the record this reader knows. False:
+    /// its new calls are "not known", never 0.
+    var hasRecord: Bool { get }
+}
+
+extension UsageReader {
+    var hasRecord: Bool { true }
 }
