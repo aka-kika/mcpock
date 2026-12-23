@@ -65,11 +65,6 @@ final class PanelSectionsTests: XCTestCase {
         XCTAssertEqual(PanelSections.worstNeedsYouRank([group("s", .degraded), group("b", .broken)]), 0)
     }
 
-    func testFilterRawValuesAreStable() {
-        // The panel remembers the attention toggle by raw value.
-        XCTAssertEqual(PanelFilter.allCases.map(\.rawValue), ["all", "problems"])
-    }
-
     // MARK: - Search (carried over from ServerFilterTests)
 
     private var sample: [ServerGroup] {

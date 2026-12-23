@@ -118,6 +118,25 @@ final class AgentConnectorTests: XCTestCase {
         XCTAssertEqual(new.components(separatedBy: "[mcp_servers.mcpock]").count, 2, "once")
     }
 
+    /// Review 23 Dec 2026: a byte order mark hid the first table, and a second mcpock came after it.
+    func testAByteOrderMarkHidesNoTable() throws {
+        let marked = "\u{FEFF}[mcp_servers.mcpock]\ncommand = \"/old/mcpock-mcp\"\n\n[mcp_servers.wake]\ncommand = \"wake\"\n"
+        let after = try XCTUnwrap(try add(marked, "codex"))
+        XCTAssertEqual(after.components(separatedBy: "[mcp_servers.mcpock]").count, 2, after)
+        XCTAssertFalse(after.contains("/old/"), after)
+        XCTAssertEqual(MCPServersTOML.servers(fromTOML: "\u{FEFF}[mcp_servers.a]\ncommand = \"x\"\n").keys.sorted(), ["a"])
+    }
+
+    /// A comment in an empty list of servers is the user's, and stays.
+    func testACommentInAnEmptyObjectStays() throws {
+        XCTAssertEqual(try JSONSpanEditor.insertMember(in: "{\n  // my servers\n}\n", objectPath: [], key: "a", valueText: "1"),
+                       "{\n  // my servers\n  \"a\": 1\n}\n")
+        XCTAssertEqual(try JSONSpanEditor.insertMember(in: "{ /* none */ }", objectPath: [], key: "a", valueText: "1"), "{ /* none */ \"a\": 1}")
+        XCTAssertEqual(try JSONSpanEditor.insertMember(in: "{\n}\n", objectPath: [], key: "a", valueText: "1"), "{\n  \"a\": 1\n}\n")
+        let code = try XCTUnwrap(try add("{\"servers\": {\n  // none yet\n}}\n", "vscode"))
+        XCTAssertTrue(code.contains("// none yet"), code)
+    }
+
     func testTOMLWithNoLineEndAndQuotedNames() throws {
         XCTAssertEqual(try add("a = 1", "codex"), "a = 1\n\n" + (try host("codex")).setup(helper: helper) + "\n")
         XCTAssertEqual(try take("[ mcp_servers.\"mcpock\" ] # mine\ncommand = \"x\"\n[b]\nc = 1\n", "codex"), "[b]\nc = 1\n")
@@ -216,6 +235,32 @@ final class AgentConnectorTests: XCTestCase {
         XCTAssertEqual(words.map { $0[1] }, ["add", "remove", "add"])
     }
 
+    /// Review 23 Dec 2026: "Nothing changed" was said with the old entry gone,
+    /// and after a slow answer that had worked.
+    func testTheFileSaysWhatHappenedWhenClaudeCodeSaysNo() async throws {
+        let code = try host("claude-code"), asked = Asked(), file = code.fileURL(home: home)
+        let good = "{\"mcpServers\": {\"mcpock\": {\"command\": \"\(helper!)\"}}}"
+        try write("{\"mcpServers\": {\"mcpock\": {\"command\": \"/gone/mcpock-mcp\"}}}", code)
+        XCTAssertEqual(code.status(home: home), .notConnected, "it starts nothing")
+        let tookOut = await AgentConnector.connect(code, helper: helper, home: home, backups: backups) { words, _ in
+            switch await asked.note(words) {
+            case 1: return (false, "MCP server mcpock already exists in user config")
+            case 2: try? "{\"mcpServers\": {}}".write(to: file, atomically: true, encoding: .utf8); return (true, "")
+            default: return (false, "Not today")
+            }
+        }
+        XCTAssertEqual(tookOut, .claudeTookOut("Not today"))
+        XCTAssertFalse(try XCTUnwrap(tookOut).text.contains("Nothing changed"))
+        let late = await AgentConnector.connect(code, helper: helper, home: home, backups: backups) { _, _ in
+            try? good.write(to: file, atomically: true, encoding: .utf8); return (false, "it did not answer in time.")
+        }
+        XCTAssertNil(late, "it is in the file: connected")
+        let lateRemove = await AgentConnector.remove(code, home: home, backups: backups) { _, _ in
+            try? "{\"mcpServers\": {}}".write(to: file, atomically: true, encoding: .utf8); return (false, "it did not answer in time.")
+        }
+        XCTAssertNil(lateRemove)
+    }
+
     func testClaudeCodesAnswerIsShownWhenItSaysNo() async throws {
         let code = try host("claude-code")
         let no = await AgentConnector.remove(code, home: home, backups: backups) { _, _ in (false, "\n  Not today\nmore") }
@@ -224,11 +269,12 @@ final class AgentConnectorTests: XCTestCase {
         XCTAssertEqual(missing, .noClaude)
     }
 
-    /// One project's own entry is not Remove's: `--scope user` would not find it.
+    /// One project's own entry is not Remove's (`--scope user` would not find
+    /// it), and does not count as connected.
     func testOnlyTheUsersOwnListCountsForRemove() throws {
         let code = try host("claude-code")
         try write("{\"projects\": {\"/x\": {\"mcpServers\": {\"mcpock\": {\"command\": \"\(helper!)\"}}}}}", code)
-        XCTAssertEqual(code.status(home: home), .connected)
+        XCTAssertEqual(code.status(home: home), .notConnected, "Connect adds it for every folder")
         XCTAssertFalse(code.hasOwnEntry(home: home))
     }
 }

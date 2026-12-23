@@ -70,7 +70,7 @@ final class HealthMonitor {
                 let inUse = $0.visibleGroups.filter { !$0.isOffEverywhere }
                 return MCPockWidgetSnapshot.build(from: $0.statusSnapshot(), toolsOff: $0.hiddenToolsInUse(),
                                                   tools: inUse.reduce(0) { $0 + $1.tools.count },
-                                                  calls: $0.widgetCalls?(inUse), logo: Self.widgetLogo)
+                                                  calls: $0.widgetCalls?(inUse), others: $0.otherProblems, logo: Self.widgetLogo)
             }
         }
     }
@@ -694,8 +694,11 @@ final class HealthMonitor {
     var menuBarText: String? { menuBarShows.text(for: visibleGroups, others: otherNeedsYou) }
     /// What needs her besides the servers: claude.ai connectors and typed
     /// addresses that do not answer. Kept by the panel, so the menu bar's
-    /// number is the map's Needs you count (22 Dec 2026).
-    var otherNeedsYou = 0
+    /// number and the widget's are the panel's Needs you count (22 Dec 2026).
+    var otherProblems: [MCPockWidgetSnapshot.Problem] = [] {
+        didSet { if otherProblems != oldValue { statusDidChange() } }
+    }
+    var otherNeedsYou: Int { otherProblems.count }
     /// The same for VoiceOver, to add to the icon's label.
     var menuBarSpoken: String { menuBarShows.spoken(for: visibleGroups, others: otherNeedsYou) }
 

@@ -1,8 +1,8 @@
 # Third-party material
 
 mcpock has one code dependency, Sparkle (in-app updates; see below).
-It also ships two sets of third-party files, both agent logos in
-`mcpock/Assets.xcassets/agent-*.imageset`, and adapts two small code patterns
+It also ships agent logos in `mcpock/Assets.xcassets/agent-*.imageset` (two
+sets from open-source icon libraries, and aka's own tray icon), and adapts two small code patterns
 from open-source apps (see "Code patterns" at the end).
 
 The logos are trademarks of their owners. mcpock uses them only to show which
@@ -13,6 +13,11 @@ agent uses a server; it is not affiliated with or endorsed by any of them.
 black, path data rewritten with explicit separators, nothing but paths kept).
 The shapes are unchanged. They ship as vector template images, so the app
 tints them.
+
+## aka's tray icon
+
+`agent-aka` is the tray icon of the aka app itself, a small template PNG. It
+belongs to its maker and is here only to name the app.
 
 ## Sparkle (MIT)
 

@@ -100,6 +100,9 @@ final class MenuTextTests: XCTestCase {
         XCTAssertEqual(grey(group(.healthy)), ["Allow This File", "Mark as Intended", "Copy Errors", "Ask an Agent"])
         XCTAssertEqual(grey(group(.broken)), ["Allow This File", "Mark as Intended"])
         XCTAssertTrue(grey(group(.paused)).contains("Check Again"))
+        XCTAssertFalse(grey(group(.off)).contains("Unpin"), "a pin can always go")
+        let off = ServerMenu.groups(for: group(.off), isPinned: false, isHidden: false).flatMap { $0 }
+        XCTAssertEqual(off.first { $0.item == .pin }?.isUsable, false, "off everywhere: it waits in its fold")
         let last = ServerMenu.groups(for: group(.healthy), isPinned: true, isHidden: true).last
         XCTAssertEqual(last, [ServerMenu.Entry(item: .show, isUsable: true)], "a hidden server is offered back")
     }

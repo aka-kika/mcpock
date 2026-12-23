@@ -21,6 +21,8 @@ enum AgentConnector {
         case noHelper
         case noClaude
         case claude(String)
+        /// The old entry, which started nothing, is out and the new one is not in.
+        case claudeTookOut(String)
 
         /// Under the agent's row.
         var text: String {
@@ -34,6 +36,9 @@ enum AgentConnector {
             case .noClaude: return "Nothing changed: Claude Code\u{2019}s command was not found on this Mac."
             case .claude(""): return "Nothing changed: Claude Code could not change its list."
             case .claude(let why): return "Nothing changed. Claude Code said: \(why)"
+            case .claudeTookOut(let why):
+                return "The old entry is out, but the new one is not in yet. Press Connect again."
+                    + (why.isEmpty ? "" : " Claude Code said: \(why)")
             }
         }
     }
@@ -142,7 +147,8 @@ enum AgentConnector {
         var depth = 0
         var longQuote: String?
         for (index, raw) in lines.enumerated() {
-            let bare = raw.hasSuffix("\r") ? String(raw.dropLast()) : raw
+            var bare = raw.hasSuffix("\r") ? String(raw.dropLast()) : raw
+            if index == 0, bare.hasPrefix("\u{FEFF}") { bare.unicodeScalars.removeFirst() }
             if let quote = longQuote {
                 if let header { map.lastLine[header] = index }
                 if bare.contains(quote) { longQuote = nil }
@@ -365,7 +371,7 @@ enum AgentConnector {
         guard FileManager.default.isExecutableFile(atPath: helper), !ConnectSnippets.isTemporaryLocation(helper) else { return .noHelper }
         guard !host.format.isClaudeCode else {
             let add = ["mcp", "add", "--scope", "user", entry, "--", helper]
-            return await askClaude(host, home: home, backups: backups) {
+            return await askClaude(host, connect: true, home: home, backups: backups) {
                 guard let first = await claude(add, home) else { return nil }
                 // One that is there and starts nothing: taken out, then added.
                 guard !first.ok, first.text.lowercased().contains("already exists") else { return first }
@@ -381,7 +387,7 @@ enum AgentConnector {
     static func remove(_ host: AgentHost, home: URL, backups: URL = SwitchWriter.backupDirectory,
                        claude: Claude = AgentConnector.claude) async -> Problem? {
         guard !host.format.isClaudeCode else {
-            return await askClaude(host, home: home, backups: backups) { await claude(removeWords, home) }
+            return await askClaude(host, connect: false, home: home, backups: backups) { await claude(removeWords, home) }
         }
         return change(host, home: home, backups: backups) { $0.flatMap { removed($0, format: host.format) } }
     }
@@ -407,18 +413,22 @@ enum AgentConnector {
         }
     }
 
-    /// A copy of Claude Code's file first, then its own command.
-    private static func askClaude(_ host: AgentHost, home: URL, backups: URL,
+    /// A copy of Claude Code's file first, then its own command. When that says
+    /// no, or takes too long, the file tells what really happened.
+    private static func askClaude(_ host: AgentHost, connect: Bool, home: URL, backups: URL,
                                   _ ask: () async -> (ok: Bool, text: String)?) async -> Problem? {
         let url = host.fileURL(home: home)
         if FileManager.default.fileExists(atPath: url.path) {
             do { try SwitchWriter.backUp(url, agent: host.name, backups: backups, now: Date()) } catch { return .notSaved("a copy of \(url.lastPathComponent)") }
         }
         SwitchWriter.prune(backups)
+        let had = host.hasOwnEntry(home: home)
         guard let answer = await ask() else { return .noClaude }
         guard !answer.ok else { return nil }
+        let has = host.hasOwnEntry(home: home)
+        if connect ? has && host.entry(home: home) == .on : had && !has { return nil }
         let why = answer.text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
-        return .claude(why ?? "")
+        return had && !has ? .claudeTookOut(why ?? "") : .claude(why ?? "")
     }
 
     static let claudeTimeout: Duration = .seconds(30)

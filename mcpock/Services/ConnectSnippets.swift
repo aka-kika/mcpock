@@ -10,7 +10,6 @@ enum ConnectSnippets {
     static let serverName = "mcpock"
 
     /// One line under the pane's title.
-    static let intro = "Let your agents read what needs attention."
 
     /// True when mcpock runs from the disk image or a translocated copy:
     /// a helper path from there stops working once the image is ejected
@@ -41,18 +40,6 @@ enum ConnectSnippets {
         case hermesYAML
         /// aka has no file to paste into: a note for its MCP settings.
         case akaNote
-
-        /// What the row's copy button copies, for its tooltip: "Copy JSON for
-        /// Cursor" (round 8).
-        var copyNoun: String {
-            switch self {
-            case .json: return "JSON"
-            case .claudeCommand: return "Terminal command"
-            case .toml: return "TOML"
-            case .gooseYAML, .hermesYAML: return "YAML"
-            case .akaNote: return "setup note"
-            }
-        }
 
         /// The row's second line.
         var caption: String {
@@ -150,11 +137,6 @@ enum ConnectSnippets {
                 Path: \(path)
                 """
         }
-    }
-
-    /// The copy button's tooltip and accessibility label (round 8).
-    static func copyHelp(_ target: Target) -> String {
-        "Copy \(target.format.copyNoun) for \(target.name)"
     }
 
     // MARK: - Copy for Claude (round 8)

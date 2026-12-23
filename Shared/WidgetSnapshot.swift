@@ -1,7 +1,7 @@
 import Foundation
 
 /// What the widgets read (round 8). A small, purpose-built copy of
-/// `MCPockStatus` — just what the three widgets draw, nothing that needs
+/// `MCPockStatus` — just what the widget draws, nothing that needs
 /// masking again (it's built from the already-masked status), small enough
 /// to sit in the App Group container. Compiled into the app (which builds
 /// and writes it) and the widget extension (which only reads it).
@@ -159,6 +159,8 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
     /// Build from the full status file (pure — `WidgetSnapshotTests`). Reuses
     /// `StatusReport.problems(in:)` for the worst-first, not-hidden ordering
     /// so the widgets never drift from what `mcpock_problems` already says.
+    /// `others` is what needs her that the status file does not hold: claude.ai
+    /// connectors and typed addresses, counted by the panel too.
     /// `logo` maps an agent name to its asset: the app passes
     /// `HealthMonitor.widgetLogo`, which the widget can't see.
     static func build(
@@ -166,15 +168,17 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
         toolsOff: Int? = nil,
         tools: Int? = nil,
         calls: Calls? = nil,
+        others: [Problem] = [],
         logo: (String) -> String? = { _ in nil }
     ) -> MCPockWidgetSnapshot {
         let last30 = calls.map { Array($0.daily.suffix(30)) }
         let before = calls.map { Array($0.daily.dropLast(30).suffix(30)).reduce(0, +) }
         let allProblems = StatusReport.problems(in: status)
-        let problems = allProblems.prefix(problemLimit).map {
+        let listed = allProblems.map {
             Problem(name: $0.name, status: plainWord(for: $0.status), isBroken: $0.status == "broken",
                     agents: agentNames($0.agents))
-        }
+        } + others
+        let problems = (listed.filter { $0.isBroken == true } + listed.filter { $0.isBroken != true }).prefix(problemLimit)
         let agents = (status.perAgent ?? []).prefix(agentLimit).map {
             Agent(name: $0.name, logo: logo($0.name), serverCount: $0.serverCount, problemCount: $0.problemCount,
                   fineCount: $0.fineCount, brokenCount: $0.brokenCount, offCount: $0.offCount)
@@ -184,11 +188,11 @@ struct MCPockWidgetSnapshot: Codable, Equatable, Sendable {
             checking: status.checking,
             firstCheckDone: status.firstCheckDone,
             totalServers: status.counts.total,   // already the shown rows (r3 09ec)
-            problemCount: allProblems.count,
+            problemCount: listed.count,
             fineCount: status.counts.fine,
             problems: Array(problems),
             agents: Array(agents),
-            brokenCount: allProblems.filter { $0.status == "broken" }.count,
+            brokenCount: listed.filter { $0.isBroken == true }.count,
             checkEverySeconds: status.checkEverySeconds,
             inUse: status.counts.total - (status.counts.turnedOff ?? 0),
             toolsOff: toolsOff,

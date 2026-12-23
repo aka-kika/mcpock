@@ -74,15 +74,6 @@ final class Round8SettingsTests: XCTestCase {
         XCTAssertTrue(spaced.contains(#""method":"tools/list"}' | '/Users/k/My Apps/mcpock.app/x'"#))
     }
 
-    func testCopyIconHelp() {
-        let byName = Dictionary(uniqueKeysWithValues: ConnectSnippets.targets.map { ($0.name, $0) })
-        XCTAssertEqual(ConnectSnippets.copyHelp(try XCTUnwrap(byName["Cursor"])), "Copy JSON for Cursor")
-        XCTAssertEqual(ConnectSnippets.copyHelp(try XCTUnwrap(byName["Claude Code"])), "Copy Terminal command for Claude Code")
-        XCTAssertEqual(ConnectSnippets.copyHelp(try XCTUnwrap(byName["Grok"])), "Copy TOML for Grok")
-        XCTAssertEqual(ConnectSnippets.copyHelp(try XCTUnwrap(byName["Hermes"])), "Copy YAML for Hermes")
-        XCTAssertEqual(ConnectSnippets.copyHelp(try XCTUnwrap(byName["aka"])), "Copy setup note for aka")
-    }
-
     // MARK: - Config path menu
 
     func testConfigPathMenuTexts() {

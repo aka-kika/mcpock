@@ -86,14 +86,14 @@ enum DemoData {
         AppPreferences.saveUsageWindow(.thirtyDays, to: defaults)   // the screenshots show the counts
         // The pictures show the account's connectors and a typed name (22 Nov).
         defaults.set(true, forKey: AppPreferences.includeConnectorsKey)
-        AppPreferences.saveManagedOnlineNames(["chatgpt": "notion, canva"], to: defaults)
+        AppPreferences.saveManagedOnlineNames(["chatgpt": "airtable"], to: defaults)
     }
 
     /// Sample claude.ai connectors, one in each state the section draws.
     static let connectors: [ClaudeConnector] = ClaudeConnectors.merged([
         ClaudeConnector(name: "Gmail", host: "gmail.mcp.claude.com", state: .connected),
         ClaudeConnector(name: "Canva", host: "mcp.canva.com", state: .connected),
-        ClaudeConnector(name: "Linear", host: "mcp.linear.app", state: .needsSignIn, said: "! Needs authentication"),
+        ClaudeConnector(name: "Google Drive", host: "drive.mcp.claude.com", state: .needsSignIn, said: "! Needs authentication"),
     ], off: ["canva": ["shop"]])
 
     /// A scratch directory for the usage store, so `UsageStore.load()` never
@@ -166,7 +166,7 @@ enum DemoData {
              result: ProbeResult(state: .healthy, failureReason: nil, tools: [
                 tool("web_search", "Search the web and return ranked results."),
              ])),
-        Spec("filesystem", agent: "Cursor", path: "~/.cursor/mcp.json",
+        Spec("filesystem", agent: "Code", path: "~/.claude.json",
              command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "~/Projects"],
              result: ProbeResult(state: .healthy, failureReason: nil, tools: [
                 tool("read_file", "Read the contents of a file."),
@@ -193,7 +193,7 @@ enum DemoData {
              result: ProbeResult(state: .healthy, failureReason: nil, tools: [
                 tool("search_docs", "Search Cloudflare's developer documentation."),
              ])),
-        Spec("playwright", agent: "Goose", path: "~/.config/goose/config.yaml",
+        Spec("playwright", agent: "Code", path: "~/.claude.json",
              command: "npx", args: ["-y", "@playwright/mcp"],
              result: ProbeResult(state: .healthy, failureReason: nil, tools: [
                 tool("navigate", "Open a URL in the browser."),
@@ -326,7 +326,7 @@ enum DemoData {
     /// no switches, so this is the only place they come from.
     static let hiddenTools: [String: Set<String>] = [
         configID("Code", "github"): ["create_pull_request", "fork_repository"],
-        configID("Cursor", "filesystem"): ["write_file"],
+        configID("Code", "filesystem"): ["write_file"],
         // Two agents that can hide its tools: the card's grid has two columns (22 Dec 2026).
         configID("Cursor", "stripe"): ["list_charges"],
         configID("Claude Desktop", "stripe"): [],
@@ -396,7 +396,10 @@ enum DemoData {
     /// Plausible call counts, never real transcripts: a fixed event
     /// list per agent, spread over today, this month and further back so
     /// the 7-day, 30-day and all-time windows each show a different,
-    /// believable number, the same way a real setup would.
+    /// believable number, the same way a real setup would. Only for the
+    /// agents whose calls mcpock can really count (Claude Code, Grok,
+    /// Hermes): a picture never promises a number the app can't give, so
+    /// the servers of the others read "not known" (1.21).
     static var usageReaders: [UsageReader] {
         let now = Date()
         func events(_ agent: String, _ server: String, recent: Int, mid: Int, old: Int) -> [UsageEvent] {
@@ -425,22 +428,15 @@ enum DemoData {
         let byAgent: [String: [UsageEvent]] = [
             "Code": events("Code", "github", recent: 18, mid: 42, old: 31)
                 + events("Code", "brave-search", recent: 20, mid: 33, old: 12)
+                + events("Code", "filesystem", recent: 25, mid: 30, old: 10)
+                + events("Code", "playwright", recent: 6, mid: 14, old: 9)
                 // The account's connectors are counted under Claude Code's own name for them.
                 + events("Code", "claude.ai Gmail", recent: 14, mid: 27, old: 9)
                 + events("Code", "claude.ai Canva", recent: 3, mid: 5, old: 0),
-            "Cursor": events("Cursor", "filesystem", recent: 25, mid: 30, old: 10)
-                + events("Cursor", "memory", recent: 7, mid: 9, old: 3)
-                + events("Cursor", "stripe", recent: 5, mid: 6, old: 2),
             "Grok": events("Grok", "slack", recent: 15, mid: 25, old: 18)
                 + events("Grok", "cloudflare-docs", recent: 0, mid: 2, old: 5),
-            "Goose": events("Goose", "playwright", recent: 6, mid: 14, old: 9)
-                + events("Goose", "figma", recent: 2, mid: 3, old: 1),
             "Hermes": events("Hermes", "context7", recent: 12, mid: 20, old: 5)
                 + events("Hermes", "notion", recent: 0, mid: 1, old: 0),
-            "Claude Desktop": events("Claude Desktop", "linear", recent: 9, mid: 11, old: 4)
-                + events("Claude Desktop", "stripe", recent: 3, mid: 4, old: 1),
-            "Codex": events("Codex", "sentry", recent: 4, mid: 8, old: 2)
-                + events("Codex", "postgres", recent: 1, mid: 2, old: 0),
         ]
         return byAgent.map { agent, events in DemoUsageReader(agent: agent, events: events) }
     }

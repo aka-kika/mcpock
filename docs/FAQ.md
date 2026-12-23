@@ -56,8 +56,8 @@ or it is Not checked because a `${VAR}` in its config cannot be filled. None of 
 counts as a problem.
 
 **I added a server and it doesn't show.**
-Click **Refresh** in the footer: it looks for configs again and checks
-everything. A save in a config mcpock already knows (or a scan file it is allowed to read) is checked within seconds, unless checks are Manual. A file in a new place is found at launch or on Refresh; the timer re-reads only the files it already knows.
+Click the round arrow at the bottom of the panel: it looks for configs again and checks
+everything. A save in a config mcpock already knows (or a scan file it is allowed to read) is checked within seconds, unless checks are Manual. A file in a new place is found at launch or when you press that arrow; the timer re-reads only the files it already knows.
 
 **My agent says mcpock isn't running or hasn't checked yet.**
 Make sure mcpock is running (start it from Applications if its icon isn't in

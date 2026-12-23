@@ -54,17 +54,6 @@ final class PolishPicksTests: XCTestCase {
         }
     }
 
-    // MARK: - The row's button
-
-    func testCompareOpensTheCardOnTheTwoSetups() {
-        let monitor = HealthMonitor(defaults: defaults)
-        let panel = PanelState(monitor: monitor, defaults: defaults)
-        panel.compare("linear")
-        XCTAssertEqual(panel.selectedName, "linear")
-        XCTAssertTrue(panel.isCardOpen)
-        XCTAssertTrue(panel.isComparing)
-    }
-
     // MARK: - The thin bars on top
 
     func testTheBarsSayHowMuchOfTheWhole() {

@@ -352,7 +352,7 @@ final class ClaudeConnectorsTests: XCTestCase {
     }
 
     func testTheDemoConnectorsShowEveryState() {
-        XCTAssertEqual(DemoData.connectors.first?.name, "Linear", "the failing one first")
+        XCTAssertEqual(DemoData.connectors.first?.name, "Google Drive", "the failing one first")
         XCTAssertEqual(DemoData.connectors.first { $0.name == "Canva" }?.word, "Off in shop")
         XCTAssertNil(DemoData.connectors.first { $0.name == "Gmail" }?.word)
     }

@@ -410,12 +410,12 @@ final class PanelState {
         didSet { countOtherNeeds() }
     }
 
-    /// The menu bar's number counts what the map's Needs you lists.
+    /// The menu bar's number and the widget count what the panel's Needs you lists.
     private func countOtherNeeds() {
-        let model = mapModel
-        let others = model.needs.filter { model.squares[$0]?.kind != .server }.count
-        if monitor.otherNeedsYou != others { monitor.otherNeedsYou = others }
+        let others = mapModel.otherProblems
+        if monitor.otherProblems != others { monitor.otherProblems = others }
     }
+
     /// The addresses being asked right now.
     private(set) var managedOnlineChecking: Set<String> = []
     @ObservationIgnored private var managedOnlineCheckedAt: Date?
@@ -673,16 +673,8 @@ final class PanelState {
             allowFile: { [weak self] in self?.allowFile(name) },
             togglePin: { [weak self] in self?.togglePin(name) },
             setIntended: { [weak self] marked in self?.setMarkedAsIntended(marked, name: name) },
-            askAgent: { [weak self] in self?.askAgent(name) ?? false },
-            compare: { [weak self] in self?.compare(name) }
+            askAgent: { [weak self] in self?.askAgent(name) ?? false }
         )
-    }
-
-    /// The row's Compare button: its card, on the two setups side by side.
-    func compare(_ name: String) {
-        selectedName = name
-        openCard()
-        isComparing = true
     }
 
     // MARK: - Row actions

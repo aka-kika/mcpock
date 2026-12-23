@@ -184,6 +184,7 @@ enum ServerMenu {
         let isUsable: Bool
     }
 
+    /// A server that is off everywhere waits in its fold: a pin would do nothing there.
     static func groups(for group: ServerGroup, isPinned: Bool, isHidden: Bool) -> [[Entry]] {
         let isPaused = group.state == .paused
         // A row that waits for a file's OK is paused too, but not by her:
@@ -192,7 +193,7 @@ enum ServerMenu {
             ? Entry(item: .resume, isUsable: true) : Entry(item: .pause, isUsable: !isPaused)
         let intended = MenuText.intendedItem(for: group)
         return [
-            [Entry(item: .checkAgain, isUsable: !isPaused), pause, Entry(item: isPinned ? .unpin : .pin, isUsable: true)],
+            [Entry(item: .checkAgain, isUsable: !isPaused), pause, Entry(item: isPinned ? .unpin : .pin, isUsable: isPinned || !group.isOffEverywhere)],
             [Entry(item: .allowFile, isUsable: group.awaitsFileOK),
              Entry(item: intended == .unmark ? .unmarkIntended : .markIntended, isUsable: intended != nil)],
             [Entry(item: .copyErrors, isUsable: MenuText.copyError(for: group) != nil),

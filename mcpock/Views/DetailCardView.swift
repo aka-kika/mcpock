@@ -437,7 +437,10 @@ struct DetailCardView: View {
     private var tools: some View {
         let hidden = state.hiddenTools(for: group.name)
         let canHide = showsSwitches && !hidden.isEmpty && group.state != .off
-        let usage = state.usageStore?.toolUsage(server: group.name, window: usageWindow)
+        // Where no agent that has it on keeps a record, "not used" is not known.
+        let usage = state.usageStore.flatMap { store in
+            store.countsCalls(of: group) ? store.toolUsage(server: group.name, window: usageWindow) : nil
+        }
         let lists = CardText.toolLists(tools: group.tools, usage: usage, hidden: hidden,
                                        labels: Dictionary(group.sources.map { ($0.configID, $0.label) },
                                                           uniquingKeysWith: { first, _ in first }),
@@ -495,6 +498,14 @@ struct DetailCardView: View {
                     let open = showsUnusedTools || !toolQuery.isEmpty
                     unusedFold(lists.unused, open: open, canHide: canHide)
                         .padding(.top, lists.used.isEmpty ? 0 : FoldHeading<EmptyView>.over)
+                    // Before she hides them all: whose calls nobody can see.
+                    if let note = CardText.uncountedNote(state.usageStore?.uncountedAgents(of: group) ?? []) {
+                        Text(note)
+                            .font(Tokens.noteFont)
+                            .foregroundStyle(theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 6)
+                    }
                     if open { toolRows(lists.unused, canHide: canHide) }
                 }
                 if lists.used.isEmpty && lists.unused.isEmpty {

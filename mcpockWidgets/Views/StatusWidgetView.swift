@@ -235,12 +235,18 @@ struct CallsDots: View {
     let scheme: ColorScheme
     static let dots = 5
 
+    /// The panel's rule: a day with no call lights none (`CallsStrip.lit`).
+    static func lit(_ value: Int, max: Int) -> Int {
+        guard max > 0, value > 0 else { return 0 }
+        return Swift.max(1, Int((Double(value) / Double(max) * Double(dots)).rounded()))
+    }
+
     var body: some View {
         let top = days.max() ?? 0
         let ink: Color = scheme == .dark ? .white : .black
         HStack(alignment: .bottom, spacing: 2.5) {
             ForEach(Array(days.enumerated()), id: \.offset) { index, value in
-                let on = top > 0 ? max(1, Int((Double(value) / Double(top) * Double(Self.dots)).rounded())) : 1
+                let on = Self.lit(value, max: top)
                 let today = index == days.count - 1
                 VStack(spacing: 2) {
                     ForEach(0..<Self.dots, id: \.self) { row in

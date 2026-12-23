@@ -17,8 +17,6 @@ struct ServerRowActions {
     /// "Ask an Agent" (1.5.3): a prompt that asks an agent to investigate and advise.
     /// True when the prompt went on the clipboard.
     let askAgent: () -> Bool
-    /// Opens the card on "Compare setups" (1.21, the row's button).
-    var compare: () -> Void = {}
 }
 
 /// A server's right-click menu, the same on its row and on the card's title.

@@ -123,7 +123,7 @@ final class SetupSkillTests: XCTestCase {
     }
 
     func testStatusSaysWhichAgentsCanAsk() {
-        status.perAgent = ["Claude Code", "Hermes · scribe", "Hermes", "Cursor", "Goose"].map {
+        status.perAgent = ["Claude Code", "Hermes · scribe", "Hermes", "Grok Build", "Goose"].map {
             .init(name: $0, serverCount: 1, problemCount: 0, fineCount: 1) }
         XCTAssertEqual(StatusReport.agentLines(status).first, "Agents that can ask mcpock: none on record")
         var mine = entry("mcpock", agents: ["Claude Code (Site)", "Hermes", "Goose"])
@@ -131,10 +131,35 @@ final class SetupSkillTests: XCTestCase {
         status.servers = [mine]
         let lines = StatusReport.agentLines(status)
         XCTAssertEqual(lines[0], "Agents that can ask mcpock: Claude Code, Hermes")
-        XCTAssertTrue(lines[1].hasPrefix("Not connected yet: Cursor, Goose ("), "an entry whose program is gone can't ask: \(lines[1])")
+        XCTAssertTrue(lines[1].hasPrefix("Not connected yet: Grok Build, Goose ("), "an entry whose program is gone can't ask: \(lines[1])")
         XCTAssertTrue(StatusReport.statusText(.loaded(status), now: status.generated, isRunning: { _ in true }).contains(lines[0]))
         status.perAgent = nil
         XCTAssertEqual(StatusReport.agentLines(status), [], "an older file says nothing")
+    }
+
+    /// Review 23 Dec 2026: Continue, Grok Bot and Tinycast were "not connected
+    /// yet: press Connect", and their rows have no such button.
+    func testOnlyAgentsWithAConnectButtonAreToConnect() {
+        XCTAssertEqual(StatusReport.withConnect, Set(AgentHost.all.map { AgentBadge.displayLabel($0.name) }), "the same agents as in Settings")
+        status.perAgent = ["Continue", "Codex / ChatGPT desktop", "Tinycast", "aka"].map { .init(name: $0, serverCount: 1, problemCount: 0, fineCount: 1) }
+        status.servers = []
+        let lines = StatusReport.agentLines(status)
+        XCTAssertTrue(lines[1].hasPrefix("Not connected yet: Codex / ChatGPT desktop ("), lines[1])
+        XCTAssertEqual(lines[2], "No Connect button in mcpock: Continue, Tinycast, aka")
+    }
+
+    /// No made-up "not used": when no agent of a server keeps a record, its tools' zeros are not given.
+    func testAServerNobodyCountsHasNoUnusedTools() {
+        func text(_ calls: [Int]) -> String {
+            var one = entry("beta", agents: ["Goose"], tools: 2, calls: calls)
+            one.tools = ["t0", "t1"]
+            one.uncountedAgents = ["Goose"]
+            return StatusReport.serverLines(one, number: nil, full: true, now: status.generated, usageWindow: "30 days").joined(separator: "\n")
+        }
+        XCTAssertTrue(text([0, 0]).contains("Tool calls: not known."))
+        XCTAssertFalse(text([0, 0]).contains("Not used"), text([0, 0]))
+        XCTAssertTrue(text([0, 0]).contains("Not counted: calls from Goose"))
+        XCTAssertTrue(text([3, 0]).contains("t0: 3 calls"), "what was counted before stays")
     }
 
     func testStatusListsTheBiggestToolLists() {
@@ -156,6 +181,35 @@ final class SetupSkillTests: XCTestCase {
         XCTAssertEqual(StatusReport.toolListLines(status).last, "- gamma: 2 tools, about 5k tokens", "Usage off: no word about calls")
         status.servers = (0..<9).map { entry("s\($0)", agents: ["Cursor"], tokens: 2000 + $0, tools: 1) }
         XCTAssertEqual(StatusReport.toolListLines(status).count, 1 + StatusReport.maxToolLists)
+    }
+
+    /// Review 23 Dec 2026: a server declared in a project folder is "Claude
+    /// Code (shop)" where it is off and where its tools are hidden, and was
+    /// looked up as "Claude Code".
+    func testAProjectsServerIsCountedRight() {
+        status.usageWindow = "30 days"
+        var off = entry("alpha", agents: ["Claude Code (shop)", "Grok Build"], tokens: 9000, tools: 2, calls: [0, 0])
+        off.agents = ["Claude Code", "Grok Build"]
+        off.offIn = ["Claude Code (shop)"]
+        off.sources[0].state = "off"
+        off.uncountedAgents = ["Grok Build"]
+        var hidden = entry("beta", agents: ["Claude Code (shop)"], tokens: 8000, tools: 3, calls: [0, 0, 4])
+        hidden.agents = ["Claude Code"]
+        hidden.hiddenTools = ["Claude Code (shop)": ["t0"]]
+        status.servers = [off, hidden]
+        XCTAssertEqual(Array(StatusReport.toolListLines(status).dropFirst()), [
+            "- alpha: 2 tools, about 9k tokens, calls not known",
+            "- beta: 3 tools, about 8k tokens, 1 not used in the last 30 days",
+        ])
+    }
+
+    /// An agent whose servers are all hidden is still one that can ask, or can't.
+    func testAnAgentWithOnlyHiddenServersIsNamed() {
+        status.perAgent = [.init(name: "Claude Code", serverCount: 1, problemCount: 0, fineCount: 1)]
+        status.servers = [entry("mcpock", agents: ["Claude Code", "Hermes"]), entry("x", agents: ["Goose"])]
+        let lines = StatusReport.agentLines(status)
+        XCTAssertEqual(lines[0], "Agents that can ask mcpock: Claude Code, Hermes")
+        XCTAssertTrue(lines[1].hasPrefix("Not connected yet: Goose ("), lines[1])
     }
 
     /// A tool with no calls may be in use in an agent that keeps no record.

@@ -101,27 +101,39 @@ enum StatusReport {
     /// Which agents can ask mcpock and which can't yet (23 Dec 2026), for the
     /// setup skill. An agent's profiles and projects count as the agent.
     static func agentLines(_ status: MCPockStatus) -> [String] {
-        func base(_ label: String) -> String {
-            let agent = label.components(separatedBy: " \u{00B7} ")[0]
-            return agent.components(separatedBy: " (")[0]
-        }
         func unique(_ names: [String]) -> [String] {
             var seen = Set<String>()
             return names.filter { seen.insert($0).inserted }
         }
-        let all = unique((status.perAgent ?? []).map { base($0.name) })
-        guard !all.isEmpty else { return [] }
+        guard let listed = status.perAgent, !listed.isEmpty else { return [] }
+        // An agent whose servers she hid all is not in the list, and can ask all the same.
+        let all = unique((listed.map(\.name) + status.servers.flatMap(\.sources).map(\.agent)).map(base))
         // An entry that is off, or whose program is gone, can't answer.
         let connected = Set(status.servers.filter { normalized($0.name) == "mcpock" }
             .flatMap(\.sources).filter { $0.state != "off" && $0.state != "broken" }.map { base($0.agent) })
-        let not = all.filter { !connected.contains($0) }
+        let left = all.filter { !connected.contains($0) }
+        let not = left.filter(withConnect.contains)
+        let byHand = left.filter { !withConnect.contains($0) }
         let can = all.filter(connected.contains)
         var lines = ["Agents that can ask mcpock: \(can.isEmpty ? "none on record" : can.joined(separator: ", "))"]
         if !not.isEmpty {
             lines.append("Not connected yet: \(not.joined(separator: ", ")) "
                 + "(the user presses Connect beside an agent in mcpock, Settings > Agents)")
         }
+        if !byHand.isEmpty { lines.append("No Connect button in mcpock: \(byHand.joined(separator: ", "))") }
         return lines
+    }
+
+    /// The agents mcpock has a Connect button for (`AgentHost.all`, which the
+    /// helper does not carry; a test keeps the two the same).
+    static let withConnect: Set<String> = [
+        "Claude Code", "Claude Desktop", "Grok Build", "VS Code", "Windsurf", "Devin Desktop", "Antigravity",
+        "Codex / ChatGPT desktop", "Grok", "OpenCode", "Goose", "Hermes", "Kimi Code", "MiniMax", "Muse Code",
+    ]
+
+    /// "Claude Code (shop)" and "Hermes \u{00B7} scribe" by the agent's own name.
+    private static func base(_ label: String) -> String {
+        label.components(separatedBy: " \u{00B7} ")[0].components(separatedBy: " (")[0]
     }
 
     /// Most rows in "Biggest tool lists", and the size worth a row.
@@ -141,15 +153,25 @@ enum StatusReport {
         return ["Biggest tool lists (what an agent loads, an estimate):"] + rows.map { server in
             var line = "- \(oneLine(server.name)): \(server.toolCount) tools, about \(shortCount(server.toolListTokens ?? 0)) tokens"
             guard let calls = server.toolCalls, let window = status.usageWindow else { return line }
-            let on = server.agents.filter { !(server.offIn ?? []).contains($0) }
+            // By declaration: a project's own is "Claude Code (shop)" there,
+            // and "Claude Code" among the agents that are not counted.
+            let on = server.sources.filter { $0.state != "off" }.map(\.agent)
             let uncounted = server.uncountedAgents ?? []
-            guard on.contains(where: { !uncounted.contains($0) }) else { return line + ", calls not known" }
+            guard countsCalls(server) else { return line + ", calls not known" }
             let hidden = on.map { Set(server.hiddenTools?[$0] ?? []) }
             let unused = calls.filter { tool in tool.calls == 0 && !hidden.allSatisfy { $0.contains(tool.name) } }.count
             line += ", \(unused) \(window == "all time" ? "never used" : "not used in the last \(window)")"
             if !uncounted.isEmpty { line += " (calls from \(uncounted.joined(separator: ", ")) not counted)" }
             return line
         }
+    }
+
+    /// False when every agent that has the server on keeps no record mcpock
+    /// can read: its tools' zeros say nothing then, and are not given.
+    private static func countsCalls(_ server: MCPockStatus.Server) -> Bool {
+        let notCounted = Set((server.uncountedAgents ?? []).map(base))
+        guard !notCounted.isEmpty else { return true }
+        return server.sources.contains { $0.state != "off" && !notCounted.contains(base($0.agent)) }
     }
 
     // MARK: - mcpock_problems
@@ -382,7 +404,13 @@ enum StatusReport {
             } else {
                 lines.append("Tools (\(s.toolCount)):")
                 lines.append(contentsOf: untrustedBlock(toolNames(s.tools)))
-                lines.append(contentsOf: toolCallLines(s.toolCalls, window: usageWindow))
+                // What was counted before stays: Grok Build's calls from its Cursor days.
+                let known = countsCalls(s) || (s.toolCalls ?? []).contains { $0.calls > 0 }
+                if known || s.toolCalls == nil || usageWindow == nil {
+                    lines.append(contentsOf: toolCallLines(s.toolCalls, window: usageWindow))
+                } else {
+                    lines.append("Tool calls: not known.")
+                }
                 if s.toolCalls != nil, usageWindow != nil, let uncounted = s.uncountedAgents, !uncounted.isEmpty {
                     lines.append("Not counted: calls from \(uncounted.joined(separator: ", ")), which keep\(uncounted.count == 1 ? "s" : "") "
                         + "no record mcpock can read. A tool with no calls here may be in use there.")

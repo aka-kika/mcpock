@@ -158,7 +158,7 @@ final class DemoDataTests: XCTestCase {
 
     func testUsageReadersReturnPlausibleCallsOnceThenStopDeterministically() {
         let readers = DemoData.usageReaders
-        XCTAssertEqual(readers.count, 7, "one per demo agent")
+        XCTAssertEqual(Set(readers.map(\.agent)), ["Code", "Grok", "Hermes"], "only the agents mcpock can really count today")
         for reader in readers {
             let (first, cursor) = reader.read(since: .empty, knownServers: [])
             XCTAssertFalse(first.isEmpty, "\(reader.agent) has plausible sample calls")

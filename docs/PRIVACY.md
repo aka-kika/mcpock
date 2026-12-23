@@ -8,8 +8,9 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   `~/Library/Application Support/mcpock/backups/` (the newest 60; they hold
   what the config holds, keys included, readable only by you), then replaces
   the file in one step. It uses the agent's own way: Claude Code's blocked
-  list, the `enabled` line in Codex, Grok, Goose, Hermes (its profiles too)
-  and OpenCode, the `disabled` line in Cline. Claude Desktop, Grok Build, VS Code
+  list, the `enabled` line in Codex, Grok, Goose and Hermes (its profiles
+  too), the `disabled` line in Cline and OpenCode (`enabled` in OpenCode's
+  older layout). Claude Desktop, Grok Build, VS Code
   and Windsurf have none, and an app that rewrites its own file can drop
   what it does not know (Claude Desktop does), so for these four the entry
   waits in `~/Library/Application Support/mcpock/parked/` (readable only by
@@ -53,13 +54,24 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   when it has one: the same thing your agent runs. It does the handshake, asks
   for the tool list, then stops the process and all its child processes.
   Remote servers get the same few requests over HTTP. Paused servers are never
-  started.
+  started. Three small helpers of your own setup run too: your login shell,
+  once, to read its PATH and variables (so a server starts as it does in
+  Terminal); `lsof`, to see which app answers on a server's local port; and,
+  for a Claude Code entry that has one, that entry's `headersHelper`, the way
+  Claude Code runs it. What a `headersHelper` prints is used for that check
+  and never stored.
+- **What it keeps, and where.** In `~/Library/Application Support/mcpock`:
+  `status.json` and `status.md` (what your agents can read), `asks/` and
+  `asks-answered.json` (what agents asked you, and your answers), and the
+  files named elsewhere on this page. The desktop widget reads
+  `widget-status.json` in `~/Library/Group Containers/P5RB3W3D58.com.mcpock`.
+  All of it stays on this Mac.
 - **Claude account connectors are off until you turn them on.** With "Include
   claude.ai connectors" on (Settings > Agents), mcpock runs `claude mcp list`
   to ask Claude Code which connectors your account has and what state they
   are in. Claude Code starts its own servers to answer and talks to
   claude.ai as it always does, so mcpock asks at most every 30 minutes, and
-  when you press Refresh. mcpock keeps each connector's name, host and state
+  when you check all servers yourself. mcpock keeps each connector's name, host and state
   (never the rest of its address, which can hold a key) and reads which
   projects switched one off from `~/.claude.json`. It never changes a
   connector.

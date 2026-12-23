@@ -181,13 +181,6 @@ final class AgentSectionsTests: XCTestCase {
         XCTAssertEqual(sections.suffix(2).map(\.agent), ["Code", "Hermes"], "agents with nothing wrong sort last")
         XCTAssertEqual(AgentSections.compactSummary(sections), "5 agents \u{00B7} 3 need you")
         XCTAssertEqual(AgentSections.worstRank(sections), 2)
-
-        // With the attention toggle on, Claude Code stays in the list, dimmed
-        // (round 9), rather than disappearing.
-        let pressed = AgentSections.build(groups: [vault], filter: .problems)
-        let dimmedCode = pressed.first { $0.agent == "Code" }
-        XCTAssertNotNil(dimmedCode)
-        XCTAssertTrue(AgentSections.isDimmed(dimmedCode!, filter: .problems))
     }
 
     /// No majority (a 1-vs-1 split): `Differs` names every compared source, so
@@ -339,56 +332,15 @@ final class AgentSectionsTests: XCTestCase {
         ]
     }
 
-    /// Unpressed: every agent, and an agent lists all its servers, problems
+    /// Every agent, and an agent lists all its servers, problems
     /// first (broken, slow), then the rest by name, each with its short reason.
     func testAllListsEveryAgentAndEveryServer() {
-        let sections = AgentSections.build(groups: mixed, filter: .all)
+        let sections = AgentSections.build(groups: mixed)
         XCTAssertEqual(sections.map(\.agent), ["Code", "Grok"], "an agent with nothing wrong stays in the list")
         let code = sections[0]
-        XCTAssertEqual(code.listed.map(\.name), ["tinycast", "n8n", "feed", "waypoint"])
-        XCTAssertEqual(code.listed.map(\.note), ["Quit on start (exit 127)", "Slow: no answer in 10 s", nil, nil])
-        XCTAssertEqual(sections[1].listed.map(\.name), ["feed", "matrix", "waypoint"])
-        XCTAssertEqual(code.listed, code.servers)
-    }
-
-    /// Pressed: agents with a problem list only the problems. Counts and
-    /// wording still describe all of the agent's servers.
-    func testProblemsKeepsOnlyAgentsAndServersThatNeedYou() {
-        let sections = AgentSections.build(groups: mixed, filter: .problems)
-        let code = sections[0]
-        XCTAssertEqual(code.listed.map(\.name), ["tinycast", "n8n"])
-        XCTAssertEqual(code.servers.count, 4, "the health bar and counts keep every server")
-        XCTAssertEqual(AgentSections.problemText(code), "2 need you")
-        XCTAssertEqual(AgentSections.restText(code), "2 more, 1 not checked yet")
-    }
-
-    /// Round 9 (2026-09-25): an agent with nothing wrong stays in the
-    /// list under the attention toggle, sorted after the ones that need you,
-    /// so the tab is never left looking half empty. `isDimmed` marks it for
-    /// the view; its own servers aren't listed (there's nothing to flag).
-    func testProblemsKeepsFineAgentsTooButDimmed() {
-        let sections = AgentSections.build(groups: mixed, filter: .problems)
-        XCTAssertEqual(sections.map(\.agent), ["Code", "Grok"], "Grok has nothing wrong but stays")
-        let grok = sections[1]
-        XCTAssertTrue(grok.problems.isEmpty)
-        XCTAssertEqual(grok.listed, [], "nothing to flag, so nothing is listed")
-        XCTAssertTrue(AgentSections.isDimmed(grok, filter: .problems))
-        XCTAssertFalse(AgentSections.isDimmed(sections[0], filter: .problems), "Code needs you")
-        XCTAssertFalse(AgentSections.isDimmed(grok, filter: .all), "the toggle off dims nobody")
-    }
-
-    func testProblemsWithNothingWrongListsEveryoneDimmed() {
-        let calm = [group("waypoint", [src("Code"), src("Grok")])]
-        let sections = AgentSections.build(groups: calm, filter: .problems)
-        XCTAssertEqual(sections.count, 2, "nobody is dropped, just dimmed")
-        XCTAssertTrue(sections.allSatisfy { AgentSections.isDimmed($0, filter: .problems) })
-        XCTAssertEqual(AgentSections.build(groups: calm, filter: .all).count, 2)
-    }
-
-    func testProblemsAndSearchTogether() {
-        XCTAssertEqual(AgentSections.build(groups: mixed, query: "matrix", filter: .problems).map(\.agent), ["Grok"],
-                       "only Grok declares matrix; it stays (dimmed) because the search matched it")
-        XCTAssertEqual(AgentSections.build(groups: mixed, query: "tiny", filter: .problems).map(\.agent), ["Code"])
+        XCTAssertEqual(code.servers.map(\.name), ["tinycast", "n8n", "feed", "waypoint"])
+        XCTAssertEqual(code.servers.map(\.note), ["Quit on start (exit 127)", "Slow: no answer in 10 s", nil, nil])
+        XCTAssertEqual(sections[1].servers.map(\.name), ["feed", "matrix", "waypoint"])
     }
 
     /// Round 6: aka is a desktop agent app and always sits at the bottom, even with
@@ -401,10 +353,5 @@ final class AgentSectionsTests: XCTestCase {
         ])
         XCTAssertEqual(sections.map(\.agent), ["Cursor", "Code", "Zed", "aka"])
         XCTAssertEqual(sections.last?.problems.count, 3, "its real errors still count")
-
-        let problemsOnly = AgentSections.build(groups: [
-            group("a", [src("aka", .broken, reason: "x"), src("Cursor", .broken, reason: "y")]),
-        ], filter: .problems)
-        XCTAssertEqual(problemsOnly.map(\.agent), ["Cursor", "aka"])
     }
 }

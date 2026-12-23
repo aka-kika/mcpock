@@ -89,8 +89,9 @@ struct AgentHost: Identifiable, Sendable {
     }
 
     /// Connected when the file has an "mcpock" entry that is on; otherwise whether the agent is on this Mac.
+    /// Claude Code with mcpock in one project only is not connected everywhere else, so it gets Connect too.
     func status(home: URL) -> Status {
-        switch entry(home: home) {
+        switch format.isClaudeCode && !hasOwnEntry(home: home) ? .none : entry(home: home) {
         case .on: return .connected
         case .off: return .turnedOff
         case .none, .broken: break

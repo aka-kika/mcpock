@@ -12,6 +12,9 @@ final class GrokBuildNameTests: XCTestCase {
         XCTAssertEqual(AgentBadge.displayLabel("Grok Bot"), "Grok Bot")
         XCTAssertEqual(AgentRegistry.known.first { $0.label == "Cursor" }?.path.hasSuffix("/.cursor/mcp.json"), true)
         XCTAssertEqual(CardText.agentLabel(forDisplay: "Grok Build"), "Cursor", "back to the label its logo is under")
+        XCTAssertEqual(CardText.agentLabel(forDisplay: "Grok Build (MyApp)"), "Cursor (MyApp)", "in a project too")
+        XCTAssertEqual(AgentBadge.forLabel(CardText.agentLabel(forDisplay: "Grok Build (MyApp)")).logoName, "agent-cursor")
+        XCTAssertEqual(CardText.agentLabel(forDisplay: "Grok"), "Grok", "the terminal agent keeps its own name")
         XCTAssertEqual(HealthMonitor.widgetLogo("Grok Build"), "agent-cursor", "its maker kept the cube")
         XCTAssertEqual(HealthMonitor.widgetLogo("Grok"), "agent-grok")
     }

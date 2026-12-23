@@ -6,8 +6,9 @@ that be part of mcpock?"* Companion to the out-of-scope list in
 [CONTRIBUTING.md](../CONTRIBUTING.md#out-of-scope) and
 [docs/ARCHITECTURE.md](ARCHITECTURE.md) (how it fits together).
 
-**Status (v1.10):** decision recorded. Usage counts (option 2 below, counts only)
-shipped in 1.7; the rest is not built. Anything else here needs a deliberate
+**Status (v1.21):** decision recorded. Usage counts (option 2 below, counts only)
+shipped in 1.7, the size of a tool list and the tokens saved in 1.20 and 1.21, health by
+day in 1.21. Error rates, result sizes and per-call latency are not built. Anything else here needs a deliberate
 product decision before implementation — the app is intentionally small.
 
 ---
@@ -16,9 +17,10 @@ product decision before implementation — the app is intentionally small.
 
 mcpock is **not in the MCP data path.** On each check it spawns each server *itself*
 (`StdioProbe` / `HTTPProbe`), runs its own `initialize` + `tools/list` handshake,
-then tears the process down (see [ARCHITECTURE.md §3](ARCHITECTURE.md)). It never
-forwards or observes the real Claude Code / Grok Build / Claude Desktop → server
-traffic. So real tool **invocations**, their latency, and their token usage are
+then tears the process down (see [ARCHITECTURE.md §3](ARCHITECTURE.md)). It does not
+observe the real Claude Code / Grok Build / Claude Desktop → server
+traffic. (One exception carries it: a server with mcpock's tool filter is started
+by mcpock's helper, which passes every message on and keeps none of it.) So real tool **invocations**, their latency, and their token usage are
 invisible from where it sits today.
 
 That single fact separates what is honestly buildable *inside* mcpock from what
@@ -28,8 +30,8 @@ would be a different product.
 
 | Ask | Feasible in mcpock? | Why |
 |-----|---------------------|-----|
-| **Which leak tokens** | Yes, now | mcpock already fetches `tools/list` and **discards the schemas** (`MCPJSONRPC.parseTools` keeps only name + description). The serialized size of names + descriptions + `inputSchema` is the *fixed context cost* each server injects into every request — the dominant real-world token leak (a many-tool server with fat schemas silently eats the context budget on every call). |
-| **Which are slow** | Partial | It can time its own handshake (responsiveness / cold-start), but not real per-call latency under real payloads. Probes currently record no duration. |
+| **Which leak tokens** | Built in 1.20 (sizes) | mcpock fetches `tools/list` and keeps each tool's name, description, a short hash and its size (`MCPJSONRPC.parseTools`, `ToolWatch`), not the schema. The serialized size of names + descriptions + `inputSchema` is the *fixed context cost* each server injects into every request — the dominant real-world token leak (a many-tool server with fat schemas silently eats the context budget on every call). |
+| **Which are slow** | Partial | It can time its own handshake (responsiveness / cold-start), but not real per-call latency under real payloads. Probes record only how long a slow start took. |
 | **Which are actually used** | Built in 1.7 (counts) | Read-only readers of each agent's own history: Claude Code transcripts (`~/.claude/projects/**/*.jsonl`), Grok, Cursor (before it became Grok Build) and Hermes (`Services/Usage/`, see [ARCHITECTURE.md](ARCHITECTURE.md)). They count calls per agent and server; no arguments, results, latency or tokens. |
 | **Which hallucinate** | Never | Hallucination is an LLM-output property, not an MCP-server signal. MCP carries nothing to measure it. Claiming it would be dishonest. |
 
@@ -44,18 +46,17 @@ middleman. That is a separate product.
 A high-signal, honest subset *does* fit what mcpock already is (a read-only observer
 of the same `~/` surfaces). Ranked by fit:
 
-1. **Fits now (zero pivot) — context weight + responsiveness.** Measure each
-   server's tool-catalog context cost (estimated tokens from the names +
-   descriptions + schemas it already fetches and currently throws away), record
-   handshake latency, persist a small rolling history, surface it in the panel.
+1. **Fits now (zero pivot) — context weight + responsiveness.** The context
+   cost of each server's tool list (1.20) and a small history of its health by
+   day (1.21) are built; handshake latency is not.
    Answers **"which leak tokens"** (the schema-bloat sense — the one that actually
    matters) and **"which are slow"** (responsiveness). Reuses `MCPJSONRPC.parseTools`,
    `MCPToolInfo`, `ServerSnapshot`, `HealthMonitor.runProbeCycle`, `ServerRowView`,
    and the `AppPreferences` / UserDefaults idiom — no new dependency.
 2. **Fits with effort (still read-only) — usage from transcripts.** Built in 1.7
    as counts only: readers parse each agent's own history (Claude Code, Grok,
-   Cursor before it became Grok Build, Hermes) for how often each agent called each server, shown as 7-day,
-   30-day or all-time counts. This is where **"which tools are actually used"**
+   Cursor before it became Grok Build, Hermes) for how often each agent called each server, shown as
+   counts of the last 30 days. This is where **"which tools are actually used"**
    truly comes from. Error rates, result sizes and real latency / tokens per tool
    are not built.
 3. **Never fits — hallucination detection.** Belongs to a prompt / agent-eval tool,

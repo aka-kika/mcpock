@@ -37,7 +37,7 @@ Call `mcpock_problems`. For each server, worst first, say in one sentence what i
 
 `mcpock_status` says which agents can ask mcpock and which are not connected yet. If some are not, ask the user which ones they want.
 
-For each: click mcpock in the menu bar, then the gear, then Settings, then Agents, and press **Connect** beside the agent. mcpock saves a copy of that agent's file first and adds one entry, its own. The agent sees it in its next new session. Where a row has no Connect button, its three dots copy the line to add by hand.
+For each: click mcpock in the menu bar, then the gear, then Settings, then Agents, and press **Connect** beside the agent. mcpock saves a copy of that agent's file first and adds one entry, its own. The agent sees it in its next new session. The agents under "No Connect button" are not part of this: leave them out, unless the user asks. Then the three dots of an agent's row copy the line to add by hand, where that agent takes one.
 
 ## Step 4: tools nobody uses
 

@@ -80,6 +80,8 @@ final class MapModelTests: XCTestCase {
         XCTAssertEqual(block?.squares, ["c:Linear", "c:Gmail"])
         // The handoff (18 Dec): a connector that needs her is in Needs you, after the servers.
         XCTAssertEqual(model.needs, ["s:sentry", "c:Linear"])
+        XCTAssertEqual(model.otherProblems, [.init(name: "Linear", status: "needs sign-in", isBroken: false, agents: ["Claude account"])],
+                       "what the widget adds to the servers")
     }
 
     func testANameTypedForAnAgentOnlineIsItsBlock() {

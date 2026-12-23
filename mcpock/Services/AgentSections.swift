@@ -27,17 +27,6 @@ struct AgentSection: Identifiable, Hashable, Sendable {
     let paths: [String]
     /// Problems first (by rank, then name), then the rest by name.
     let servers: [AgentServer]
-    /// What the open agent lists (round 5): every server with the attention
-    /// toggle off, only its problems with it on. The counts, the health bar and
-    /// the wording always describe all of `servers`.
-    let listed: [AgentServer]
-
-    init(agent: String, paths: [String], servers: [AgentServer], listed: [AgentServer]? = nil) {
-        self.agent = agent
-        self.paths = paths
-        self.servers = servers
-        self.listed = listed ?? servers
-    }
 
     var id: String { agent }
     var displayName: String { AgentBadge.displayLabel(agent) }
@@ -77,15 +66,9 @@ enum AgentSections {
     /// always last (round 6).
     /// `query` keeps an agent whose name matches, or that declares a server whose
     /// name, source labels or tools match (the panel's search, `PanelSections.matches`).
-    /// `filter` is the footer's attention toggle, shared with the Servers tab
-    /// (round 5): `.all` keeps every agent and lists all its servers, problems
-    /// first; `.problems` lists only the problems of agents that have one, but
-    /// keeps agents with nothing wrong too, sorted after them, so the tab is
-    /// never left looking half empty (2026-09-25). `isDimmed` tells the
-    /// view which sections those are.
     /// `emptyAgents`: installed agents listed even with no servers (1.12.1,
     /// `HealthMonitor.installedEmptyAgents`); one that has servers is listed as usual.
-    static func build(groups: [ServerGroup], query: String = "", filter: PanelFilter = .all,
+    static func build(groups: [ServerGroup], query: String = "",
                       emptyAgents: [String] = []) -> [AgentSection] {
         var order: [String] = []
         var paths: [String: [String]] = [:]
@@ -127,13 +110,7 @@ enum AgentSections {
                     || AgentBadge.displayLabel(agent).localizedStandardContains(needle)
             }
             .map { agent in
-                let all = sortServers(servers[agent] ?? [])
-                return AgentSection(
-                    agent: agent,
-                    paths: paths[agent] ?? [],
-                    servers: all,
-                    listed: filter == .problems ? all.filter(\.needsYou) : all
-                )
+                AgentSection(agent: agent, paths: paths[agent] ?? [], servers: sortServers(servers[agent] ?? []))
             }
             .sorted { a, b in
                 // aka is a desktop agent app: always at the bottom (round 6).
@@ -162,13 +139,6 @@ enum AgentSections {
     /// Agents listed after every other one, whatever their problem count.
     static func isAlwaysLast(_ agent: String) -> Bool {
         agent == AkaSource.label
-    }
-
-    /// True when the attention toggle is on and this agent has nothing wrong:
-    /// it stays in the list (below the agents that need you) but the view
-    /// dims it, so the tab is never left looking half empty (2026-09-25).
-    static func isDimmed(_ section: AgentSection, filter: PanelFilter) -> Bool {
-        filter == .problems && section.problems.isEmpty
     }
 
     /// The server as `agent` declares it. 1.5.3 ("Claude Code shows 2
@@ -325,9 +295,7 @@ enum AgentSections {
     /// is never folded away, however many there are — fine servers fill
     /// whatever's left up to `limit`, in `AgentSection.servers`'s own order
     /// (problems by rank, then everyone by name), so a fold never reorders
-    /// anything. With the attention filter on, `section.listed` already holds
-    /// only problems, so this degenerates to "show everything, nothing
-    /// folded" on its own — no special case needed.
+    /// anything.
     enum ServerFold {
         static let limit = 5
 

@@ -1,21 +1,5 @@
 import Foundation
 
-/// All servers, or only what needs her: how `AgentSections` can narrow an
-/// agent's list. The panel's toggle for it left with the tabs (22 Dec 2026).
-enum PanelFilter: String, CaseIterable, Identifiable, Sendable {
-    case all
-    case problems
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .all: return "All"
-        case .problems: return "Needs you"
-        }
-    }
-}
-
 /// What needs her, how much, and what a search matches: the rules the list,
 /// the menu bar and the agent sections share. Pure, and nonisolated like
 /// every static on a plain enum, so `PanelSectionsTests` covers it without a

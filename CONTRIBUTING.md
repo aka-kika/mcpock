@@ -60,8 +60,9 @@ open -n build/Build/Products/Debug/mcpock.app --args --demo
 file is shared, so quit your own mcpock first; the next real launch writes
 your real data back. Demo mode is off, and
 invisible in the UI, unless one of those is set; it never touches your real
-`status.json`, widget snapshot, `usage.json` or saved settings (its own
-monitor and panel persist into a throwaway `UserDefaults` suite instead).
+`status.json`, `usage.json` or saved settings (its own monitor and panel
+persist into a throwaway `UserDefaults` suite instead), and the widget
+snapshot only with `--demo-widgets`.
 
 ## How we work
 
@@ -72,7 +73,7 @@ monitor and panel persist into a throwaway `UserDefaults` suite instead).
    no orphan processes, NDJSON over stdio, session replay over HTTP, discovery
    off the main thread, the scan stays out of Documents/Desktop/Downloads,
    no secret leaves the app, mcpock writes another app's config only through
-   the server switch (on the user's click, shown first, backed up).
+   the switches, the tool filter and Connect (on the user's click, backed up).
 3. **No new dependencies without asking first.** JSON-RPC, TOML and YAML stay
    hand-rolled. Sparkle (round 10, in-app updates) is the one approved
    exception, added on purpose; see [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).
@@ -102,9 +103,10 @@ monitor and panel persist into a throwaway `UserDefaults` suite instead).
 These stay out unless there is a deliberate product decision first:
 
 - Notifications or alerts
-- Writing an MCP config file outside the three switches (a server on or
-  off, a tool hidden or shown, the tool filter set up or removed); each one
-  shows the change first and keeps a backup. Everything else only reads.
+- Writing an MCP config file outside the four cases there are (a server on
+  or off, a tool hidden or shown, the tool filter set up or removed, and
+  Connect and Remove in Settings > Agents). Each keeps a backup, and the
+  first three show the change before. Everything else only reads.
 - A heavy MCP SDK or more third-party dependencies (JSON-RPC stays
   hand-rolled; Sparkle, for updates, is the one dependency)
 - Sandbox on with exceptions (it would break starting servers and reading

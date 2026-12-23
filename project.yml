@@ -24,7 +24,7 @@ settings:
     CLANG_ENABLE_MODULES: YES
     # Shared by the app and its bundled mcpock-mcp helper, so the two can't drift.
     MARKETING_VERSION: "1.21.0"
-    CURRENT_PROJECT_VERSION: "63"
+    CURRENT_PROJECT_VERSION: "64"
   configs:
     # Tests (@testable import) build Debug; a Release app doesn't need its
     # internals exported (r3 049d).
@@ -132,7 +132,6 @@ targets:
           - "AppGroup.swift"
           - "WidgetSnapshot.swift"
           - "WidgetSnapshotStore.swift"
-          - "RingArcs.swift"
       # Reused from the app: JSON-RPC framing (and the types it throws).
       - path: mcpock/Services/MCPJSONRPC.swift
       - path: mcpock/Models/Models.swift

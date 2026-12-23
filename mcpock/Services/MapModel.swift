@@ -93,7 +93,16 @@ struct MapModel: Equatable, Sendable {
 
     static let empty = MapModel(agents: [], squares: [:], groups: [], needs: [])
 
-    var orderedSquares: [Square] { groups.flatMap(\.squares).compactMap { squares[$0] } }
+    /// What needs her that is no server on this Mac (claude.ai connectors,
+    /// typed addresses), as the widget lists it.
+    var otherProblems: [MCPockWidgetSnapshot.Problem] {
+        needs.compactMap { squares[$0] }.filter { $0.kind != .server }.map { square in
+            MCPockWidgetSnapshot.Problem(
+                name: square.name, status: square.state == .broken ? "not answering" : "needs sign-in",
+                isBroken: square.state == .broken,
+                agents: square.agents.compactMap { id in agents.first { $0.id == id }?.name })
+        }
+    }
 
     /// One managed-online agent as the map takes it.
     struct OnlineInput: Equatable, Sendable {

@@ -41,6 +41,19 @@ final class WidgetSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.fineCount, 3)
     }
 
+    /// 23 Dec 2026: the panel said 5 and the widget 4, which left out a
+    /// claude.ai connector that needed a sign-in.
+    func testTheWidgetCountsWhatThePanelCounts() {
+        let servers = [ServerSnapshot(config: config("slow", agent: "Cursor"), state: .degraded,
+                                      failureReason: "Timed out after 15s", lastChecked: now)]
+        let signIn = MCPockWidgetSnapshot.Problem(name: "Google Drive", status: "needs sign-in", isBroken: false, agents: ["claude.ai"])
+        let down = MCPockWidgetSnapshot.Problem(name: "crm", status: "not answering", isBroken: true, agents: ["ChatGPT"])
+        let snapshot = MCPockWidgetSnapshot.build(from: status(servers), others: [signIn, down])
+        XCTAssertEqual(snapshot.problemCount, 3)
+        XCTAssertEqual(snapshot.brokenCount, 1)
+        XCTAssertEqual(snapshot.problems.map(\.name), ["crm", "slow", "Google Drive"], "broken first")
+    }
+
     /// 22 Dec 2026: the widgets' calls. The app hands over 60 days; the
     /// snapshot keeps the last 30, their sum, and the 30 before.
     func testCallsSplitIntoThisMonthAndTheOneBefore() {

@@ -184,9 +184,14 @@ enum JSONSpanEditor {
             return splice(scalars, last.value.end..<last.value.end, piece)
         }
         // An empty object: opened up when the file is written on several lines.
-        guard text.contains("\n") else { return splice(scalars, object.start..<object.end, "{\(member)}") }
+        // A comment in it stays, over the new member (review 23 Dec 2026).
+        var inside = String(String.UnicodeScalarView(scalars[(object.start + 1)..<(object.end - 1)]))
+        while let last = inside.unicodeScalars.last, CharacterSet.whitespacesAndNewlines.contains(last) { inside.unicodeScalars.removeLast() }
+        guard text.contains("\n") else {
+            return splice(scalars, object.start..<object.end, inside.isEmpty ? "{\(member)}" : "{\(inside) \(member)}")
+        }
         let outer = leadingWhitespace(scalars, ofLineAt: object.start)
-        let piece = "{" + newline + outer + indentUnit(scalars) + member + newline + outer + "}"
+        let piece = "{" + inside + newline + outer + indentUnit(scalars) + member + newline + outer + "}"
         return splice(scalars, object.start..<object.end, piece)
     }
 

@@ -9,7 +9,7 @@ struct MCPockWidgetEntry: TimelineEntry {
     let snapshot: MCPockWidgetSnapshot?
 }
 
-/// Shared by all three widgets: read the App Group snapshot, show it, and
+/// One for the widget's three sizes: read the App Group snapshot, show it, and
 /// come back in about 15 minutes even if nothing prompted a sooner reload
 /// (`WidgetReloadPolicy` in the app calls `WidgetCenter.reloadAllTimelines()`
 /// on a real change; this is just the fallback so a widget never goes stale

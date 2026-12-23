@@ -62,8 +62,8 @@ only when it has names to list. A remote server
 written as `serverUrl` (Antigravity, Windsurf) is read like `url`. **Muse Code** is Meta's terminal agent; its
 project file is a `.mcp.json`, the file Claude Code reads too. The **Muse** app is another thing: it runs on
 a cloud computer of Meta's and keeps its connectors there, also the custom ones, so nothing on this Mac lists
-them. With Muse or Muse Code installed, mcpock shows a **Muse** row under *Not on this Mac* that opens muse.ai,
-with the names you type in Settings > Agents. A name typed with its address (`bridge https://example.com/mcp`,
+them. With Muse or Muse Code installed, mcpock shows a **Muse** row under *Online* in Settings > Agents that opens muse.ai,
+with the names you type there; they join the panel's list. A name typed with its address (`bridge https://example.com/mcp`,
 for any agent in that list) gets its own row: mcpock asks the address with no key and shows **Answers** or
-**Not answering**. A server that asks for a key counts as answering, since the key stays with the agent. Thirty-four agents have their real logo in the app (Grok Bot since 1.12.2, Antigravity and Devin Desktop since 1.21); others show two
+**Not answering**. A server that asks for a key counts as answering, since the key stays with the agent. Thirty-five agents have their real logo in the app (Grok Bot since 1.12.2, Antigravity and Devin Desktop since 1.21); others show two
 letters.

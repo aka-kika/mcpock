@@ -31,15 +31,14 @@ enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .icon: return "The icon only, with a small mark on it when a server needs you"
         case .needsYou: return "The icon and how many servers need you. No number when none does"
-        case .fine: return "The icon and how many servers are fine, of all in use. Always shown"
+        case .fine: return "The icon and how many servers are fine, of all it checks. Always shown"
         }
     }
 
     /// The text beside the icon for the rows the panel lists, or nil for none.
     /// The counts are the panel's own: what needs her is the Needs you
-    /// section's count, and a server turned off everywhere is not in use.
+    /// section's count.
     func text(for groups: [ServerGroup], others: Int = 0) -> String? {
-        let inUse = groups.filter { !$0.isOffEverywhere }
         let needs = groups.filter(PanelSections.needsYou).count + others
         switch self {
         case .icon:
@@ -47,8 +46,13 @@ enum MenuBarShows: String, CaseIterable, Identifiable, Sendable {
         case .needsYou:
             return needs > 0 ? "\(needs)" : nil
         case .fine:
-            guard !inUse.isEmpty else { return nil }
-            return "\(inUse.filter { !PanelSections.needsYou($0) }.count)/\(inUse.count)"
+            // Fine is the status file's word: it answered. One that is paused,
+            // waits for its app or is run by it is not checked, so it is on
+            // neither side, and the two differ by what needs her.
+            let fine = groups.filter { StatusSnapshot.statusWords($0) == "fine" }.count
+            let checking = groups.filter { $0.state == .unknown }.count
+            let checked = fine + groups.filter(PanelSections.needsYou).count
+            return checked > 0 ? "\(fine)/\(checked + checking)" : nil
         }
     }
 

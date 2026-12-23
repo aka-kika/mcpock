@@ -55,6 +55,15 @@ final class MenuBarShowsTests: XCTestCase {
         XCTAssertNil(MenuBarShows.fine.text(for: []), "no servers, no number")
     }
 
+    /// Review 23 Dec 2026: servers nobody checked were counted as fine.
+    func testFineCountsOnlyServersThatAnswered() {
+        let unchecked = [group("p", .paused), group("m", .selfManaged), group("w", .needsApp), group("o", .off)]
+        XCTAssertEqual(MenuBarShows.fine.text(for: six + unchecked), "4/6", "on neither side")
+        XCTAssertNil(MenuBarShows.fine.text(for: unchecked), "nothing checked, no number")
+        XCTAssertEqual(MenuBarShows.fine.text(for: [group("a", .healthy), group("u", .unknown)]), "1/2", "still checking")
+        XCTAssertNil(MenuBarShows.fine.text(for: [group("u", .unknown)]), "right after launch: the icon alone")
+    }
+
     func testTheSampleIsTwoOfSixNeedingHer() {
         XCTAssertNil(MenuBarShows.icon.sampleText)
         XCTAssertEqual(MenuBarShows.needsYou.sampleText, MenuBarShows.needsYou.text(for: six))

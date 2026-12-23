@@ -5,10 +5,10 @@ server. mcpock would read this straight from the agent's own on-disk records —
 read-only, and only ever the server name + tool name + timestamp of a call. Never
 chat content, arguments, results, keys or tokens.
 
-Covers every agent mcpock can discover a config for or show a logo for (from
+Covers the agents mcpock can discover a config for or show a logo for (from
 `AgentRegistry.swift`, `ConfigScanner.swift`, `AkaSource.swift`, and the
 `agent-*.imageset` names), not just the ones on this Mac — public users run other
-agents. It does not cover Antigravity, Grok Bot, or Tinycast yet (no paths checked for them).
+agents. Antigravity, Devin Desktop, Grok Bot and Tinycast are not covered yet (no paths checked for them).
 
 Checked 2026-09-26.
 
@@ -25,7 +25,7 @@ Checked 2026-09-26.
 - **Not countable (4):** Claude Desktop, ChatGPT, Amp, Perplexity — all keep the
   call history server-side, not on the Mac.
 - **Top next candidates, in order:** Goose → OpenCode → MiniMax → Cline → Roo
-  Code → LM Studio. All five are either already verified on this Mac or
+  Code → LM Studio. All six are either already verified on this Mac or
   confirmed from the project's own source code, and none need an unstable or
   compressed format to read. See "Build order suggestion" below for the reasoning.
 

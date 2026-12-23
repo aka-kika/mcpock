@@ -416,9 +416,16 @@ enum CardText {
         return lines
     }
 
-    /// "Claude Code" back to the label its badge is stored under ("Code").
+    /// "Claude Code" back to the label its badge is stored under ("Code"),
+    /// with the folder or profile behind it: "Grok Build (MyApp)".
     static func agentLabel(forDisplay name: String) -> String {
-        AgentBadge.displayNames.first { $0.value == name }?.key ?? name
+        for (short, long) in AgentBadge.displayNames {
+            if name == long { return short }
+            if name.hasPrefix(long + " (") || name.hasPrefix(long + " \u{00B7} ") {
+                return short + name.dropFirst(long.count)
+            }
+        }
+        return name
     }
 
     /// Over the agents: "All 3 on", "1 of 4 on", "All 2 off". Until 22 Dec
@@ -614,6 +621,12 @@ enum CardText {
     /// the error report, with the next step when there is one.
     static func copyReport(for group: ServerGroup) -> String {
         group.copyText + (NextStep.line(for: group).map { "\n\nWhat to do: \($0)" } ?? "")
+    }
+
+    /// Under the "Not used" heading, for agents that keep no record of their
+    /// calls: a tool nobody was seen calling may still be in use there.
+    static func uncountedNote(_ agents: [String]) -> String? {
+        agents.isEmpty ? nil : "Calls from \(list(agents)) are not counted."
     }
 
     /// "Not used in 30 days" / "Not used in 7 days" / "Never used".

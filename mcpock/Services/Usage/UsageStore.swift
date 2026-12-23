@@ -174,6 +174,12 @@ final class UsageStore {
         return names
     }
 
+    /// At least one agent that has the server on keeps a record of its calls.
+    /// Without one, no tool of it can be called "not used".
+    func countsCalls(of group: ServerGroup) -> Bool {
+        group.sources.contains { !$0.isOff && hasReader(for: AgentBadge.agentName(fromLabel: $0.agent)) }
+    }
+
     /// Calls for `server` by `agent` in `window`, or nil when this agent keeps
     /// no record. Never a fake 0: an agent with a reader and truly no calls in
     /// the window gets a real 0. `server` may be raw or already normalized.

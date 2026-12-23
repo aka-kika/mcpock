@@ -191,8 +191,8 @@ struct SettingsGeneralPane: View {
             SettingsNote(text: Self.widgetsUnavailableText, color: theme.warnText)
         } else {
             SettingsNote(text: shownInterval == .manual
-                ? "Checks only when you press Refresh in the panel."
-                : "Refresh in the panel checks right away. A changed config is checked by itself.",
+                ? "Checks only when you press the round arrow in the panel."
+                : "The panel's round arrow checks right away. A changed config checks itself.",
                 color: theme.textSecondary)
         }
     }

@@ -1,6 +1,6 @@
 # mcpock — Architecture
 
-How the app is put together (v1.14), how one health check flows end to end, and
+How the app is put together (v1.21), how one health check flows end to end, and
 the rules that must not regress. For what the app does from a user's point of
 view, see the [README](../README.md); for build and test steps, see
 [CONTRIBUTING.md](../CONTRIBUTING.md).
@@ -49,7 +49,7 @@ read what the app found and, since 1.16, ask the user for a switch
 ```
 
 `HealthMonitor` is the only stateful coordinator. Views are functions of its
-`servers` / `groups` plus `PanelState` (tab, selection, search, filter, which
+`servers` / `groups` plus `PanelState` (selection, search, the folds, which
 card is open).
 
 ---
@@ -85,7 +85,9 @@ card is open).
 
 ### The server switch (1.14)
 
-The one place mcpock changes another app's file, and only on her click.
+How a switch changes another app's file, only on her click. (The tool switch,
+the tool filter and Connect are the other three; all of them write through
+`SwitchWriter`.)
 
 | File | Role |
 |------|------|
@@ -115,7 +117,7 @@ The one place mcpock changes another app's file, and only on her click.
 | `Services/ShellEnvironment.swift` | The login shell's environment (`$SHELL -l -i -c env -0`, 5 s), read once per launch before the first check: the base for starting servers and filling `${VAR}` (1.11) |
 | `Services/ListeningPorts.swift` | Who listens on a local port: a quick connect first, then `lsof` with a 3 s kill; used by aka's check and `HostApps` (1.11) |
 | `Services/HostApps.swift` | The Mac app a server belongs to (the server's own program inside an `.app`, never Xcode's developer tools or an argument's file; a launcher naming one; a local port an app was seen on, via `lsof` off the main thread, re-checked once per session and forgotten when a plain server answers there). A failing server whose app is closed is `.needsApp` ("Needs Waypoint open"), not broken. `launchedApp` (1.17): a command that is the app's own main program (`CFBundleExecutable`) is never started while the app is closed, since starting it opens the app; the probe is skipped (`ProbeResult.appWasClosed`) |
-| `Services/SessionDrops.swift` | 1.12: servers an open Claude Code session lost. Reads `~/.claude/sessions/*.json` (a session is open while its pid runs and is not newer than the session) and those sessions' connect/failure lines in `~/Library/Caches/claude-cli-nodejs/<folder>/mcp-logs-<server>/*.jsonl` (tail only). `HealthMonitor.refreshSessionDrops` after each full cycle and on panel open; `ServerGroup.droppedInSession` (healthy rows Claude Code declares) gives the quiet ring, Needs you, the row line and the card note |
+| `Services/SessionDrops.swift` | 1.12: servers an open Claude Code session lost. Reads `~/.claude/sessions/*.json` (a session is open while its pid runs and is not newer than the session) and those sessions' connect/failure lines in `~/Library/Caches/claude-cli-nodejs/<folder>/mcp-logs-<server>/*.jsonl` (tail only). `HealthMonitor.refreshSessionDrops` after each full cycle and on panel open; `ServerGroup.droppedInSession` (healthy rows Claude Code declares) puts it among what needs her, with the row's words "Lost in a session" and the card note |
 
 ### What the UI says (pure, unit-tested)
 
@@ -124,7 +126,7 @@ The one place mcpock changes another app's file, and only on her click.
 | `Services/PanelSections.swift` | What needs her and how much (`needsYou`, `needsYouRank`), and what a search matches (name, an agent's label, a tool's name). The list's order is `PanelEntry.order` in `Views/PanelListView.swift` |
 | `Theme/Tokens.swift` | 1.19: the sizes the panel and card share (type, row height, gaps, radii, icon sizes, hover timing), named after the design rules they come from |
 | `Services/PanelOverview.swift` | The counts and calls the top of the panel says (`PanelTopView` in `Views/PanelListView.swift`): servers, tools, agents, the calls of each of the last 30 days and their total. It also counts the claude.ai connectors that need her |
-| `Services/ServerIcons.swift`, `Views/ServerIconView.swift` | 1.18: a mono icon per server (Simple Icons glyphs and SF Symbols, matched by name, package or URL host; the menu bar glyph when none is known). The icon carries the state: nothing while fine, a small `HealthMark` on its corner otherwise. Her own pictures win: a file named like the server in `~/Library/Application Support/mcpock/ServerIcons/` (`ServerIcons.userDirectory`, off in demo mode and tests), read only. The plain icon is the menu bar mark, asset `mcpock-glyph` (three stacked server units, drawn on a half-point grid for an 18 pt box) |
+| `Services/ServerIcons.swift`, `Views/ServerIconView.swift` | 1.18: a mono icon per server (Simple Icons glyphs and SF Symbols, matched by name, package or URL host; a plain two-bar glyph when none is known). The icon carries the state: nothing while fine, a small `HealthMark` on its corner otherwise. Her own pictures win: a file named like the server in `~/Library/Application Support/mcpock/ServerIcons/` (`ServerIcons.userDirectory`, off in demo mode and tests), read only. The plain icon is asset `server-glyph` (two stacked server units); the menu bar mark is `mcpock-glyph` |
 | `Services/AgentSections.swift` | One section per agent with its servers: what `MapModel` builds the list's agents from. 1.5.3: a server counts for an agent only when that agent's own declaration fails, or it differs and that agent is an odd one out |
 | `Services/Differs.swift` | "Set up differently": a source whose launch target differs from the majority (aka never counts). 1.5.2: `fingerprints` (SHA-256 of each launch target, deduped) for "Mark as intended" |
 | `Services/ShortReason.swift`, `PanelText.swift`, `CardText.swift`, `MenuText.swift` | Every short line, footer summary, card sentence and menu text |
@@ -196,7 +198,6 @@ For agents with no setting for hiding single tools (Grok Build, Claude Desktop, 
 |------|------|
 | `Services/ClaudeConnectors.swift` | The Claude account's connectors, as Claude Code lists them: `claude mcp list` parsed for the `claude.ai …` lines (name, host only, state), off by default. Asked when the panel opens and the last ask is older than 30 minutes (the time and the list are saved), on Refresh, and never while mcpock's own check runs. Never written |
 | `Services/ManagedOnline.swift` | Agents whose servers live on the vendor's site (Grok web, ChatGPT, Grok Build web, Gemini, Muse): a row per product with an agent on this Mac (or, for Muse, its app or folder), a link, and the server names she typed. Nothing is read. A name typed with its address (`bridge https://…`) is a row of its own, asked like any remote server with no key (`ManagedOnline.check`): it answers, or not; a 401 or 403 counts as answering. Asked when the panel opens (every 30 minutes at most) and on Refresh; only the host is shown |
-| `Views/AccountSectionsView.swift` | The two sections under the agents |
 
 ### Asks from agents (1.16)
 
@@ -258,7 +259,7 @@ and signed with the app.
 **Two cadences, kept apart on purpose.**
 
 - **Discovery** (registry + scan + aka) runs when the monitor starts (at
-  launch, 1.7.1), on **Check again**, and on **Refresh** in the footer
+  launch, 1.7.1), on **Check again**, and on the footer's round arrow
   (`startRefreshAll()` → `refreshAll()`). A timer round (`timerTick`, 1.12)
   reads only the known files: the registry paths and the files the last full
   scan found (`discoverKnownFiles` → `ConfigDiscovery.discover(knownScanFiles:)`
@@ -276,7 +277,7 @@ and signed with the app.
 browser login), so `shouldProbe` filters first:
 
 - **Paused** servers are never launched, not even by Refresh.
-- **Needs <App> open**: a check that fails while the server's Mac app is closed reads `.needsApp`, a calm dash with no backoff, never in Needs you or counted as broken. Opening the app checks its servers again after a moment. A server that is the app's own program is not started at all while the app is closed (1.17, Native Screen reopened at every check).
+- **Needs <App> open**: a check that fails while the server's Mac app is closed reads `.needsApp`, a calm state with no backoff, never among what needs her or counted as broken. Opening the app checks its servers again after a moment. A server that is the app's own program is not started at all while the app is closed (1.17, Native Screen reopened at every check).
 - **Backoff:** after repeated failures a server is re-checked after 5 min,
   then 15 min, then hourly. Refresh (`force: true`) skips backoff, never pause.
 - **Self-managed** (`"builtin": true`: servers that run inside their host
@@ -414,9 +415,11 @@ is replayed or deleted.
 11. **Nothing secret leaves the app.** The status file carries env and header
     **names** only; `SecretMask` masks the rest. `StatusSnapshotTests`,
     `SecretMaskTests`.
-12. **mcpock writes another app's config only through the server switch**
-    (1.14), the tool switch (1.15) and the tool filter's Set up and Remove
-    (1.18), on her click, after the sheet showed the change: `SwitchWriter`
+12. **mcpock writes another app's config only in four cases, on her click:**
+    the server switch (1.14), the tool switch (1.15) and the tool filter's Set
+    up and Remove (1.18), after the sheet showed the change, and Connect and
+    Remove (1.21), which add or take out mcpock's own entry (for Claude Code
+    through its own `claude mcp` command): `SwitchWriter`
     is the single write path, every write is checked (`ServerSwitch.verify`),
     backed up and done in one rename, and a file that changed since the sheet
     is refused. No other feature writes a config. The helper writes no
@@ -443,14 +446,14 @@ is replayed or deleted.
 18. **Per-agent attribution** (1.5.3): an agent in the majority of a server
     set up differently sees it as fine; only the odd ones out count it.
     `AgentSectionsTests`.
-19. **Servers-tab row ids include the section** (1.5.4,
-    `MenuBarPanelView.rowID`): the sections' nested `ForEach`s flatten into
-    one `LazyVStack`, so a bare-name id let a row that moved sections keep its
-    old look. `scrollTo` goes through `rowID(forName:in:)`. `StaleRowTests`.
+19. **A hidden server's row has an id of its own** (`PanelServerList.hiddenID`):
+    with the id of the row it gets back in the list, it kept its dimmed look
+    there after "Show in the List". The arrow keys walk `PanelState.listIDs`,
+    and the list scrolls to the row as drawn.
 20. **Animations end.** Nothing in the panel repeats forever: the spinning
     arcs are `TimelineView`s that stop with their state, and Reduce Motion
     is respected.
-21. **Usage readers only read, and keep three facts.** Agent, server, date:
+21. **Usage readers only read, and keep four facts.** Agent, server, tool, date:
     never arguments, results or chat text. SQLite stores open read-only
     (never a write, never a WAL checkpoint). `UsageTests` and each reader's tests.
 22. **Usage starts after discovery.** Grok Build and Hermes split call names

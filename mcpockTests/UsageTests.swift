@@ -767,6 +767,26 @@ final class UsageStoreTests: XCTestCase {
         XCTAssertEqual(store.count(agent: "Code", server: "reed-md", window: .thirtyDays), 0, "counted at once: a real 0")
     }
 
+    /// Review 23 Dec 2026: a server only Goose uses had every tool under "Not
+    /// used", with a switch that hides them all, though nobody can see its calls.
+    func testAToolIsNotCalledUnusedWhereNobodyCanCount() {
+        let store = UsageStore(readers: [FakeReader(agent: "Code", events: [])], directory: directory, isHostingTests: true, defaults: defaults)
+        func group(_ agents: [String], off: Set<String> = []) -> ServerGroup {
+            HealthMonitor.groupByName(agents.map { agent in
+                ServerSnapshot(config: ServerConfig(
+                    id: "\(agent):figma", name: "figma", source: ServerSource(label: agent, path: "/Users/k/\(agent).json"),
+                    projectPath: nil, transport: .stdio, command: "npx", args: [], env: [:], url: nil, headers: [:]
+                ), state: off.contains(agent) ? .off : .healthy)
+            })[0]
+        }
+        XCTAssertFalse(store.countsCalls(of: group(["Goose"])))
+        XCTAssertFalse(store.countsCalls(of: group(["Goose", "Code"], off: ["Code"])), "the one that counts has it off")
+        XCTAssertTrue(store.countsCalls(of: group(["Goose", "Code"])))
+        XCTAssertEqual(store.uncountedAgents(of: group(["Goose", "Code"])), ["Goose"])
+        XCTAssertEqual(CardText.uncountedNote(["Goose"]), "Calls from Goose are not counted.")
+        XCTAssertNil(CardText.uncountedNote([]))
+    }
+
     func testOffStopsReadingEntirely() {
         let suite = "mcpock.tests.usagestore.off.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
@@ -830,8 +850,7 @@ final class ServerFoldTests: XCTestCase {
     }
 
     func testProblemsOnlyModeDegeneratesToNoLink() {
-        // What `section.listed` is with the attention filter on: problems only,
-        // however many. The fold should never hide any of them.
+        // Problems only, however many. The fold should never hide any of them.
         let problems = (1...9).map { server("broken\($0)", rank: 0) }
         let result = AgentSections.ServerFold.shown(problems, expanded: false, limit: 5)
         XCTAssertEqual(result.rows.count, 9)

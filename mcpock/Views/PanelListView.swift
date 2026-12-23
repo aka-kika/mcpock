@@ -205,6 +205,8 @@ struct PanelServerList: View {
                         agents: [], folders: [], targets: group.sources.map(\.target))
     }
 
+    private static func hiddenID(_ name: String) -> String { "hidden|" + name }
+
     var body: some View {
         let order = panel.listOrder(model, groups: groups)
         let hidden = PanelState.hiddenListed(panel.monitor.hiddenGroups, query: panel.query)
@@ -239,7 +241,7 @@ struct PanelServerList: View {
                         ForEach(hidden, id: \.name) { group in
                             PanelServerRow(entry: PanelEntry(square: Self.square(for: group), isOff: true), group: group,
                                            connector: nil, onlineAgent: nil, panel: panel, theme: theme)
-                                .id("hidden|" + group.name)
+                                .id(Self.hiddenID(group.name))
                         }
                     }
                 }
@@ -258,6 +260,11 @@ struct PanelServerList: View {
         // The arrow keys can land on a row out of sight: bring it in.
         .onChange(of: panel.mapSelection) { _, selection in
             guard case .square(let id)? = selection else { return }
+            // A hidden server's row is drawn under an id of its own.
+            if let group = hidden.first(where: { MapModel.serverID($0.name) == id }) {
+                proxy.scrollTo(Self.hiddenID(group.name))
+                return
+            }
             // The first and the last row take the list's own edge with them.
             proxy.scrollTo(id, anchor: id == (needs + rest).first?.id ? .top : nil)
         }
@@ -379,7 +386,7 @@ struct PanelServerRow: View {
             .lineLimit(1)
     }
 
-    /// The word for what needs her: "Could not start", "Needs sign-in".
+    /// The word for what needs her: "Broken", "Needs sign-in".
     private var word: String {
         if let group { return HealthMark.word(for: group) }
         if let connector { return connector.word ?? "Needs you" }

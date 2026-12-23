@@ -49,10 +49,13 @@ final class AgentConnectTests: XCTestCase {
         XCTAssertEqual(try host("kimi-code").status(home: home), .notConnected, "the agent's folder is enough")
     }
 
-    /// r3 7642: mcpock added to Claude Code at local scope still reads Connected.
-    func testClaudeCodeLocalScopeReadsConnected() throws {
+    /// mcpock added to Claude Code inside one project only: every other folder
+    /// is without it, so Settings offers Connect (review 23 Dec 2026; r3 7642
+    /// had it read Connected, and then there was no way to add it everywhere).
+    func testClaudeCodeInOneProjectOnlyStillGetsConnect() throws {
         try write(#"{"mcpServers": {}, "projects": {"/u/app": {"mcpServers": {"mcpock": {"command": "x"}}}}}"#, ".claude.json")
-        XCTAssertEqual(try host("claude-code").status(home: home), .connected)
+        XCTAssertEqual(try host("claude-code").status(home: home), .notConnected)
+        XCTAssertFalse(try host("claude-code").hasOwnEntry(home: home))
         try write("mcp_servers:\n  mcpock:\n    command: /x\n    enabled: False\n", ".hermes/config.yaml")
         XCTAssertEqual(try host("hermes").status(home: home), .turnedOff)
     }
