@@ -2,7 +2,7 @@
 
 What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
 
-- **It changes a config only when you flip a switch.** The switch beside an
+- **It changes a config only when you press something.** The switch beside an
   agent on a server's card turns that server on or off there. mcpock shows you
   the change first, saves a copy of the file in
   `~/Library/Application Support/mcpock/backups/` (the newest 60; they hold
@@ -37,6 +37,12 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   path of mcpock.app, so remove the filter before you move or delete mcpock:
   until then the agent can't start that server, and mcpock shows it as broken
   and says why.
+- **Connect and Remove (Settings > Agents).** Connect adds one entry to that
+  agent's file, mcpock's own, so the agent can read mcpock's status file;
+  Remove takes it out. A copy of the file goes to the same backups folder
+  first, and every other line stays as it was. A file written in a way mcpock
+  does not fully understand is left alone, and it says so. For Claude Code,
+  mcpock runs its own command (`claude mcp add` or `claude mcp remove`).
 - **Your own server icons are read, never sent.** Pictures you put in
   `~/Library/Application Support/mcpock/ServerIcons/` are only drawn in the
   panel. mcpock never writes there.

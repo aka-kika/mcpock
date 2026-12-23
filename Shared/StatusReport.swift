@@ -130,7 +130,7 @@ enum StatusReport {
             }
             lines.append("")
             lines.append("Fix each server in the config file(s) listed with it. mcpock does not fix a config: it changes "
-                + "one only when the user flips a switch in the app. After a fix, mcpock sees the changed config within seconds and checks that server again; "
+                + "one only when the user flips a switch or presses Connect in the app. After a fix, mcpock sees the changed config within seconds and checks that server again; "
                 + "with checks set to Manual, its Refresh button does.")
         }
         let waiting = status.servers.filter { $0.needsApp != nil && !$0.hidden }

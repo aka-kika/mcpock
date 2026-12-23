@@ -3,8 +3,8 @@ import Foundation
 /// What Settings > Agents copies (round 7): the config snippet each agent
 /// needs to run mcpock's `mcpock-mcp` helper, and the "Copy for Claude" setup
 /// prompt (round 9 removed the one-agent prompt: Claude is the full setup, the
-/// per-agent snippets are the manual way). mcpock still never writes another app's config;
-/// these are only texts for the clipboard. Pure, pinned by the Settings tests.
+/// per-agent snippets are the manual way). These are only texts for the clipboard;
+/// Connect and Remove are `AgentConnector`. Pure, pinned by the Settings tests.
 enum ConnectSnippets {
     /// The server name every snippet registers.
     static let serverName = "mcpock"
@@ -162,8 +162,7 @@ enum ConnectSnippets {
     /// "Copy for Claude": onboarding done BY Claude Code. Plain steps: find
     /// every agent config mcpock knows (paths from `AgentRegistry`), back each
     /// one up, add the mcpock entry where it's missing in that file's format,
-    /// verify, report a table. mcpock still never writes a config itself; this
-    /// is only text for the clipboard. `agents` and `home` are parameters so
+    /// verify, report a table. This is only text for the clipboard. `agents` and `home` are parameters so
     /// `ConnectSnippetsTests` gets the same text on any Mac.
     static func claudeSetupPrompt(
         path: String,
@@ -180,7 +179,7 @@ enum ConnectSnippets {
         return """
             Please connect mcpock to the AI agents on this Mac. mcpock is a menu bar app that checks MCP servers. \
             Its small read-only MCP server, "\(serverName)", lets an agent ask what needs attention. \
-            mcpock doesn't add itself to agent configs, so you make the edits. Go step by step and don't skip the backups.
+            You make the edits. Go step by step and don't skip the backups.
 
             The server to add
             - name: \(serverName)

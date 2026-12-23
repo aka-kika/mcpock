@@ -59,67 +59,12 @@ enum SettingsLauncher {
         // A fixed window with scrolling content removes the feedback path entirely:
         // nothing the content does can resize the window, and anything taller than
         // the window scrolls instead of clipping. `SettingsView` pins both
-        // dimensions itself; each pane scrolls its own overflow.
+        // dimensions itself; each pane scrolls its own overflow. `AppWindow` holds
+        // the window to it.
         let root = SettingsView(monitor: monitor, updateController: updateController, selection: selection)
 
-        // The hosting view is a *subview* of a plain container, never the window's
-        // own content view. As the content view, an NSHostingView sizes the
-        // window's layout rect (the part below the title bar) to its root — even
-        // with `sizingOptions = []` — and then AppKit adds the title bar on top,
-        // so a 552pt root opened a 584pt window with the root floating 16pt off
-        // both edges. A plain NSView asks the window for nothing.
-        let hosting = NSHostingView(rootView: root)
-        hosting.sizingOptions = []
-        // The title bar is transparent and the content runs under it (the tab
-        // strip draws the pane's name there, like a Preferences toolbar), so the
-        // title bar must not count as a safe-area inset — otherwise SwiftUI pushes
-        // the fixed-height content down and clips the bottom of it.
-        hosting.safeAreaRegions = []
-        let frame = NSRect(x: 0, y: 0, width: SettingsMetrics.width, height: SettingsMetrics.height)
-        hosting.frame = frame
-        hosting.autoresizingMask = [.width, .height]
-        let container = NSView(frame: frame)
-        container.addSubview(hosting)
-
-        // Explicit size, never derived from `fittingSize`: reading the content's
-        // intrinsic height back into the window is exactly the feedback the
-        // constraint-loop crash came from. Not resizable: the content is a fixed
-        // frame, so a bigger window would only add empty margin around it. With
-        // `.fullSizeContentView` the content rect is the whole frame, title bar
-        // included. **Both sides must stay fixed**: a flexible one reopens the loop.
-        let window = NSWindow(
-            contentRect: frame,
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        window.contentView = container
-        // The title stays set (Mission Control, the Window menu, tests) but is not
-        // drawn: the strip shows the selected pane's name in its place.
-        window.title = "mcpock Settings"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        // An empty unified toolbar, there for one thing: macOS then puts the
-        // traffic lights 26 from the top and the side, as in Kika's other apps.
-        window.toolbar = NSToolbar(identifier: "mcpock.settings")
-        window.toolbarStyle = .unified
-        window.titlebarSeparatorStyle = .none
-        // The toolbar's band is part of the 540, never added to it.
-        window.setFrame(NSRect(origin: window.frame.origin, size: frame.size), display: false)
-        window.isMovableByWindowBackground = true
-        window.isReleasedWhenClosed = false
-        window.animationBehavior = .default
-        window.center()
-        // A normal window: .floating kept Settings above every other app for
-        // as long as it was open (r3 e78a).
-        window.level = .normal
-        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        let window = AppWindow.make(title: "mcpock Settings", toolbar: "mcpock.settings", root: root)
         window.delegate = WindowCloser.shared
-        // Apply the user's theme choice directly (NSApp.appearance is deliberately
-        // left nil so the menu-bar icon follows the system — see AppearanceApplier).
-        let themeRaw = AppPreferences.store.string(forKey: AppPreferences.themeKey)
-        let theme = themeRaw.flatMap(AppTheme.init(rawValue:)) ?? AppPreferences.defaultTheme
-        window.appearance = theme.nsAppearance
 
         self.window = window
         window.makeKeyAndOrderFront(nil)

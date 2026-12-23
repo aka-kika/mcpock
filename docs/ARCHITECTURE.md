@@ -26,7 +26,7 @@ read what the app found and, since 1.16, ask the user for a switch
                  ▼                       ▼
         ┌──────────────────┐     DetailCardPresenter  (child NSPanel beside the panel)
         │  HealthMonitor   │
-        │  @MainActor      │     SettingsLauncher     (NSWindow, four tabs)
+        │  @MainActor      │     SettingsLauncher     (NSWindow, three tabs)
         │  servers,        │
         │  groups, timer   │──── StatusWriter ──► ~/Library/Application Support/mcpock/
         └───────┬──────────┘                      status.json + status.md
@@ -138,6 +138,7 @@ The one place mcpock changes another app's file, and only on her click.
 | `Services/StatusSnapshot.swift`, `SecretMask.swift` | Builds the status file; masks tokens, URL secrets and every env/header value |
 | `Services/ConnectSnippets.swift` | What Settings > Agents copies: per-agent snippets and the Copy for Claude prompt |
 | `Services/AgentConnect/AgentHost.swift` | The connection state on Settings > Agents' rows (1.10.7): whether each agent's file already has an `mcpock` entry, read with the scan's own readers, and the line to paste. Read-only |
+| `Services/AgentConnect/AgentConnector.swift` | Connect and Remove (1.21): text in, text out per format (`JSONSpanEditor`, line edits for TOML and YAML), read back and compared by `verify`, then written by `SwitchWriter`. nil means "not laid out in a way mcpock can change": the file is left alone. Claude Code through its own `claude mcp` command, after `SwitchWriter.backUp` |
 
 ### Views
 
@@ -155,7 +156,8 @@ The one place mcpock changes another app's file, and only on her click.
 | `Views/ConfigPathMenu.swift` | One right-click menu for every config path (Show in Finder, Copy Path, Open Config with a confirmation); what needs a missing file is grey |
 | `Views/StatusIconView.swift`, `SpinnableIcon.swift` | Menu-bar icon; the refresh glyph's spin |
 | `Views/Settings*.swift`, `Services/SettingsLauncher.swift` | Settings window: General, Agents (one row per agent on this Mac, with its connection), About: 480 x 540, the parts in `SettingsParts.swift` |
-| `Services/WhatsNew.swift`, `Services/WhatsNewLauncher.swift` | What's new: `docs/release-notes/<version>.md` (bundled) in a small window, once after an update and from the right-click menu |
+| `Services/AppWindow.swift` | The one way to make a real window (Settings, What's New): 480 x 540, traffic lights at 26, 26, never sized from its content |
+| `Services/WhatsNew.swift`, `Services/WhatsNewLauncher.swift`, `Views/WhatsNewView.swift` | What's new: `docs/release-notes/<version>.md` (bundled) in a small window, once after an update and from the right-click menu |
 | `Services/AppPreferences.swift` (`TestCallLeftovers`) | Removes, at every launch, what the 1.10.7 test builds' test calls left: four settings and `test-requests/` |
 | `Services/StatusItemRightClick.swift` | Right-click on the menu-bar icon, and the footer's gear: Settings, Check for Updates, What's New, Quit |
 | `Services/GlobalHotKey.swift` | The panel shortcut from any app (1.10; her own keys since 1.12, `PanelShortcut`, default Control-Option-M): a Carbon `RegisterEventHotKey` (no permission prompt), on/off and the recorder in Settings > General, let go while recording; `PanelToggle` opens the Glass panel directly (`toggleFromShortcut`, on the pointer's screen) or clicks the MenuBarExtra item |

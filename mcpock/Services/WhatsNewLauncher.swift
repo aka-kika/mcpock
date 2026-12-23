@@ -1,7 +1,6 @@
 import AppKit
-import SwiftUI
 
-/// Shows `WhatsNewSheet` (1.10.7). mcpock has no main window to hang a sheet
+/// Shows `WhatsNewView` (1.10.7). mcpock has no main window to hang a sheet
 /// on, so the notes open in a small window of their own, like Settings: once
 /// on the first launch after an update, and from the right-click menu.
 @MainActor
@@ -41,21 +40,9 @@ enum WhatsNewLauncher {
             if activate { window.makeKeyAndOrderFront(nil) } else { window.orderFrontRegardless() }
             return
         }
-        let root = WhatsNewSheet(appName: "mcpock", lines: lines) { close(defaults: defaults) }
-        let hosting = NSHostingView(rootView: root)
-        hosting.sizingOptions = []
-        let frame = NSRect(x: 0, y: 0, width: 480, height: 520)
-        hosting.frame = frame
-        let window = NSWindow(contentRect: frame, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.contentView = hosting
-        window.title = "What's New in mcpock"
-        window.isReleasedWhenClosed = false
-        window.level = .normal   // not above every other app (r3 e78a)
-        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        let window = AppWindow.make(title: "What\u{2019}s New in mcpock", toolbar: "mcpock.whatsnew",
+                                    root: WhatsNewView(lines: lines) { close(defaults: defaults) })
         window.delegate = WhatsNewCloser.shared
-        let themeRaw = AppPreferences.store.string(forKey: AppPreferences.themeKey)
-        window.appearance = (themeRaw.flatMap(AppTheme.init(rawValue:)) ?? AppPreferences.defaultTheme).nsAppearance
-        window.center()
         self.window = window
         if activate { window.makeKeyAndOrderFront(nil) } else { window.orderFrontRegardless() }
     }

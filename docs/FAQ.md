@@ -85,8 +85,8 @@ back.
 2. If you turned a server off with mcpock, turn it back on: one turned off
    for Claude Desktop, Cursor, VS Code or Windsurf waits in
    `~/Library/Application Support/mcpock/parked/`, not in the agent's file.
-3. In each agent's MCP config, remove the `mcpock` entry you added in
-   **Connect an agent** (in the README) (mcpock did not add it for you).
+3. In mcpock, open Settings > Agents and choose **Remove** in the three dots of
+   each connected agent (in Cline and aka, take it out in their own settings).
 4. In mcpock, open Settings > General and turn **Open at login** off.
 5. Quit mcpock from its menu bar icon.
 6. Delete `mcpock.app` from Applications.

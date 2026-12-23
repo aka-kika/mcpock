@@ -3,7 +3,8 @@ import SwiftUI
 /// An agent's badge (v1.5 round 3). Always the agent's real mono logo (LobeHub
 /// Icons, see `AgentBadge.logoName`) in the secondary text colour, on its own with
 /// no frame; no colour app icons anywhere ("use overall the symbols instead
-/// of the colour icons"). Agents without a logo show their two-letter monogram.
+/// of the colour icons"). Agents without a logo show two letters in a thin box
+/// of the same size (Design Ops, brand.missing; Kika, 23 Dec 2026).
 ///
 /// No circle behind it either, in any size: the circled version in the detail
 /// card, Agents tab and Settings "felt off" next to the app's rounded-rectangle
@@ -34,10 +35,15 @@ struct AgentBadgeView: View {
                 .foregroundStyle(theme.textSecondary)
         } else {
             Text(badge.monogram)
-                .font(.system(size: size * 0.5, weight: .semibold))
+                .font(.system(size: size * Self.logoScale * 0.5, weight: .medium))
                 .foregroundStyle(theme.textSecondary)
                 .lineLimit(1)
                 .fixedSize()
+                .frame(width: size * Self.logoScale, height: size * Self.logoScale)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(theme.textFaint, lineWidth: Tokens.hairline)
+                }
         }
     }
 

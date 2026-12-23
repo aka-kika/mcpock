@@ -31,7 +31,7 @@ struct MCPStatusServer {
         mcpock is a macOS menu bar app that checks the MCP servers the user's agents use. \
         Call mcpock_problems when the user says "check my mcpock" (or asks what is wrong with their \
         MCP servers), then tell the user what it reports and ask before changing any config file. \
-        mcpock changes a config only when the user flips a switch in the app. Only the user turns servers on or \
+        mcpock changes a config only when the user flips a switch or presses Connect in the app. Only the user turns servers on or \
         off, or hides single tools, there; do not edit a config unless the user says yes. To suggest hiding or \
         showing a tool, or turning a server off or on, call mcpock_ask with a short reason: it changes nothing, \
         mcpock asks the user, and only their Yes runs the switch. Then tell the user you asked and that they \

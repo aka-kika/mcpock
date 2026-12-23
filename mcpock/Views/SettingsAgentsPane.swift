@@ -36,8 +36,9 @@ struct SettingsAgentRow: Identifiable, Sendable {
 /// Agents and Connect listed the same agents twice). First "Let Claude set it
 /// up", then one row per agent on this Mac: its logo, its name, its servers
 /// and file, whether it has mcpock, and a menu. Then what is online, and how
-/// agents read mcpock. mcpock never writes to an agent's file from here: the
-/// line it copies is added by the user, or by Claude.
+/// agents read mcpock. Connect and Remove change one agent's file, only on her
+/// press and only mcpock's own entry (`AgentConnector`); the line to paste by
+/// hand, and Claude, do the same job.
 struct SettingsAgentsPane: View {
     var monitor: HealthMonitor?
     let theme: ThemeColors
@@ -51,8 +52,12 @@ struct SettingsAgentsPane: View {
     @State private var resetTask: Task<Void, Never>?
     /// Each agent: connected, not connected, or not on this Mac (read off the main thread).
     @State private var statuses: [String: AgentHost.Status] = [:]
+    /// The agents with an entry of ours to remove, even a broken one.
+    @State private var withEntry: Set<String> = []
     @State private var readCount = 0
-    /// What to do after the last copied line, under the row it was copied from.
+    /// The agent whose file is being changed; the other buttons wait.
+    @State private var working: String?
+    /// What to do next, or why nothing happened, under the row it is about.
     @State private var after: (row: String, text: String)?
 
     // MARK: - The rows
@@ -190,7 +195,10 @@ struct SettingsAgentsPane: View {
         + "it adds mcpock to your agents one file at a time, and keeps a copy of each file beside it first. "
         + "The copies hold the same keys: delete them once all is well."
     static let copyLineTitle = "Copy the Line"
-    static let footerText = "mcpock doesn\u{2019}t add itself to your agents\u{2019} files: you do. "
+    static let connectTitle = "Connect"
+    static let connectingTitle = "Connecting"
+    static let removeTitle = "Remove"
+    static let footerText = "Connect adds one entry, mcpock\u{2019}s own, and saves a copy of the file first. "
         + "The helper only reads mcpock\u{2019}s own status file."
     static let statusFileHelp = "The helper answers from this file. mcpock updates it after every check."
 
@@ -408,7 +416,12 @@ struct SettingsAgentsPane: View {
 
     @ViewBuilder
     private func status(_ row: SettingsAgentRow) -> some View {
-        if let host = row.host, let status = statuses[host.id] {
+        if let host = row.host, statuses[host.id] == .notConnected {
+            CardButton(title: working == host.id ? Self.connectingTitle : Self.connectTitle,
+                       help: Self.connectHelp(host), theme: theme) { change(host, row: row, connect: true) }
+                .disabled(working != nil || !canConnect)
+                .fixedSize()
+        } else if let host = row.host, let status = statuses[host.id] {
             HStack(spacing: 5) {
                 switch status {
                 case .connected:
@@ -417,9 +430,7 @@ struct SettingsAgentsPane: View {
                 case .turnedOff:
                     Text("Turned off")
                         .help("The mcpock entry is there but switched off in this file")
-                case .notConnected:
-                    Text("Not connected")
-                case .notInstalled:
+                case .notConnected, .notInstalled:
                     EmptyView()
                 }
             }
@@ -441,6 +452,46 @@ struct SettingsAgentsPane: View {
             }
         } else {
             ConfigPathMenuItems(path: row.paths.first)
+        }
+        Divider()
+        Button(Self.removeTitle) { if let host = row.host { change(host, row: row, connect: false) } }
+            .disabled(working != nil || !(row.host.map { withEntry.contains($0.id) } ?? false))
+    }
+
+    // MARK: - Connect and Remove
+
+    /// Not from the disk image: that helper is gone once it is ejected.
+    private var canConnect: Bool { helperExists && !ConnectSnippets.isTemporaryLocation(helperPath) }
+
+    /// "Adds mcpock to ~/.cursor/mcp.json. A copy of the file is saved first."
+    nonisolated static func connectHelp(_ host: AgentHost) -> String {
+        "Adds mcpock to \(CardText.shortPath(host.fileURL(home: home).path)). A copy of the file is saved first."
+    }
+
+    /// "Connected. Start a new Codex session."
+    nonisolated static func doneText(_ host: AgentHost, connect: Bool) -> String {
+        connect ? "Connected. \(host.after)" : "Removed. \(host.name) forgets it the next time it starts."
+    }
+
+    private func change(_ host: AgentHost, row: SettingsAgentRow, connect: Bool) {
+        working = host.id
+        after = nil
+        let helper = helperPath
+        Task { @MainActor in
+            // The demo's agents are made up: only the picture changes.
+            let isDemo = DemoData.isActiveForApp()
+            let problem: AgentConnector.Problem? = isDemo ? nil : connect
+                ? await AgentConnector.connect(host, helper: helper, home: Self.home)
+                : await AgentConnector.remove(host, home: Self.home)
+            working = nil
+            after = (row.id, problem?.text ?? Self.doneText(host, connect: connect))
+            guard isDemo else {
+                refreshStatuses()
+                if problem == nil { await monitor?.agentFileChanged() }
+                return
+            }
+            statuses[host.id] = connect ? .connected : .notConnected
+            if connect { withEntry.insert(host.id) } else { withEntry.remove(host.id) }
         }
     }
 
@@ -468,7 +519,12 @@ struct SettingsAgentsPane: View {
         Task.detached {
             let home = Self.home
             let found = Dictionary(uniqueKeysWithValues: AgentHost.all.map { ($0.id, $0.status(home: home)) })
-            await MainActor.run { if read == readCount { statuses = found } }
+            let entries = Set(AgentHost.all.filter { $0.hasOwnEntry(home: home) }.map(\.id))
+            await MainActor.run {
+                guard read == readCount else { return }
+                statuses = found
+                withEntry = entries
+            }
         }
     }
 

@@ -14,7 +14,7 @@
 
 <p align="center"><a href="https://mcpock.com">mcpock.com</a> · <a href="https://github.com/aka-kika/mcpock/releases/latest">latest release</a></p>
 
-A small Mac menu bar app for the MCP servers your AI agents use: see what is broken, turn servers on and off per agent, and hide the tools you never use, so they stop loading every time. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 20 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers: fine, broken, slow, waiting for a sign-in, or set up differently from one agent to the next. It changes a config only when you flip a switch, and shows you the change first.
+A small Mac menu bar app for the MCP servers your AI agents use: see what is broken, turn servers on and off per agent, and hide the tools you never use, so they stop loading every time. MCP (Model Context Protocol) servers are the small programs that give agents like Claude Code, Cursor or Codex their extra tools. mcpock knows where 20 agents keep their servers, finds them, starts each one the way the agent would, and checks that it answers: fine, broken, slow, waiting for a sign-in, or set up differently from one agent to the next. It changes a config only when you flip a switch or press Connect, and shows you the change first.
 
 <p align="center">
   <picture>
@@ -82,7 +82,7 @@ The filter is for servers that run as a command, not for remote ones (a URL). It
 
 mcpock includes `mcpock-mcp`, a small MCP server that only reads the status file mcpock writes after each check. In this role it never starts a server and never changes a config. (The same helper is what the tool filter starts, in a separate mode, for an agent you set the filter up for.)
 
-**The easy way:** Settings > **Agents** > **Copy for Claude**, then paste into Claude Code. **By hand:** Settings > Agents shows which agents already have mcpock; the three dots on a row copy the right line for that agent. For Claude Code:
+**The easy way:** Settings > **Agents** > **Connect** beside an agent. It adds mcpock's own entry to that agent's file, after saving a copy, and touches nothing else; **Remove** in the row's three dots takes it out again. **All at once:** **Copy for Claude** on the same page, then paste into Claude Code. **By hand:** the three dots also copy the right line for that agent. For Claude Code:
 
 ```bash
 claude mcp add --scope user mcpock -- /Applications/mcpock.app/Contents/Helpers/mcpock-mcp
@@ -117,7 +117,7 @@ The first four only read. Secrets are masked. If mcpock isn't running, hasn't ch
 
 - To check a local server, mcpock runs the exact command from your config, the same thing your agent runs, then stops it and its child processes. Paused servers are never started.
 - mcpock's own network connections are to the remote MCP servers in your configs and to mcpock.com to check for updates. No accounts, no analytics. With claude.ai connectors turned on, it runs `claude mcp list`, and Claude Code talks to claude.ai as it always does.
-- It writes to an agent's config in three cases only, each after showing you the change and saving a backup: a server on or off, a tool hidden or shown, the tool filter set up or removed.
+- It writes to an agent's config in four cases only, each on your press and with a backup saved first. A server on or off, a tool hidden or shown, and the tool filter set up or removed show you the change before. Connect and Remove in Settings > Agents add or take out one entry, mcpock's own.
 - Anything that looks like an API key is masked wherever mcpock shows or stores it. The status file for agents holds env and header names, never their values.
 - Usage counts keep only the agent, the server name, the tool name and the day: never a message, an argument, a result or a file path.
 - A server's health by day is kept on this Mac for 90 days: a state, a short reason with keys hidden, and roughly how long.

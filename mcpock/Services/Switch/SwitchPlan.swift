@@ -376,16 +376,7 @@ enum SwitchWriter {
             permissions = (try? fm.attributesOfItem(atPath: target.path)[.posixPermissions] as? NSNumber) ?? 0o600
         } else if exists {
             permissions = (try? fm.attributesOfItem(atPath: target.path)[.posixPermissions] as? NSNumber) ?? 0o600
-            try fm.createDirectory(at: backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            let copy = backups.appendingPathComponent(backupName(for: target, agent: change.agents.first ?? "", now: now))
-            let copyTemp = backups.appendingPathComponent(".\(copy.lastPathComponent).mcpock-\(UUID().uuidString)")
-            do {
-                try writeNew(Data(contentsOf: target), to: copyTemp, mode: 0o600)
-                guard rename(copyTemp.path, copy.path) == 0 else { throw WriteError.failed(change.path) }
-            } catch {
-                try? fm.removeItem(at: copyTemp)
-                throw WriteError.failed(change.path)
-            }
+            do { try backUp(target, agent: change.agents.first ?? "", backups: backups, now: now) } catch { throw WriteError.failed(change.path) }
         } else {
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
@@ -399,6 +390,22 @@ enum SwitchWriter {
         } catch {
             try? fm.removeItem(at: temp)
             throw WriteError.failed(change.path)
+        }
+    }
+
+    /// A copy of `file` in mcpock's own folder, readable only by her.
+    static func backUp(_ file: URL, agent: String, backups: URL, now: Date) throws {
+        let fm = FileManager.default
+        guard allowed(backups) else { throw WriteError.failed(file.path) }
+        try fm.createDirectory(at: backups, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let copy = backups.appendingPathComponent(backupName(for: file, agent: agent, now: now))
+        let copyTemp = backups.appendingPathComponent(".\(copy.lastPathComponent).mcpock-\(UUID().uuidString)")
+        do {
+            try writeNew(Data(contentsOf: file.resolvingSymlinksInPath()), to: copyTemp, mode: 0o600)
+            guard rename(copyTemp.path, copy.path) == 0 else { throw WriteError.failed(file.path) }
+        } catch {
+            try? fm.removeItem(at: copyTemp)
+            throw error
         }
     }
 
@@ -452,7 +459,7 @@ enum SwitchWriter {
         return "\(formatter.string(from: now))-\(slug)-\(file.lastPathComponent)"
     }
 
-    private static func prune(_ backups: URL) {
+    static func prune(_ backups: URL) {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: backups.path) else { return }
         // Names start with the time, so sorted is oldest first.

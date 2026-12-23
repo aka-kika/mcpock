@@ -62,4 +62,36 @@ final class WhatsNewTests: XCTestCase {
         WhatsNewLauncher.markEarlierRun(defaults: defaults)
         XCTAssertFalse(WhatsNew.shouldShow(defaults: defaults), "a seen version is never reset")
     }
+
+    /// Each note is a short title and what it says (23 Dec 2026).
+    func testANoteIsATitleAndItsWords() throws {
+        func parts(_ text: String) throws -> [String?] {
+            guard case .bullet(let note)? = WhatsNew.parse("- " + text).first else { XCTFail(text); return [] }
+            let split = WhatsNew.split(note)
+            return [split.title, String(split.text.characters)]
+        }
+        XCTAssertEqual(try parts("**One list, no tabs:** the panel is one list. Right-click **CALLS**."),
+                       ["One list, no tabs", "The panel is one list. Right-click CALLS."])
+        XCTAssertEqual(try parts("**New app icon,** two bars."), ["New app icon", "Two bars."])
+        XCTAssertEqual(try parts("**Safer scan.**"), ["Safer scan", ""])
+        XCTAssertEqual(try parts("**Settings > Connect** lists them."), [nil, "Settings > Connect lists them."])
+        XCTAssertEqual(try parts("Plain words."), [nil, "Plain words."])
+    }
+
+    /// The same window as Settings: its size, and its traffic lights.
+    @MainActor
+    func testTheWindowIsTheSettingsWindow() throws {
+        let suite = "WhatsNewTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        WhatsNewLauncher.open(defaults: defaults, activate: false)
+        defer { WhatsNewLauncher.close(defaults: defaults) }
+        for _ in 0..<6 { RunLoop.current.run(until: Date().addingTimeInterval(0.05)) }
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "What\u{2019}s New in mcpock" })
+        XCTAssertEqual(window.frame.size, CGSize(width: SettingsMetrics.width, height: SettingsMetrics.height))
+        let light = try XCTUnwrap(window.standardWindowButton(.closeButton))
+        let place = light.convert(light.bounds, to: nil)
+        XCTAssertEqual(place.midX, SettingsMetrics.lights, accuracy: 1)
+        XCTAssertEqual(window.frame.height - place.midY, SettingsMetrics.lights, accuracy: 1)
+    }
 }

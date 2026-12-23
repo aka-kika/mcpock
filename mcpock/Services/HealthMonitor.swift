@@ -422,7 +422,8 @@ final class HealthMonitor {
     }
 
     /// Writes a plan she confirmed, then reads the configs again; a server
-    /// turned on is checked at once. The only write to another app's file.
+    /// turned on is checked at once. Settings' Connect
+    /// (`AgentConnector`) is the only other write to another app's file.
     func applySwitch(_ plan: SwitchPlan) async -> SwitchWriter.Outcome {
         guard switchesEnabled else { return SwitchWriter.Outcome(error: .failed("")) }
         let backups = switchBackups, parked = switchParked
@@ -442,6 +443,10 @@ final class HealthMonitor {
         if plan.tools != nil, !outcome.written.isEmpty { statusDidChange() }
         return outcome
     }
+
+    /// Settings put mcpock in an agent's file, or took it out: read them again
+    /// now, not when the watcher gets to it, so the counts beside it are right.
+    func agentFileChanged() async { await reloadConfigs(fullScan: false) }
 
     // MARK: - Hiding single tools (Part 2, 2026-11-10)
 

@@ -1,9 +1,9 @@
-import SwiftUI
+import Foundation
 
-/// "What's new": a small sheet shown once, on the first launch after an update (Kika, 2026-10-17:
-/// "maybe we do this for all apps if I like it"). Self-contained on purpose, so another app can
-/// copy this one file: it needs only its release notes in the bundle, one Markdown file per
-/// version in a folder (here `release-notes/<version>.md`, copied from Docs/release-notes).
+/// "What's new": a small window shown once, on the first launch after an update (Kika, 2026-10-17:
+/// "maybe we do this for all apps if I like it"). This file is the notes themselves, one Markdown
+/// file per version in the bundle (`release-notes/<version>.md`, copied from docs/release-notes);
+/// `WhatsNewView` draws them.
 enum WhatsNew {
     static let lastSeenKey = "whatsNewLastSeenVersion"
     /// The app icon as a picture in the asset catalog, with a dark variant,
@@ -53,53 +53,20 @@ enum WhatsNew {
         }
         return out
     }
-}
 
-/// The sheet: the app's icon and name, "What's new in <version>", the notes, one Continue button.
-struct WhatsNewSheet: View {
-    let appName: String
-    let lines: [WhatsNew.Line]
-    let onClose: () -> Void
-
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                #if os(macOS)
-                Image(WhatsNew.iconAsset).resizable().interpolation(.high).frame(width: 64, height: 64)
-                #else
-                Image(systemName: "viewfinder").font(.system(size: 40, weight: .light)).foregroundStyle(.tint)
-                #endif
-                Text("What's new in \(appName) \(WhatsNew.currentVersion)").font(.title3.weight(.semibold))
-            }
-            .padding(.top, 24)
-            .padding(.bottom, 14)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                        switch line {
-                        case .heading(let text):
-                            Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 6)
-                        case .bullet(let text):
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Circle().fill(.tint).frame(width: 5, height: 5).offset(y: -2)
-                                Text(text).fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 28)
-                .padding(.bottom, 12)
-            }
-            Divider()
-            HStack {
-                Spacer()
-                Button("Continue", action: onClose).keyboardShortcut(.defaultAction)
-            }
-            .padding(16)
+    /// "**One list, no tabs:** the panel is one list" is a title, "One list, no tabs", and what it
+    /// says, "The panel is one list". Notes that start in plain words have no title.
+    static func split(_ note: AttributedString) -> (title: String?, text: AttributedString) {
+        guard let first = note.runs.first, first.inlinePresentationIntent?.contains(.stronglyEmphasized) == true else { return (nil, note) }
+        let bold = String(note[first.range].characters)
+        // Bold with no stop after it is the start of a sentence ("**Settings** lists ...").
+        guard let stop = bold.last, ".:,".contains(stop) else { return (nil, note) }
+        var rest = AttributedString(note[first.range.upperBound...])
+        while rest.characters.first?.isWhitespace == true { rest.characters.removeFirst() }
+        if let letter = rest.characters.first {
+            let end = rest.characters.index(after: rest.startIndex)
+            rest.characters.replaceSubrange(rest.startIndex..<end, with: String(letter).uppercased())
         }
-        #if os(macOS)
-        .frame(width: 480, height: 520)
-        #endif
+        return (String(bold.dropLast()), rest)
     }
 }

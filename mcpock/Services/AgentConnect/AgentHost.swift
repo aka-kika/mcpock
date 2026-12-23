@@ -1,9 +1,8 @@
 import Foundation
 
-/// Settings > Agents (1.10.7, read-only on purpose): one row per agent
-/// mcpock reads, saying whether its settings file already has an "mcpock" entry, with the line to
-/// paste in by hand. mcpock never writes these files; adding the entry is the user's (or their
-/// agent's) edit, the same as for any other server.
+/// Settings > Agents: one row per agent mcpock reads, saying whether its settings file already has
+/// an "mcpock" entry, with the line to paste in by hand. Nothing here writes: Connect and Remove
+/// are `AgentConnector` (23 Dec 2026).
 struct AgentHost: Identifiable, Sendable {
     enum Format: Sendable {
         /// `claude mcp add`, run in Terminal; the entry lands in `~/.claude.json`.
@@ -111,6 +110,15 @@ struct AgentHost: Identifiable, Sendable {
         let usable = !real.contains("/.Trash/") && !real.contains("/.Trashes/") && !real.contains("/AppTranslocation/")
             && FileManager.default.fileExists(atPath: real, isDirectory: &isFolder) && !isFolder.boolValue
         return usable ? .on : .broken
+    }
+
+    /// The file has an entry of ours that Remove can take out, even one that starts nothing. Claude
+    /// Code's own list counts, one project's does not: mcpock did not put it there.
+    func hasOwnEntry(home: URL) -> Bool {
+        guard format.isClaudeCode else { return entry(home: home) != .none }
+        guard let text = try? String(contentsOf: fileURL(home: home), encoding: .utf8),
+              let root = ServerSwitch.jsonObject(text) as? [String: Any] else { return false }
+        return (root["mcpServers"] as? [String: Any])?[Self.entry] != nil
     }
 
     /// The "mcpock" entry, read the way the scan reads each format (comments in
