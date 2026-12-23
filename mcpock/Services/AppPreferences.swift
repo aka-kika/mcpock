@@ -186,6 +186,10 @@ enum AppPreferences {
     /// on, and an earlier install keeps the 7 days or All time it chose.
     static let usageWindowKey = "usageWindow"
 
+    /// Settings > General "Show scroll bars": off, as in every app of Kika's
+    /// (the same key in each of them).
+    static let showScrollBarsKey = "showScrollBars"
+
     /// What the panel's list goes by: the right-click on its heading.
     static let listSortKey = "listSort"
 

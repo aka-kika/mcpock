@@ -8,8 +8,7 @@ import XCTest
 /// light/dark choice, glass is a surface layered on top) while its colors
 /// still keep the chrome bars from painting an opaque fill over the glass.
 final class ThemeTests: XCTestCase {
-    /// The picker's order (`AppTheme.allCases`, read left to right in
-    /// `SettingsGeneralPane`'s segmented control): Glass is added after the
+    /// The cases' order (Settings has its own, `AppTheme.choices`): Glass is added after the
     /// first three, not slotted between them, so an existing saved index
     /// keeps meaning what it meant before.
     func testPickerOrderAddsGlassLast() {

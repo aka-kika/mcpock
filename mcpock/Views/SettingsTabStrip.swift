@@ -1,14 +1,13 @@
 import SwiftUI
 import Observation
 
-/// The Preferences panes. General is the app's own settings (the Servers pane
-/// left on 22 Dec 2026: the panel is the list, and pinning and hiding live
-/// in its right-click menu); Agents lists what discovery found,
-/// read-only; Connect (round 7) hands out the mcpock-mcp snippets; About is last.
+/// The Settings pages, as in every app of Kika's: General first, About last.
+/// General is the app's own settings; Agents is every agent on this Mac, its
+/// config file, whether it has mcpock, and what is online (one page since
+/// 23 Dec 2026: Agents and Connect listed the same agents twice).
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
     case agents
-    case connect
     case about
 
     var id: String { rawValue }
@@ -17,7 +16,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         switch self {
         case .general: return "General"
         case .agents: return "Agents"
-        case .connect: return "Connect"
         case .about: return "About"
         }
     }
@@ -25,8 +23,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .general: return "gearshape"
-        case .agents: return "person.2"
-        case .connect: return "point.3.connected.trianglepath.dotted"
+        case .agents: return "point.3.connected.trianglepath.dotted"
         case .about: return "info.circle"
         }
     }
@@ -42,69 +39,70 @@ final class SettingsSelection {
     var tab: SettingsTab = .general
 }
 
-/// The bar across the top of the Settings window: the selected pane's name where
-/// the title would be, then one icon-over-label button per pane, the selected one
-/// on a neutral fill (never accent). It sits under a transparent title bar, so
-/// `titleBarHeight` keeps the name clear of the traffic lights' row.
+/// The band across the top of the Settings window: the open page's name level
+/// with the traffic lights, then one icon-over-name button per page, the open
+/// one on a soft grey fill (never the accent), then a line.
 struct SettingsTabStrip: View {
     @Binding var selection: SettingsTab
     let theme: ThemeColors
 
-    /// The window's title-bar band (32pt for a titled window with its title
-    /// hidden on macOS 26). The window hides its title and lets content run
-    /// full-height, so the strip draws the pane's name in that band itself,
-    /// centred on the traffic lights. `SettingsWindowSizingTests` checks the
-    /// live window's inset still matches.
-    static let titleBarHeight: CGFloat = 32
-    /// Title band + 4 gap + 44 button + 8 bottom padding. Fixed so the pane below
-    /// gets a fixed remainder (`SettingsWindowSizingTests` measures against it).
-    static let height: CGFloat = 88
-    static let buttonWidth: CGFloat = 72
+    /// Between two tabs.
+    static let gap: CGFloat = 4
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 0) {
             Text(selection.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(theme.textPrimary)
-                .frame(height: Self.titleBarHeight)
-            HStack(spacing: 4) {
+                .font(.system(size: Tokens.typeRow, weight: .semibold))
+                .foregroundStyle(theme.textHeading)
+                .frame(height: SettingsMetrics.lights * 2)
+            // The tabs start a little inside the name's row, so the band is
+            // not tall.
+            HStack(spacing: Self.gap) {
                 ForEach(SettingsTab.allCases) { tab in
-                    tabButton(tab)
+                    SettingsTabButton(tab: tab, isOpen: tab == selection, theme: theme) { selection = tab }
                 }
             }
+            .padding(.top, SettingsMetrics.tabsTop - SettingsMetrics.lights * 2)
+            Spacer(minLength: 0)
         }
-        .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
-        .frame(height: Self.height)
+        .frame(height: SettingsMetrics.stripHeight)
         .background(theme.chromeFill)
         .overlay(alignment: .bottom) {
-            Rectangle().fill(theme.divider).frame(height: 1)
+            Rectangle().fill(theme.divider).frame(height: Tokens.hairline)
         }
     }
+}
 
-    private func tabButton(_ tab: SettingsTab) -> some View {
-        let selected = tab == selection
-        return Button {
-            selection = tab
-        } label: {
+private struct SettingsTabButton: View {
+    let tab: SettingsTab
+    let isOpen: Bool
+    let theme: ThemeColors
+    let open: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: open) {
             VStack(spacing: 3) {
+                // One step thicker than a row's icon: a tab is a control.
                 Image(systemName: tab.systemImage)
                     .font(.system(size: 16, weight: .regular))
                     .frame(height: 18)
                 Text(tab.title)
-                    .font(Theme.caption)
+                    .font(Tokens.noteFont)
             }
-            .foregroundStyle(selected ? theme.textPrimary : theme.textSecondary)
-            .frame(width: Self.buttonWidth)
-            .padding(.vertical, 5)
-            .background(
+            .foregroundStyle(isOpen || isHovered ? theme.textHeading : theme.textSecondary)
+            .frame(width: SettingsMetrics.tabWidth, height: SettingsMetrics.tabHeight)
+            .background {
                 RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(selected ? theme.elevated : Color.clear)
-            )
+                    .fill(isOpen ? theme.elevated : .clear)
+            }
             .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .focusEffectDisabled()
+        .tokenHover($isHovered)
+        .accessibilityAddTraits(isOpen ? [.isSelected] : [])
         .help(tab.title)
     }
 }

@@ -82,7 +82,7 @@ The filter is for servers that run as a command, not for remote ones (a URL). It
 
 mcpock includes `mcpock-mcp`, a small MCP server that only reads the status file mcpock writes after each check. In this role it never starts a server and never changes a config. (The same helper is what the tool filter starts, in a separate mode, for an agent you set the filter up for.)
 
-**The easy way:** Settings > **Connect** > **Copy for Claude**, then paste into Claude Code. **By hand:** Settings > Connect shows which agents already have mcpock, with the right line for each. For Claude Code:
+**The easy way:** Settings > **Agents** > **Copy for Claude**, then paste into Claude Code. **By hand:** Settings > Agents shows which agents already have mcpock; the three dots on a row copy the right line for that agent. For Claude Code:
 
 ```bash
 claude mcp add --scope user mcpock -- /Applications/mcpock.app/Contents/Helpers/mcpock-mcp
@@ -133,7 +133,7 @@ brew install --cask aka-kika/tap/mcpock
 
 Or download `mcpock.dmg` from [mcpock.com](https://mcpock.com) or the [Releases](https://github.com/aka-kika/mcpock/releases) page, open it and drag **mcpock** to Applications. It is signed and notarized by Apple and updates itself (Sparkle; you are asked before the first automatic check).
 
-Needs macOS 26 or later on Apple Silicon. Launch it and look for its icon in the menu bar. If one of your servers lives in Documents, Desktop or Downloads, macOS asks whether mcpock may open that folder: click **Allow**, since mcpock has to start the server from there. Turn on **Open at Login** in Settings > General if you want it always there.
+Needs macOS 26 or later on Apple Silicon. Launch it and look for its icon in the menu bar. If one of your servers lives in Documents, Desktop or Downloads, macOS asks whether mcpock may open that folder: click **Allow**, since mcpock has to start the server from there. Turn on **Open at login** in Settings > General if you want it always there.
 
 ## Docs
 

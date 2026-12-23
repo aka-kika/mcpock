@@ -23,7 +23,8 @@ final class Round9SettingsTests: XCTestCase {
         // Sized to the labels, not a guess: no big empty gap beside the slider.
         let widest = ProbeInterval.allCases.map { SettingsGeneralPane.valueTextWidth($0.title) }.max() ?? 0
         XCTAssertLessThan(width - widest, 4)
-        XCTAssertEqual(SettingsGeneralPane.sliderWidth, 190)
+        XCTAssertEqual(SettingsGeneralPane.sliderWidth + SettingsGeneralPane.sliderGap + width, SettingsMetrics.control,
+                       "as wide as the other controls on the page")
     }
 
     func testKeyboardStepsMoveOneWholeStop() {
@@ -61,7 +62,7 @@ final class Round9SettingsTests: XCTestCase {
     }
 
     func testCopiedTimings() {
-        XCTAssertEqual(SettingsConnectPane.claudeCopiedSeconds, 2)
-        XCTAssertEqual(SettingsConnectPane.claudeTitle, "Copy for Claude")
+        XCTAssertEqual(SettingsAgentsPane.claudeCopiedSeconds, 2)
+        XCTAssertEqual(SettingsAgentsPane.claudeTitle, "Copy for Claude")
     }
 }

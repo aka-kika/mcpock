@@ -254,7 +254,7 @@ enum HealthHistoryText {
         return formatter.string(from: date)
     }
 
-    static func spanTitle(_ span: Int) -> String { "\(span) d" }
+    static func spanTitle(_ span: Int) -> String { "\(span) days" }
     static func spanHelp(_ span: Int) -> String { "The last \(span) days" }
 
     private static func lowercasedFirst(_ text: String) -> String {

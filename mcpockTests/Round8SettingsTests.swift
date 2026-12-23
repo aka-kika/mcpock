@@ -103,7 +103,7 @@ final class Round8SettingsTests: XCTestCase {
 
     // MARK: - Servers pane
 
-    // MARK: - Counts, and the status file (in Connect since 1.13)
+    // MARK: - Counts, and the status file (in Agents since 1.21)
 
     func testStatusTexts() {
         let entries = [
@@ -112,6 +112,6 @@ final class Round8SettingsTests: XCTestCase {
         ]
         XCTAssertEqual(SettingsAgentsPane.countText(entries), "2 agents · 3 config files")
         XCTAssertEqual(SettingsAgentsPane.countText([]), "0 agents · 0 config files")
-        XCTAssertTrue(SettingsConnectPane(theme: ThemeColors.resolve(.dark)).statusFilePath.hasSuffix("Library/Application Support/mcpock/status.json"))
+        XCTAssertTrue(SettingsAgentsPane(theme: ThemeColors.resolve(.dark)).statusFilePath.hasSuffix("Library/Application Support/mcpock/status.json"))
     }
 }

@@ -2,16 +2,17 @@ import SwiftUI
 import AppKit
 import Carbon.HIToolbox
 
-/// The General pane (round 8): a native grouped form, like System Settings.
-/// Look and checking, nothing else (1.13: the status file moved to Connect, the
-/// counts are the panel footer's tooltip). The form scrolls itself inside the
-/// fixed window.
+/// The General page: the three settings every app of Kika's starts with (Open
+/// at login, Appearance, Show scroll bars), then mcpock's own. One line at the
+/// bottom says what goes wrong, or when servers are checked. It all fits the
+/// window without scrolling (`SettingsWindowSizingTests`).
 struct SettingsGeneralPane: View {
     /// The app's single health monitor.
     var monitor: HealthMonitor?
     let theme: ThemeColors
 
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
+    @AppStorage(AppPreferences.showScrollBarsKey, store: AppPreferences.store) private var showScrollBars = false
     @AppStorage(AppPreferences.healthSpanKey, store: AppPreferences.store) private var healthSpan = HealthHistoryText.defaultSpan
     @AppStorage(AppPreferences.probeIntervalKey, store: AppPreferences.store) private var probeIntervalRaw = ProbeInterval.default.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
@@ -32,7 +33,10 @@ struct SettingsGeneralPane: View {
     /// The short snap to the nearest stop after a drag.
     @State private var snapTask: Task<Void, Never>?
 
+    static let loginTitle = "Open at login"
+    static let scrollBarsTitle = "Show scroll bars"
     static let usageTitle = "Usage counts"
+    static let usageNote = "The last 30 days, from your agents\u{2019} chat history"
     static let usageText = "How many times each agent called each server, over the last 30 days. "
         + "Counted from your agents' chat history on this Mac, read only here."
     static let hotKeyTitle = "Open with a shortcut"
@@ -46,7 +50,9 @@ struct SettingsGeneralPane: View {
     static func hotKeyTakenText(_ shortcut: PanelShortcut) -> String {
         "Another app already uses \(shortcut.displayText), so mcpock can't. Pick another one."
     }
-    static let sliderWidth: CGFloat = 190
+    /// The slider and its value together are as wide as the other controls.
+    static let sliderGap: CGFloat = 10
+    static let sliderWidth: CGFloat = SettingsMetrics.control - sliderGap - valueWidth
 
     private var panelShortcut: PanelShortcut {
         (try? JSONDecoder().decode(PanelShortcut.self, from: panelShortcutData)) ?? .standard
@@ -60,8 +66,8 @@ struct SettingsGeneralPane: View {
         return ceil(widest) + 2
     }()
 
-    /// The value text's font: the form's body size with fixed-width digits.
-    static let valueFont = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+    /// The value text's font: a row's value, with fixed-width digits.
+    static let valueFont = Tokens.valueNSFont
 
     static func valueTextWidth(_ text: String) -> CGFloat {
         (text as NSString).size(withAttributes: [.font: valueFont]).width
@@ -76,132 +82,80 @@ struct SettingsGeneralPane: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                // An HStack, not LabeledContent: the segments have no text
-                // baseline to line the label up with, so centre both.
-                HStack {
-                    Text("Appearance")
-                    Spacer(minLength: 12)
+        SettingsPage {
+            SettingsGroup(theme: theme) {
+                SettingsSwitchRow(title: Self.loginTitle, theme: theme,
+                                  isOn: Binding(get: { launchAtLogin }, set: setLaunchAtLogin))
+                SettingsRow(title: "Appearance", theme: theme) {
                     NeutralSegments(
-                        options: AppTheme.allCases.map { ($0.rawValue, $0.title) },
+                        options: AppTheme.choices.map { ($0.rawValue, $0.title) },
                         selection: $themeRaw,
                         theme: theme,
-                        accessibilityLabel: "Appearance",
-                        trackFill: theme.rowHighlight
+                        accessibilityLabel: "Appearance"
                     )
-                    // 240, not 200: four stops now (Glass, 1.8).
-                    .frame(width: 240)
+                    .frame(width: SettingsMetrics.control)
+                }
+                SettingsSwitchRow(title: Self.scrollBarsTitle, theme: theme, isOn: $showScrollBars)
+            }
+            SettingsGroup(theme: theme) {
+                // What the menu bar item shows, with a sample of it (1.21,
+                // Kika's pick).
+                SettingsRow(title: MenuBarShows.settingTitle, theme: theme) {
+                    HStack(spacing: 8) {
+                        Image(nsImage: StatusIconView.image(for: .ring, text: menuBarShows.sampleText))
+                            .padding(.horizontal, 8)
+                            .frame(height: 22)
+                            .background { Capsule().fill(theme.fieldFill) }
+                            .help(MenuBarShows.sampleHelp)
+                            .accessibilityHidden(true)
+                        NeutralSegments(
+                            options: MenuBarShows.allCases.map { ($0.rawValue, $0.title) },
+                            selection: $menuBarShowsRaw,
+                            theme: theme,
+                            accessibilityLabel: MenuBarShows.settingTitle,
+                            tooltips: MenuBarShows.allCases.map(\.detail)
+                        )
+                        .frame(width: SettingsMetrics.control)
+                    }
                 }
                 // How many days a server's health shows (22 Dec 2026, Kika:
                 // "choose in settings globally and remove from the front end").
-                HStack {
-                    Text("Health shows")
-                    Spacer(minLength: 12)
+                SettingsRow(title: "Health shows", theme: theme) {
                     NeutralSegments(
                         options: HealthHistoryText.spans.map { ($0, HealthHistoryText.spanTitle($0)) },
                         selection: $healthSpan,
                         theme: theme,
-                        accessibilityLabel: "Health shows",
-                        trackFill: theme.rowHighlight
+                        accessibilityLabel: "Health shows"
                     )
-                    .frame(width: 120)
+                    .frame(width: SettingsMetrics.control / 2)
                 }
-                // What the menu bar item shows, with a sample of it (1.21,
-                // Kika's pick). One row: the pane opens without scrolling.
-                HStack {
-                    Text(MenuBarShows.settingTitle)
-                    Spacer(minLength: 12)
-                    Image(nsImage: StatusIconView.image(for: .ring, text: menuBarShows.sampleText))
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background { Capsule().fill(theme.rowHighlight) }
-                        .help(MenuBarShows.sampleHelp)
-                        .accessibilityHidden(true)
-                    NeutralSegments(
-                        options: MenuBarShows.allCases.map { ($0.rawValue, $0.title) },
-                        selection: $menuBarShowsRaw,
-                        theme: theme,
-                        accessibilityLabel: MenuBarShows.settingTitle,
-                        trackFill: theme.rowHighlight,
-                        tooltips: MenuBarShows.allCases.map(\.detail)
+                SettingsSwitchRow(
+                    title: Self.usageTitle, note: Self.usageNote, theme: theme,
+                    isOn: Binding(
+                        get: { usageWindowRaw != UsageWindow.off.rawValue },
+                        set: { usageWindowRaw = ($0 ? UsageWindow.thirtyDays : .off).rawValue }
                     )
-                    .frame(width: 240)
-                }
-                Toggle(isOn: Binding(
-                    get: { usageWindowRaw != UsageWindow.off.rawValue },
-                    set: { usageWindowRaw = ($0 ? UsageWindow.thirtyDays : .off).rawValue }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(Self.usageTitle)
-                        Text(Self.usageText)
-                            .font(Theme.caption)
-                            .foregroundStyle(theme.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-
-            Section {
-                LabeledContent("Check servers") { intervalSlider }
-                Toggle("Open at Login", isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { newValue in
-                        do {
-                            try LaunchAtLogin.setEnabled(newValue)
-                            launchAtLogin = LaunchAtLogin.isEnabled
-                            launchNeedsApproval = LaunchAtLogin.needsApproval
-                            launchError = nil
-                        } catch {
-                            launchAtLogin = LaunchAtLogin.isEnabled
-                            launchNeedsApproval = LaunchAtLogin.needsApproval
-                            launchError = error.localizedDescription
-                        }
-                    }
-                ))
-                // One row: the shortcut button, then the switch (the pane must
-                // open without scrolling, SettingsWindowSizingTests).
-                LabeledContent(Self.hotKeyTitle) {
+                )
+                .help(Self.usageText)
+                SettingsRow(title: "Check servers", theme: theme) { intervalSlider }
+                SettingsRow(title: Self.hotKeyTitle, theme: theme) {
                     HStack(spacing: 10) {
                         ShortcutRecorder(shortcut: panelShortcut) { picked in
                             AppPreferences.savePanelShortcut(picked)
                         }
                         .disabled(!openPanelHotKey)
-                        Toggle(Self.hotKeyTitle, isOn: $openPanelHotKey)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
+                        MiniSwitch(isOn: openPanelHotKey, theme: theme) {
+                            withAnimation(.easeOut(duration: Tokens.hoverIn)) { openPanelHotKey.toggle() }
+                        }
+                        .accessibilityLabel(Self.hotKeyTitle)
                     }
                 }
                 .help(Self.hotKeyHelp(panelShortcut))
-            } footer: {
-                if let launchError {
-                    Text(launchError)
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.badText)
-                } else if launchNeedsApproval {
-                    Text(LaunchAtLogin.approvalText)
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.warnText)
-                } else if openPanelHotKey && GlobalHotKey.shared.isTaken {
-                    Text(Self.hotKeyTakenText(panelShortcut))
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.warnText)
-                } else if AppGroup.containerURL == nil {
-                    // (r3 7183) An unsigned or ad-hoc build has no App Group: the
-                    // widgets would show nothing, and nothing said why.
-                    Text(Self.widgetsUnavailableText)
-                        .font(Theme.caption)
-                        .foregroundStyle(theme.warnText)
-                } else {
-                    footerText(shownInterval == .manual
-                        ? "Checks only when you press Refresh in the panel."
-                        : "Refresh in the panel checks right away, and a changed config is checked by itself.")
-                }
             }
+            .padding(.top, SettingsMetrics.group)
+            bottomLine
+                .padding(.top, 8)
         }
-        .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .panelScrollIndicators()
         .onAppear {
             launchAtLogin = LaunchAtLogin.isEnabled
             launchNeedsApproval = LaunchAtLogin.needsApproval
@@ -222,10 +176,36 @@ struct SettingsGeneralPane: View {
 
     // MARK: - Pieces
 
-    private func footerText(_ text: String) -> some View {
-        Text(text)
-            .font(Theme.caption)
-            .foregroundStyle(theme.textTertiary)
+    /// What went wrong, the most pressing one; else when servers are checked.
+    @ViewBuilder
+    private var bottomLine: some View {
+        if let launchError {
+            SettingsNote(text: launchError, color: theme.badText)
+        } else if launchNeedsApproval {
+            SettingsNote(text: LaunchAtLogin.approvalText, color: theme.warnText)
+        } else if openPanelHotKey && GlobalHotKey.shared.isTaken {
+            SettingsNote(text: Self.hotKeyTakenText(panelShortcut), color: theme.warnText)
+        } else if AppGroup.containerURL == nil {
+            // (r3 7183) An unsigned or ad-hoc build has no App Group: the
+            // widgets would show nothing, and nothing said why.
+            SettingsNote(text: Self.widgetsUnavailableText, color: theme.warnText)
+        } else {
+            SettingsNote(text: shownInterval == .manual
+                ? "Checks only when you press Refresh in the panel."
+                : "Refresh in the panel checks right away. A changed config is checked by itself.",
+                color: theme.textSecondary)
+        }
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            try LaunchAtLogin.setEnabled(on)
+            launchError = nil
+        } catch {
+            launchError = error.localizedDescription
+        }
+        launchAtLogin = LaunchAtLogin.isEnabled
+        launchNeedsApproval = LaunchAtLogin.needsApproval
     }
 
     /// 1 min … 4 h, then Manual at the right end. The knob follows the pointer
@@ -233,7 +213,7 @@ struct SettingsGeneralPane: View {
     /// release the knob glides to that stop, then saves.
     private var intervalSlider: some View {
         let stops = Double(ProbeInterval.allCases.count - 1)
-        return HStack(alignment: .center, spacing: 10) {
+        return HStack(alignment: .center, spacing: Self.sliderGap) {
             Slider(
                 value: Binding(
                     get: { dragPosition ?? Double(storedInterval.sliderIndex) },

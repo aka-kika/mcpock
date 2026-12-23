@@ -46,7 +46,7 @@ its own for that agent; an agent you remove keeps the mark quiet. The card then 
 back.
 
 **A login page or an app opens every time mcpock checks.**
-Starting that server has a side effect. Right-click it and choose **Pause checks**:
+Starting that server has a side effect. Right-click it and choose **Pause Checks**:
 mcpock won't start it again until you resume it.
 
 **The grey dash?**
@@ -72,7 +72,7 @@ colour, in place of its own pick. The files stay on your Mac.
 **Hidden servers?**
 Still checked, just not listed. A hidden server that breaks comes back to the
 panel until it works again. Hidden servers wait in the **Hidden** fold at the
-end of the list: right-click one and choose **Show in the list** to bring it
+end of the list: right-click one and choose **Show in the List** to bring it
 back.
 
 ## Uninstalling
@@ -87,7 +87,7 @@ back.
    `~/Library/Application Support/mcpock/parked/`, not in the agent's file.
 3. In each agent's MCP config, remove the `mcpock` entry you added in
    **Connect an agent** (in the README) (mcpock did not add it for you).
-4. In mcpock, open Settings > General and turn **Open at Login** off.
+4. In mcpock, open Settings > General and turn **Open at login** off.
 5. Quit mcpock from its menu bar icon.
 6. Delete `mcpock.app` from Applications.
 7. Optional, to remove what it left behind (open Finder, press Shift+Cmd+G, and

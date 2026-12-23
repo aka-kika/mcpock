@@ -12,7 +12,7 @@ enum MenuText {
 
     /// "Copy Errors": the same report as ⌘C and the card's "Copy errors" for a
     /// broken or slow row; nil when the row has no error to copy, so the menu
-    /// leaves the item out. A Not checked row has none: nothing is failing,
+    /// greys the item. A Not checked row has none: nothing is failing,
     /// though the report would say it is.
     static func copyError(for group: ServerGroup) -> String? {
         guard !group.notCheckedHere else { return nil }
@@ -101,8 +101,7 @@ enum MenuText {
         count == 1 ? copyPathTitle : "Copy Paths"
     }
 
-    /// Config path menus (round 8): Settings > Agents, Settings > General's
-    /// status file, the card's "Used by", the Agents tab's paths and agent rows.
+    /// Config path menus (round 8): Settings > Agents, the card's "Used by", the Agents tab's paths and agent rows.
     /// One order everywhere: Show in Finder, Copy Path, a separator, then Open
     /// Config… last (it asks first; opening a config is the risky one).
     static let showInFinderTitle = "Show in Finder"
@@ -111,7 +110,7 @@ enum MenuText {
     /// The status file isn't a config: same menu, its own word.
     static let openFileTitle = "Open File"
 
-    /// The confirmation Open Config… shows.
+    /// The confirmation Open Config shows.
     static func openConfigQuestion(path: String) -> String {
         "Open \((path as NSString).lastPathComponent)?"
     }
@@ -130,5 +129,75 @@ enum MenuText {
     /// Tooltip on a config path: the path, then the hint.
     static func configPathHelp(path: String) -> String {
         "\(path)\nRight-click for options"
+    }
+}
+
+/// A server's right-click menu as data: what stands in it, in which order, and
+/// what is grey. The order is the design manual's: what you do most, then this
+/// server's special cases, then what to copy, and last, alone, the one that
+/// takes it away. An item that can't be used is grey, never gone (Kika,
+/// 23 Dec 2026), so each one is always in the same place.
+enum ServerMenu {
+    enum Item: Hashable, Sendable {
+        case checkAgain, pause, resume, pin, unpin
+        case allowFile, markIntended, unmarkIntended
+        case copyErrors, askAgent
+        case hide, show
+
+        var title: String {
+            switch self {
+            case .checkAgain: return "Check Again"
+            case .pause: return "Pause Checks"
+            case .resume: return "Resume Checks"
+            case .pin: return "Pin to Top"
+            case .unpin: return "Unpin"
+            case .allowFile: return "Allow This File"
+            case .markIntended: return MenuText.markAsIntendedTitle
+            case .unmarkIntended: return MenuText.unmarkAsIntendedTitle
+            case .copyErrors: return MenuText.copyErrorsTitle
+            case .askAgent: return MenuText.askAgentTitle
+            case .hide: return "Hide This Server"
+            case .show: return "Show in the List"
+            }
+        }
+
+        var systemImage: String {
+            switch self {
+            case .checkAgain: return CardAction.checkAgain.systemImage
+            case .pause: return "pause.circle"
+            case .resume: return "play.circle"
+            case .pin: return CardAction.pin.systemImage
+            case .unpin: return CardAction.unpin.systemImage
+            case .allowFile: return CardAction.allowFile.systemImage
+            case .markIntended: return MenuText.IntendedItem.mark.systemImage
+            case .unmarkIntended: return MenuText.IntendedItem.unmark.systemImage
+            case .copyErrors: return "exclamationmark.bubble"
+            case .askAgent: return "text.bubble"
+            case .hide: return CardAction.hide.systemImage
+            case .show: return "eye"
+            }
+        }
+    }
+
+    struct Entry: Equatable, Sendable {
+        let item: Item
+        let isUsable: Bool
+    }
+
+    static func groups(for group: ServerGroup, isPinned: Bool, isHidden: Bool) -> [[Entry]] {
+        let isPaused = group.state == .paused
+        // A row that waits for a file's OK is paused too, but not by her:
+        // there is nothing to resume, and nothing to pause.
+        let pause = isPaused && group.isPausedByUser
+            ? Entry(item: .resume, isUsable: true) : Entry(item: .pause, isUsable: !isPaused)
+        let intended = MenuText.intendedItem(for: group)
+        return [
+            [Entry(item: .checkAgain, isUsable: !isPaused), pause, Entry(item: isPinned ? .unpin : .pin, isUsable: true)],
+            [Entry(item: .allowFile, isUsable: group.awaitsFileOK),
+             Entry(item: intended == .unmark ? .unmarkIntended : .markIntended, isUsable: intended != nil)],
+            [Entry(item: .copyErrors, isUsable: MenuText.copyError(for: group) != nil),
+             Entry(item: .askAgent, isUsable: ServerReport.canAskAgent(group))],
+            [Entry(item: isHidden ? .show : .hide, isUsable: true)],
+        ]
     }
 }

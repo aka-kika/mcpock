@@ -79,6 +79,7 @@
 		430DACDEC25AE3A3323A3513 /* PanelLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 282D21231DA637BB9C07F24A /* PanelLayoutTests.swift */; };
 		4311E7BF670C3693C63D59F8 /* WhatsNewLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9D89F96A074E838EED87470 /* WhatsNewLauncher.swift */; };
 		44AA87D383D211114F0EEA77 /* StatusWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1525200D17A26421B74345A5 /* StatusWidgetView.swift */; };
+		457B791EB30A64A2804D4C0C /* SettingsParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DED0EEB63DBE67AC957CCD8 /* SettingsParts.swift */; };
 		47122981B62B6C80DAD83700 /* AgentAskTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07285100069F30C37983EF3F /* AgentAskTests.swift */; };
 		47F0CC34D74429F657C9E39F /* Tokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = D73E51D50475FE1A0C16E78C /* Tokens.swift */; };
 		484302CB2582CB4C1304E8F7 /* MCPServersYAML.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14F98A52F49ACD8C24EA7164 /* MCPServersYAML.swift */; };
@@ -216,7 +217,6 @@
 		C6C0715B9DD9D9EFA233D0FC /* MCPockStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E52D088F73F7C15B2E72066 /* MCPockStatus.swift */; };
 		C6D23363CCA4EFE60364242D /* CardTextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36C965E4D47E56B908FE51C6 /* CardTextTests.swift */; };
 		C8EB937B81DECA1FAB1F5DA1 /* ConfigScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 993AE91EA80E26124D06DCA1 /* ConfigScannerTests.swift */; };
-		C93AD96DFB1F7A00D7E6CD84 /* SettingsConnectPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = BED8CBB526F6DA5BACEDE01D /* SettingsConnectPane.swift */; };
 		C95773E8BCEF064D2EE2BF5C /* MCPStatusServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6016F282B85807123025DA19 /* MCPStatusServer.swift */; };
 		CAAE0931FF29474C7ABD8C40 /* NoHandshakeProbeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 752DD7A90F7A7F4718A65FFF /* NoHandshakeProbeTests.swift */; };
 		CD801F97435D388993139C40 /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = BA8B15BA67861AFEA1A9C0E3 /* libsqlite3.tbd */; };
@@ -407,6 +407,7 @@
 		5B20D40BD2AB847657206F56 /* StatusSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusSnapshotTests.swift; sourceTree = "<group>"; };
 		5BA6EB1467B930D7C6AC16EF /* PanelSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelSections.swift; sourceTree = "<group>"; };
 		5CC2D9DE193DB838D652DFE6 /* AppGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppGroup.swift; sourceTree = "<group>"; };
+		5DED0EEB63DBE67AC957CCD8 /* SettingsParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsParts.swift; sourceTree = "<group>"; };
 		5E7ADA88B2B97E16366EC605 /* WidgetReloadPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetReloadPolicyTests.swift; sourceTree = "<group>"; };
 		5F5562939915930D413ABC51 /* HTTPProbeSSETests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPProbeSSETests.swift; sourceTree = "<group>"; };
 		6016F282B85807123025DA19 /* MCPStatusServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPStatusServer.swift; sourceTree = "<group>"; };
@@ -501,7 +502,6 @@
 		BCF39C888A03B5448DA4E443 /* ProcessRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessRunner.swift; sourceTree = "<group>"; };
 		BD5EA5A9C92A09997AC2409D /* ServerRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRowView.swift; sourceTree = "<group>"; };
 		BE4B062C3405D422E83B4A59 /* ProbeDedupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProbeDedupTests.swift; sourceTree = "<group>"; };
-		BED8CBB526F6DA5BACEDE01D /* SettingsConnectPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsConnectPane.swift; sourceTree = "<group>"; };
 		BF5F772519B829DA2EB17D47 /* DemoDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoDataTests.swift; sourceTree = "<group>"; };
 		C06F9CC8E18B1E01C5FCE633 /* MCPJSONRPCTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPJSONRPCTests.swift; sourceTree = "<group>"; };
 		C0B04D3BCFD3D2CB755E056C /* DetailCardPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailCardPresenter.swift; sourceTree = "<group>"; };
@@ -889,9 +889,9 @@
 				BD5EA5A9C92A09997AC2409D /* ServerRowView.swift */,
 				51409B6B9CE54C86326ADFCF /* SettingsAboutPane.swift */,
 				3F26542625F7F8EAFF4D18D2 /* SettingsAgentsPane.swift */,
-				BED8CBB526F6DA5BACEDE01D /* SettingsConnectPane.swift */,
 				660312FBAEB0A94687EB7465 /* SettingsEmptyText.swift */,
 				505DD24534DFE53DD2328BA4 /* SettingsGeneralPane.swift */,
+				5DED0EEB63DBE67AC957CCD8 /* SettingsParts.swift */,
 				DFCA439EC63464024DCA8C51 /* SettingsTabStrip.swift */,
 				3967C24AB1E0E568D407EA7F /* SettingsView.swift */,
 				6FA3F23B5FC1490EAA2F24D4 /* SpinnableIcon.swift */,
@@ -1206,10 +1206,10 @@
 				7FB28F9DEDD92EA4751A00CE /* SessionDrops.swift in Sources */,
 				0A41870049B13CEB66950A47 /* SettingsAboutPane.swift in Sources */,
 				5486A7CB5BE930114ED37E81 /* SettingsAgentsPane.swift in Sources */,
-				C93AD96DFB1F7A00D7E6CD84 /* SettingsConnectPane.swift in Sources */,
 				31C5D12A1C3536BDAD01A0C8 /* SettingsEmptyText.swift in Sources */,
 				E22DEF3D52E5D1A5CE291AE8 /* SettingsGeneralPane.swift in Sources */,
 				3FB25A4BE17E4A9532FEE028 /* SettingsLauncher.swift in Sources */,
+				457B791EB30A64A2804D4C0C /* SettingsParts.swift in Sources */,
 				B423FA01DB8C125348849AE7 /* SettingsTabStrip.swift in Sources */,
 				287B80D06E0D7FB87DF29977 /* SettingsView.swift in Sources */,
 				ACE6045FEF7440EFD59E2C07 /* ShellEnvironment.swift in Sources */,
@@ -1476,7 +1476,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 58;
+				CURRENT_PROJECT_VERSION = 59;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -1723,7 +1723,7 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 58;
+				CURRENT_PROJECT_VERSION = 59;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;

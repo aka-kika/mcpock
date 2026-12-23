@@ -136,6 +136,7 @@ struct DetailCardView: View {
             ServerContextMenu(
                 group: group,
                 isPinned: state.monitor.isPinned(group.name),
+                isHidden: state.monitor.isHidden(group.name),
                 actions: state.rowActions(for: group.name)
             )
         }

@@ -79,4 +79,28 @@ final class MenuTextTests: XCTestCase {
         ])
         XCTAssertNil(MenuText.agentProblems(section, groups: [:]))
     }
+
+    // MARK: - A server's menu: grey, never gone (Kika, 23 Dec 2026)
+
+    func testTheMenuIsTheSameForEveryServer() {
+        func titles(_ group: ServerGroup) -> [[String]] {
+            ServerMenu.groups(for: group, isPinned: false, isHidden: false).map { $0.map(\.item.title) }
+        }
+        let expected = [["Check Again", "Pause Checks", "Pin to Top"], ["Allow This File", "Mark as Intended"],
+                        ["Copy Errors", "Ask an Agent"], ["Hide This Server"]]
+        for state in [HealthState.healthy, .degraded, .broken] {
+            XCTAssertEqual(titles(group(state)), expected, "\(state)")
+        }
+    }
+
+    func testWhatAServerCantUseIsGrey() {
+        func grey(_ group: ServerGroup) -> [String] {
+            ServerMenu.groups(for: group, isPinned: true, isHidden: true).flatMap { $0 }.filter { !$0.isUsable }.map(\.item.title)
+        }
+        XCTAssertEqual(grey(group(.healthy)), ["Allow This File", "Mark as Intended", "Copy Errors", "Ask an Agent"])
+        XCTAssertEqual(grey(group(.broken)), ["Allow This File", "Mark as Intended"])
+        XCTAssertTrue(grey(group(.paused)).contains("Check Again"))
+        let last = ServerMenu.groups(for: group(.healthy), isPinned: true, isHidden: true).last
+        XCTAssertEqual(last, [ServerMenu.Entry(item: .show, isUsable: true)], "a hidden server is offered back")
+    }
 }

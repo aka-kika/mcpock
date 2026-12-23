@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The Settings window's content: a tab strip across the top and one pane under
-/// it (General, Agents, Connect, About). It pins itself to `SettingsLauncher`'s fixed
-/// size — the window never sizes from this view (the SIGABRT constraint loop of
-/// 2026-08-03, see `SettingsLauncher.open()`); each pane scrolls what doesn't fit.
+/// The Settings window's content: a tab strip across the top and one page under
+/// it (General, Agents, About). It pins itself to the fixed size in
+/// `SettingsMetrics` — the window never sizes from this view (the SIGABRT constraint loop of
+/// 2026-08-03, see `SettingsLauncher.open()`); each page scrolls what doesn't fit.
 ///
 /// The backdrop is the shared `PanelBackdrop`, so Settings looks like the panel
 /// in both looks: soft dark solid in Dark, the one menu material in Light.
@@ -32,7 +32,7 @@ struct SettingsView: View {
             pane
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .frame(width: SettingsLauncher.contentWidth, height: SettingsLauncher.frameHeight)
+        .frame(width: SettingsMetrics.width, height: SettingsMetrics.height)
         .background { PanelBackdrop(scheme: scheme, isGlass: appTheme == .glass) }
         // No `.id(themeRaw)` here: the panel needs it to defeat MenuBarExtra's
         // colour caching, but on this window it only threw away @State (the
@@ -44,12 +44,9 @@ struct SettingsView: View {
     private var pane: some View {
         switch selection.tab {
         case .general:
-            // A grouped Form (round 8), which scrolls itself.
             SettingsGeneralPane(monitor: monitor, theme: theme)
         case .agents:
             SettingsAgentsPane(monitor: monitor, theme: theme)
-        case .connect:
-            SettingsConnectPane(monitor: monitor, theme: theme)
         case .about:
             SettingsAboutPane(theme: theme, updateController: updateController)
         }

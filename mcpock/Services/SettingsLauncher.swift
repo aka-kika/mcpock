@@ -26,24 +26,6 @@ enum SettingsLauncher {
     /// its last pane.
     static let selection = SettingsSelection()
 
-    /// Settings' fixed content size. v1.5 round 8: 540 wide (was 640) now that
-    /// the panes are grouped forms and Servers' Pinned | Shown | Hidden control
-    /// is three icons; 580 tall so General's three sections fit unscrolled (with room for the export note). The
-    /// tab strip takes `SettingsTabStrip.height` of it; the pane below gets the
-    /// rest and scrolls past it.
-    /// **Both must stay fixed** — a flexible dimension here reopens the
-    /// constraint-update loop described in `open()`.
-    /// `SettingsWindowSizingTests.testGeneralPaneFitsWithoutScrolling` fails
-    /// if a new General section pushes its content past this.
-    static let contentWidth: CGFloat = 540
-    // 1.7: +40 for General's new "Usage" row (Off | 7 days | 30 days | All time).
-    // 1.10: +40 for "Open with ⌃⌥M" (`GlobalHotKey`).
-    static let contentHeight: CGFloat = 660
-    /// What the SwiftUI root fills: AppKit's content size is the layout rect
-    /// *below* the title bar even with `.fullSizeContentView`, and the root runs
-    /// under that bar too (the tab strip's title band), so it is that much taller.
-    static let frameHeight: CGFloat = contentHeight + SettingsTabStrip.titleBarHeight
-
     /// Open (or bring forward) Settings. `tab` switches the pane; `nil` keeps
     /// whatever the window showed last.
     static func open(tab: SettingsTab? = nil) {
@@ -93,7 +75,7 @@ enum SettingsLauncher {
         // title bar must not count as a safe-area inset — otherwise SwiftUI pushes
         // the fixed-height content down and clips the bottom of it.
         hosting.safeAreaRegions = []
-        let frame = NSRect(x: 0, y: 0, width: Self.contentWidth, height: Self.frameHeight)
+        let frame = NSRect(x: 0, y: 0, width: SettingsMetrics.width, height: SettingsMetrics.height)
         hosting.frame = frame
         hosting.autoresizingMask = [.width, .height]
         let container = NSView(frame: frame)
@@ -104,7 +86,7 @@ enum SettingsLauncher {
         // constraint-loop crash came from. Not resizable: the content is a fixed
         // frame, so a bigger window would only add empty margin around it. With
         // `.fullSizeContentView` the content rect is the whole frame, title bar
-        // included, so it is `frameHeight` tall.
+        // included. **Both sides must stay fixed**: a flexible one reopens the loop.
         let window = NSWindow(
             contentRect: frame,
             styleMask: [.titled, .closable, .fullSizeContentView],
@@ -117,6 +99,13 @@ enum SettingsLauncher {
         window.title = "mcpock Settings"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        // An empty unified toolbar, there for one thing: macOS then puts the
+        // traffic lights 26 from the top and the side, as in Kika's other apps.
+        window.toolbar = NSToolbar(identifier: "mcpock.settings")
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
+        // The toolbar's band is part of the 540, never added to it.
+        window.setFrame(NSRect(origin: window.frame.origin, size: frame.size), display: false)
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.animationBehavior = .default

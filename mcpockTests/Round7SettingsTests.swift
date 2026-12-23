@@ -2,7 +2,7 @@ import XCTest
 import AppKit
 @testable import mcpock
 
-/// Round 7 Settings: the "Check servers" slider's stops, the Connect tab's
+/// Round 7 Settings: the "Check servers" slider's stops, the Agents page's
 /// snippets and prompt, the About tab's texts and the config path menu.
 final class Round7SettingsTests: XCTestCase {
     private let path = "/Applications/mcpock.app/Contents/Helpers/mcpock-mcp"
@@ -110,8 +110,12 @@ final class Round7SettingsTests: XCTestCase {
         }
     }
 
-    func testTabsEndWithConnectThenAbout() {
-        XCTAssertEqual(SettingsTab.allCases, [.general, .agents, .connect, .about], "the Servers pane left on 22 Dec 2026")
+    func testTabsAreGeneralAgentsAbout() {
+        XCTAssertEqual(SettingsTab.allCases, [.general, .agents, .about], "Connect became part of Agents on 23 Dec 2026")
+        XCTAssertEqual(SettingsTab.allCases.map(\.systemImage),
+                       ["gearshape", "point.3.connected.trianglepath.dotted", "info.circle"])
+        XCTAssertEqual(AppTheme.choices, [.dark, .light, .system, .glass], "the manual's three, then mcpock's own")
+        XCTAssertEqual(Set(AppTheme.choices), Set(AppTheme.allCases), "none is missing")
     }
 
     // MARK: - Config path menu (round 8 order and wording: Round8SettingsTests)

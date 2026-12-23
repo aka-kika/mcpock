@@ -1,7 +1,7 @@
 import XCTest
 @testable import mcpock
 
-/// Settings > Connect's agent rows (1.10.7): whether each agent already has mcpock, read on a
+/// Settings > Agents' rows (1.10.7): whether each agent already has mcpock, read on a
 /// temporary home folder, and the line to paste. Read-only: nothing is ever written.
 final class AgentConnectTests: XCTestCase {
     private var home: URL!
@@ -126,7 +126,7 @@ final class AgentConnectTests: XCTestCase {
     }
 
     func testOnlyAgentsWithoutARowKeepPlainCopyRows() {
-        XCTAssertEqual(SettingsConnectPane.otherTargets.map(\.name), ["Cline", "aka", "Other agents"])
+        XCTAssertEqual(SettingsAgentsPane.otherTargets.map(\.name), ["Cline", "aka", "Other agents"])
     }
 
     /// r3 92d4: Grok loads only servers with enabled = true, so its line has it.

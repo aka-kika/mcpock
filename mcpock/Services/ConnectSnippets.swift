@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Settings > Connect copies (round 7): the config snippet each agent
+/// What Settings > Agents copies (round 7): the config snippet each agent
 /// needs to run mcpock's `mcpock-mcp` helper, and the "Copy for Claude" setup
 /// prompt (round 9 removed the one-agent prompt: Claude is the full setup, the
 /// per-agent snippets are the manual way). mcpock still never writes another app's config;
@@ -21,7 +21,7 @@ enum ConnectSnippets {
 
     static let moveTitle = "Move mcpock to Applications"
     static let moveText = "mcpock is running from the disk image. Drag it to your Applications folder and open it "
-        + "from there, so updates, Open at Login and your agents\u{2019} connection keep working."
+        + "from there, so updates, Open at login and your agents\u{2019} connection keep working."
 
     /// Where the helper lives inside an app bundle.
     static func helperPath(appBundle: URL = Bundle.main.bundleURL) -> String {
@@ -78,7 +78,7 @@ enum ConnectSnippets {
         var id: String { name }
     }
 
-    /// The Connect list: the agents mcpock knows how to read, aka next to
+    /// The agents to connect: the ones mcpock knows how to read, aka next to
     /// last (as everywhere), and a generic JSON entry for anything else.
     static let targets: [Target] = [
         Target(name: "Claude Code", badgeLabel: "Code", format: .claudeCommand,

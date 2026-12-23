@@ -90,4 +90,58 @@ final class SettingsPanesTests: XCTestCase {
         ]
         XCTAssertEqual(SettingsAgentsPane.entries(from: groups).map(\.agent), ["Cursor", "Zed", "aka"])
     }
+
+    // MARK: - The one Agents page (23 Dec 2026)
+
+    private func rows(_ groups: [ServerGroup], empty: [String] = [], hosts: [String] = [],
+                      targets: [String] = ["Other agents"]) -> [SettingsAgentRow] {
+        SettingsAgentsPane.rows(
+            entries: SettingsAgentsPane.entries(from: groups, emptyAgents: empty),
+            hostsHere: AgentHost.all.filter { hosts.contains($0.id) },
+            targetsHere: ConnectSnippets.targets.filter { targets.contains($0.name) },
+            home: URL(fileURLWithPath: "/nowhere")
+        )
+    }
+
+    func testEachAgentHasOneRow() {
+        let groups = [
+            group("reed", sources: [("Code", "/u/.claude.json"), ("Cursor", "/u/.cursor/mcp.json"), ("aka", "/u/aka")]),
+            group("feed", sources: [("Continue", "/u/.continue/config.json")]),
+        ]
+        let rows = rows(groups, hosts: ["claude-code", "cursor", "goose"], targets: ["Cline", "aka", "Other agents"])
+        XCTAssertEqual(rows.map(\.name), ["Claude Code", "Cline", "Continue", "Cursor", "Goose", "aka", "Other agents"],
+                       "found or only installed, once each; aka and Other agents last")
+        XCTAssertEqual(rows.map { $0.host?.id }, ["claude-code", nil, nil, "cursor", "goose", nil, nil])
+        XCTAssertEqual(rows.filter { $0.target != nil }.map(\.name), ["Cline", "aka", "Other agents"])
+    }
+
+    func testAnAgentsSecondLine() {
+        let groups = [
+            group("a", sources: [("Cursor", "/u/.cursor/mcp.json"), ("Hermes", "/u/.hermes/config.yaml"), ("Goose", "")]),
+            group("b", sources: [("Cursor", "/u/.cursor/mcp.json"), ("Hermes · scribe", "/u/.hermes/scribe/config.yaml")]),
+        ]
+        let lines = Dictionary(uniqueKeysWithValues: rows(groups, empty: ["Grok Bot"], hosts: ["codex"])
+            .map { ($0.name, SettingsAgentsPane.line($0)) })
+        XCTAssertEqual(lines["Cursor"], "2 servers · /u/.cursor/mcp.json")
+        XCTAssertEqual(lines["Hermes"], "2 servers · 2 config files")
+        XCTAssertEqual(lines["Goose"], "1 server")
+        XCTAssertEqual(lines["Codex / ChatGPT desktop"], "No servers yet")
+        XCTAssertEqual(lines["Grok Bot"], AgentRegistry.notVisibleHere)
+        XCTAssertEqual(lines["Other agents"], "Anything else that reads JSON")
+    }
+
+    /// Codex reads as "Codex / ChatGPT desktop": one row all the same, found
+    /// or only installed.
+    func testNoAgentComesTwice() {
+        let everyone = AgentRegistry.known.map(\.label)
+        let groups = [group("x", sources: everyone.map { ($0, "/u/\($0)") })]
+        for groups in [groups, []] {
+            let found = rows(groups, hosts: AgentHost.all.map(\.id), targets: ["Cline", "aka", "Other agents"])
+            for host in AgentHost.all {
+                XCTAssertEqual(found.filter { $0.host?.id == host.id }.count, 1, host.name)
+            }
+            XCTAssertEqual(Set(found.map(\.name)).count, found.count)
+        }
+        XCTAssertTrue(rows([], hosts: ["codex"]).contains { $0.name == "Codex / ChatGPT desktop" })
+    }
 }

@@ -243,13 +243,17 @@ struct WindowReader: NSViewRepresentable {
     }
 }
 
-/// Scroll indicators for every scroll view mcpock draws (round 6): hidden while
-extension View {
-    /// Lists scroll with no bars, in the panel, the card and Settings (round 6;
-    /// the switch for it went in 1.13). `.never`, not `.hidden`: `.hidden` still
-    /// shows them on macOS whenever a mouse is connected. Trackpad and wheel
-    /// scrolling still work.
-    func panelScrollIndicators() -> some View {
-        scrollIndicators(.never)
+/// Every list mcpock draws scrolls with no bar, until "Show scroll bars" is on
+/// in Settings > General. `.never`, not `.hidden`: `.hidden` still shows them
+/// on macOS whenever a mouse is connected. Trackpad and wheel scroll as always.
+private struct QuietScrollBars: ViewModifier {
+    @AppStorage(AppPreferences.showScrollBarsKey, store: AppPreferences.store) private var shows = false
+
+    func body(content: Content) -> some View {
+        content.scrollIndicators(shows ? .automatic : .never)
     }
+}
+
+extension View {
+    func panelScrollIndicators() -> some View { modifier(QuietScrollBars()) }
 }

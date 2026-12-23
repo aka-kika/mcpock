@@ -10,6 +10,9 @@ enum AppTheme: String, CaseIterable, Identifiable {
     /// change once someone has it saved.
     case glass
 
+    /// The order in Settings: the manual's three, then mcpock's own Glass.
+    static let choices: [AppTheme] = [.dark, .light, .system, .glass]
+
     var id: String { rawValue }
 
     var title: String {
@@ -87,6 +90,8 @@ struct ThemeColors: Equatable {
     let goodText: Color
     /// Under the pointer. Neutral, not accent: a tinted block reads as a selection.
     let rowHighlight: Color
+    /// About's link squares under the pointer (at rest they are `elevated`).
+    let squareHover: Color
     /// The Settings strip's own fill; clear in Light and on Glass.
     let chromeFill: Color
     /// The row whose card is open: the one accent in the two windows.
@@ -118,7 +123,8 @@ struct ThemeColors: Equatable {
     ///   the headings), and the name of a thing that is off.
     /// - `textFaint`, 0.54 in light and 0.46 in dark (the manual's faint, the
     ///   same as a resting glyph): the line under each window's name, the words
-    ///   under its number, and both footers (Kika, 22 Dec 2026: "more dimmed").
+    ///   under its number, both footers (Kika, 22 Dec 2026: "more dimmed"),
+    ///   and in Settings the version, the copyright and an empty field's hint.
     ///   A line that names a problem is `textPrimary`, never faint.
     /// - Green, the needs-you colour and red mean health and nothing else;
     ///   the pale blue is the open row. A switch is ink.
@@ -163,6 +169,7 @@ struct ThemeColors: Equatable {
             badText: badText,
             goodText: goodText,
             rowHighlight: ink.opacity(0.05),
+            squareHover: ink.opacity(0.13),
             chromeFill: light || forGlass ? .clear : ink.opacity(0.04),
             rowSelected: accent.opacity(0.3),
             fieldFill: ink.opacity(0.06),

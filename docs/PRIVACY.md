@@ -40,7 +40,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
 - **Your own server icons are read, never sent.** Pictures you put in
   `~/Library/Application Support/mcpock/ServerIcons/` are only drawn in the
   panel. mcpock never writes there.
-- **Everything else only reads.** "Open Config…" asks first, with Cancel as
+- **Everything else only reads.** "Open Config" asks first, with Cancel as
   the default.
 - **What it runs.** To check a local server, mcpock starts the exact command
   from your config, with its arguments and environment, in its project folder
@@ -90,7 +90,7 @@ What mcpock runs, reads, writes and sends. Back to the [README](../README.md).
   mcpock checks mcpock.com for a newer version (Sparkle, its one dependency —
   see [THIRD-PARTY.md](THIRD-PARTY.md)); every update is verified
   against a key only the maintainer holds before it installs. Turn automatic checks off
-  any time in Settings > About; "Check for Updates…" there always works.
+  any time in Settings > About; "Check for Updates" there always works.
 - **Usage counts read, never keep, your chats.** To count calls, mcpock reads
   the agents' own history files and databases (read-only) and keeps only the
   agent, the server name, the tool name and the day, in `~/Library/Application

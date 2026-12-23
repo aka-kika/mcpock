@@ -71,25 +71,32 @@ enum ConfigFileActions {
 }
 
 /// The one right-click menu every config path gets (round 8): Show in Finder,
-/// Copy Path, a separator, then Open Config… last. `openTitle` nil leaves Open
-/// out (the Connect tab's helper, which is a program, not a file to edit);
+/// Copy Path, a separator, then Open Config last. `openTitle` nil leaves Open
+/// out (Settings' helper, which is a program, not a file to edit);
 /// `MenuText.openFileTitle` names a file that isn't a config (the status file).
+///
+/// The items never go away (Kika, 23 Dec 2026: "yes gray"): with no file, or
+/// one that is gone from its place, what needs the file is grey.
 struct ConfigPathMenuItems: View {
-    let path: String
+    let path: String?
     var openTitle: String? = MenuText.openConfigTitle
 
     var body: some View {
-        Button(MenuText.showInFinderTitle) { ConfigFileActions.showInFinder(path) }
-        Button(MenuText.copyPathTitle) { ConfigFileActions.copy(path) }
+        let isThere = path.map { FileManager.default.fileExists(atPath: $0) } ?? false
+        Button(MenuText.showInFinderTitle) { if let path { ConfigFileActions.showInFinder(path) } }
+            .disabled(!isThere)
+        Button(MenuText.copyPathTitle) { if let path { ConfigFileActions.copy(path) } }
+            .disabled(path == nil)
         if let openTitle {
             Divider()
-            Button(openTitle) { ConfigFileActions.confirmAndOpen(path) }
+            Button(openTitle) { if let path { ConfigFileActions.confirmAndOpen(path) } }
+                .disabled(!isThere)
         }
     }
 }
 
 extension View {
-    /// Right-click for Show in Finder / Copy Path / Open Config…, with the path
+    /// Right-click for Show in Finder / Copy Path / Open Config, with the path
     /// and the hint in the tooltip. No double-click (round 8). `help` goes first
     /// in the tooltip (the full path).
     func configPathActions(_ path: String, help: String? = nil,
@@ -101,9 +108,9 @@ extension View {
     }
 }
 
-/// One path on its own line (round 7, shared since round 8): Settings > Agents,
-/// Settings > General's status file. The path alone, no glyph; right-click for
-/// the menu; a faint hover fill says the row does something.
+/// One path on its own line: mcpock's helper and status file in Settings >
+/// Agents. The path alone, no glyph; right-click for the menu; a faint hover
+/// fill says the row does something.
 struct ConfigPathRow: View {
     let path: String
     let theme: ThemeColors

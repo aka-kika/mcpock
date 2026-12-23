@@ -21,12 +21,9 @@ struct ServerRowActions {
     var compare: () -> Void = {}
 }
 
-/// A server's right-click menu, the same on its row and on the card's title
-/// (round 5). Kept from v1.4: pause, hide, copy;
-/// round 5 added Check again (the card's button, so it spins there too).
-/// 1.13: Copy Errors (only with an error) and Ask an Agent (only for a row
-/// that needs you); Copy All Problems lives on the agent rows and the footer.
-/// A row marked as intended offers only Unmark as Intended, never Mark again.
+/// A server's right-click menu, the same on its row and on the card's title.
+/// Every item is always there, in its place; one this server has no use for is
+/// grey (Kika, 23 Dec 2026). What is in it, and what is grey: `ServerMenu`.
 struct ServerContextMenu: View {
     let group: ServerGroup
     let isPinned: Bool
@@ -35,48 +32,30 @@ struct ServerContextMenu: View {
     let actions: ServerRowActions
 
     var body: some View {
-        if group.awaitsFileOK {
-            Button(action: actions.allowFile) {
-                Label(CardAction.allowFile.title, systemImage: CardAction.allowFile.systemImage)
+        let groups = ServerMenu.groups(for: group, isPinned: isPinned, isHidden: isHidden)
+        ForEach(groups.indices, id: \.self) { index in
+            if index > 0 { Divider() }
+            ForEach(groups[index], id: \.item) { entry in
+                Button { run(entry.item) } label: {
+                    Label(entry.item.title, systemImage: entry.item.systemImage)
+                }
+                .disabled(!entry.isUsable)
             }
         }
-        if group.state == .paused {
-            if group.isPausedByUser {
-                Button(action: actions.togglePause) { Label("Resume checks", systemImage: "play.circle") }
-            }
-        } else {
-            Button(action: actions.checkAgain) { Label("Check again", systemImage: "arrow.clockwise") }
-            Button(action: actions.togglePause) { Label("Pause checks", systemImage: "pause.circle") }
-        }
-        Button(action: actions.togglePin) {
-            if isPinned {
-                Label("Unpin", systemImage: "pin.slash")
-            } else {
-                Label("Pin to top", systemImage: "pin")
-            }
-        }
-        if isHidden {
-            Button(action: actions.unhide) { Label("Show in the list", systemImage: "eye") }
-        } else {
-            Button(action: actions.hide) { Label("Hide this server", systemImage: "eye.slash") }
-        }
-        if let item = MenuText.intendedItem(for: group) {
-            Button { actions.setIntended(item.marks) } label: {
-                Label(item.title, systemImage: item.systemImage)
-            }
-        }
-        if MenuText.copyError(for: group) != nil || ServerReport.canAskAgent(group) {
-            Divider()
-        }
-        if let errors = MenuText.copyError(for: group) {
-            Button { PanelState.copyToPasteboard(errors) } label: {
-                Label(MenuText.copyErrorsTitle, systemImage: "exclamationmark.bubble")
-            }
-        }
-        if ServerReport.canAskAgent(group) {
-            Button { _ = actions.askAgent() } label: {
-                Label(MenuText.askAgentTitle, systemImage: "text.bubble")
-            }
+    }
+
+    private func run(_ item: ServerMenu.Item) {
+        switch item {
+        case .checkAgain: actions.checkAgain()
+        case .pause, .resume: actions.togglePause()
+        case .pin, .unpin: actions.togglePin()
+        case .allowFile: actions.allowFile()
+        case .markIntended: actions.setIntended(true)
+        case .unmarkIntended: actions.setIntended(false)
+        case .copyErrors: if let errors = MenuText.copyError(for: group) { PanelState.copyToPasteboard(errors) }
+        case .askAgent: _ = actions.askAgent()
+        case .hide: actions.hide()
+        case .show: actions.unhide()
         }
     }
 }

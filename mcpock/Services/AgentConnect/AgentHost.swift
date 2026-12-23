@@ -1,6 +1,6 @@
 import Foundation
 
-/// Settings > Connect (1.10.7, read-only on purpose): one row per agent
+/// Settings > Agents (1.10.7, read-only on purpose): one row per agent
 /// mcpock reads, saying whether its settings file already has an "mcpock" entry, with the line to
 /// paste in by hand. mcpock never writes these files; adding the entry is the user's (or their
 /// agent's) edit, the same as for any other server.

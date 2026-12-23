@@ -1,16 +1,16 @@
 import SwiftUI
 import AppKit
 
-/// Settings > About (round 7): icon, name, version, one line of what mcpock
-/// does, "Made by Kika" and three icon-only links. Modelled on the About of Kika's other apps,
-/// tinted like the rest of mcpock (label greys, never accent).
+/// Settings > About: icon, name, version, one line of what mcpock does, the
+/// update controls, "Made by Kika", three icon-only links and the copyright.
+/// Every size and gap is the design manual's, the same in all of Kika's apps.
 struct SettingsAboutPane: View {
     let theme: ThemeColors
     /// The app's Sparkle updater (round 10); nil in tests and while hosting
     /// them, in which case the update controls don't show at all.
     var updateController: UpdateController?
 
-    static let tagline = "Checks the MCP servers your agents use and tells you what needs attention."
+    static let tagline = "Checks the MCP servers your agents use."
     static let checkForUpdatesTitle = "Check for Updates"
     static let automaticUpdatesTitle = "Automatically check for updates"
     static let madeBy = "Made by Kika"
@@ -39,57 +39,53 @@ struct SettingsAboutPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Spacer(minLength: 20)
-            VStack(spacing: 10) {
-                // The app's own picture of its icon, light or dark with the
-                // window (22 Nov): the system's copy follows the Mac's icon
-                // style setting, so a dark window showed the light icon.
-                Image(WhatsNew.iconAsset)
-                    .resizable()
-                    .interpolation(.high)
-                    .frame(width: 88, height: 88)
-                    .accessibilityHidden(true)
-                Text("mcpock")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(theme.textPrimary)
-                Text(Self.versionLine())
-                    .font(Theme.caption)
-                    .foregroundStyle(theme.textTertiary)
-                    .textSelection(.enabled)
-                Text(Self.tagline)
-                    .font(Theme.body)
-                    .foregroundStyle(theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 360)
-                    .padding(.top, 4)
-            }
+            // The app's own picture of its icon, light or dark with the
+            // window (22 Nov): the system's copy follows the Mac's icon
+            // style setting, so a dark window showed the light icon.
+            Image(WhatsNew.iconAsset)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: SettingsMetrics.aboutIcon, height: SettingsMetrics.aboutIcon)
+                .accessibilityHidden(true)
+            Text("mcpock")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(theme.textHeading)
+                .padding(.top, 10)
+            Text(Self.versionLine())
+                .font(Tokens.valueFont)
+                .foregroundStyle(theme.textFaint)
+                .textSelection(.enabled)
+                .padding(.top, 3)
+            Text(Self.tagline)
+                .font(Tokens.rowFont)
+                .foregroundStyle(theme.textSecondary)
+                .lineLimit(1)
+                .padding(.top, 10)
 
             if let updateController {
                 UpdateControls(updateController: updateController, theme: theme)
-                    .padding(.top, 16)
+                    .padding(.top, SettingsMetrics.updatesOver)
             }
 
-            VStack(spacing: 10) {
-                Text(Self.madeBy)
-                    .font(.system(size: 11, weight: .semibold))
-                    .tracking(0.6)
-                    .textCase(.uppercase)
-                    .foregroundStyle(theme.textSecondary)
-                HStack(spacing: 12) {
-                    ForEach(Self.links) { link in
-                        AboutLinkButton(link: link, theme: theme)
-                    }
+            Text(Self.madeBy)
+                .font(.system(size: Tokens.typeNote, weight: .semibold))
+                .tracking(0.6)
+                .textCase(.uppercase)
+                .foregroundStyle(theme.textSecondary)
+                .padding(.top, updateController == nil ? SettingsMetrics.updatesOver : SettingsMetrics.updatesUnder)
+            HStack(spacing: SettingsMetrics.linkGap) {
+                ForEach(Self.links) { link in
+                    AboutLinkButton(link: link, theme: theme)
                 }
             }
-            .padding(.top, 30)
-
-            Spacer(minLength: 20)
+            .padding(.top, 10)
             Text(Self.copyright)
-                .font(.system(size: 10))
+                .font(.system(size: Tokens.typeCode))
                 .tracking(0.4)
-                .foregroundStyle(theme.textTertiary)
-                .padding(.bottom, 18)
+                .foregroundStyle(theme.textFaint)
+                .padding(.top, 18)
         }
+        .padding(.horizontal, SettingsMetrics.edge)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -109,17 +105,18 @@ private struct AboutLinkButton: View {
                 .renderingMode(.template)
                 .resizable()
                 .aspectRatio(contentMode: .fit)
-                .frame(width: 17, height: 17)
-                .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
-                .frame(width: 38, height: 38)
+                .frame(width: SettingsMetrics.linkMark, height: SettingsMetrics.linkMark)
+                .foregroundStyle(isHovered ? theme.textHeading : theme.textSecondary)
+                .frame(width: SettingsMetrics.linkSquare, height: SettingsMetrics.linkSquare)
                 .background {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(isHovered ? theme.rowHighlight : theme.fieldFill)
+                    RoundedRectangle(cornerRadius: SettingsMetrics.linkRadius, style: .continuous)
+                        .fill(isHovered ? theme.squareHover : theme.elevated)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: SettingsMetrics.linkRadius, style: .continuous))
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .focusEffectDisabled()
+        .tokenHover($isHovered)
         .help(link.name)
         .accessibilityLabel(link.name)
     }
@@ -142,7 +139,7 @@ private struct UpdateControls: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: SettingsMetrics.updatesGap) {
             Button(SettingsAboutPane.checkForUpdatesTitle) {
                 updateController.checkForUpdates()
             }
@@ -153,8 +150,39 @@ private struct UpdateControls: View {
                     updateController.automaticallyChecksForUpdates = newValue
                 }
             ))
-            .font(Theme.caption)
-            .foregroundStyle(theme.textSecondary)
+            .toggleStyle(TickToggleStyle(theme: theme))
         }
+    }
+}
+
+/// A tick box with its words, both pressed as one: the manual's box (15, corner
+/// 4, a 1.5 line) in mcpock's ink, like the ticks on its tools sheet.
+private struct TickToggleStyle: ToggleStyle {
+    let theme: ThemeColors
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 7) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(configuration.isOn ? theme.textSecondary : .clear)
+                    .strokeBorder(configuration.isOn ? .clear : theme.textFaint, lineWidth: 1.5)
+                    .frame(width: 15, height: 15)
+                    .overlay {
+                        if configuration.isOn {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(theme.background)
+                        }
+                    }
+                configuration.label
+                    .font(.system(size: Tokens.typeValue))
+                    .foregroundStyle(theme.textSecondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(configuration.isOn ? "on" : "off")
     }
 }

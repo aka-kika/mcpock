@@ -78,17 +78,14 @@ enum StatusItemRightClick {
 
         menu.addItem(settings)
 
-        // Round 10: only shown once the updater exists (never while hosting
-        // tests, and never before MCPockApp.init has run).
-        if SettingsLauncher.updateController != nil {
-            let checkForUpdates = NSMenuItem(
-                title: SettingsAboutPane.checkForUpdatesTitle,
-                action: #selector(MenuTarget.checkForUpdatesAction),
-                keyEquivalent: ""
-            )
-            checkForUpdates.target = MenuTarget.shared
-            menu.addItem(checkForUpdates)
-        }
+        // Grey without an updater (the demo, the tests): never gone.
+        let checkForUpdates = NSMenuItem(
+            title: SettingsAboutPane.checkForUpdatesTitle,
+            action: SettingsLauncher.updateController == nil ? nil : #selector(MenuTarget.checkForUpdatesAction),
+            keyEquivalent: ""
+        )
+        checkForUpdates.target = MenuTarget.shared
+        menu.addItem(checkForUpdates)
 
         // 1.10.7: the notes shown once after an update, any time.
         let whatsNew = NSMenuItem(

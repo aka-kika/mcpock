@@ -136,8 +136,8 @@ The one place mcpock changes another app's file, and only on her click.
 | `Services/ErrorExport.swift` | The report of failing servers behind Copy All Problems on the panel's footer |
 | `Services/ServerReport.swift` | 1.5.3: the details ⌘C copies for a fine row and the Ask an Agent prompt, built on `StatusSnapshot.server` so they carry the status file's masking |
 | `Services/StatusSnapshot.swift`, `SecretMask.swift` | Builds the status file; masks tokens, URL secrets and every env/header value |
-| `Services/ConnectSnippets.swift` | What Settings > Connect copies: per-agent snippets and the Copy for Claude prompt |
-| `Services/AgentConnect/AgentHost.swift` | Settings > Connect's agent rows (1.10.7): whether each agent's file already has an `mcpock` entry, read with the scan's own readers, and the line to paste. Read-only |
+| `Services/ConnectSnippets.swift` | What Settings > Agents copies: per-agent snippets and the Copy for Claude prompt |
+| `Services/AgentConnect/AgentHost.swift` | The connection state on Settings > Agents' rows (1.10.7): whether each agent's file already has an `mcpock` entry, read with the scan's own readers, and the line to paste. Read-only |
 
 ### Views
 
@@ -152,9 +152,9 @@ The one place mcpock changes another app's file, and only on her click.
 | `Views/GlassPanelController.swift` | Glass theme on macOS 27+ (1.8): its own `NSStatusItem` (expanded-interface session) and a clear borderless `GlassPanelWindow` hosting the same `MenuBarPanelView`; the MenuBarExtra item hides meanwhile (`GlassPanelStyle.usesGlassPanel`) |
 | `Views/ServerRowView.swift`, `HealthMark.swift`, `AgentBadgeView.swift` | A server's right-click menu (`ServerContextMenu`: check again, pause, pin, hide or Show in the list, mark as intended, copy errors, ask an agent) and the actions behind it; the health mark; agent logos |
 | `Views/DetailCardPresenter.swift`, `DetailCardView.swift` | The card as a child panel beside the panel, always as tall as the panel: its top and footer stay, and between them scroll the problem box (`CardText.problems` picks why / differs / marked), the facts (`CardText.facts`), the agents with a switch each, then the tools (`CardText.toolLists`: used ones first with their calls, the rest folded with one switch; `ToolSwitchRow`, one line each). One Copy in its footer, beside the tools search and Check again |
-| `Views/ConfigPathMenu.swift` | One right-click menu for every config path (Show in Finder, Copy Path, Open Config… with a confirmation) |
+| `Views/ConfigPathMenu.swift` | One right-click menu for every config path (Show in Finder, Copy Path, Open Config with a confirmation); what needs a missing file is grey |
 | `Views/StatusIconView.swift`, `SpinnableIcon.swift` | Menu-bar icon; the refresh glyph's spin |
-| `Views/Settings*.swift`, `Services/SettingsLauncher.swift` | Settings window: General, Agents, Connect (only the agents on this Mac), About |
+| `Views/Settings*.swift`, `Services/SettingsLauncher.swift` | Settings window: General, Agents (one row per agent on this Mac, with its connection), About: 480 x 540, the parts in `SettingsParts.swift` |
 | `Services/WhatsNew.swift`, `Services/WhatsNewLauncher.swift` | What's new: `docs/release-notes/<version>.md` (bundled) in a small window, once after an update and from the right-click menu |
 | `Services/AppPreferences.swift` (`TestCallLeftovers`) | Removes, at every launch, what the 1.10.7 test builds' test calls left: four settings and `test-requests/` |
 | `Services/StatusItemRightClick.swift` | Right-click on the menu-bar icon, and the footer's gear: Settings, Check for Updates, What's New, Quit |
@@ -419,7 +419,7 @@ is replayed or deleted.
     is refused. No other feature writes a config. The helper writes no
     config: `mcpock_ask` (1.16) leaves one checked request file (0600, at most
     10) in `asks/`, and only her Yes, through the same sheet and confirm, runs
-    the switch (`PanelState.answerAsk`). Open Config… asks first, with Cancel
+    the switch (`PanelState.answerAsk`). Open Config asks first, with Cancel
     as the default button.
     `ServerSwitchTests`, `SwitchPlanTests`, `SwitchPanelTests`, `ToolSwitchTests`, `AgentAskTests`.
 13. **Sandbox off; the only entitlement is the App Group** the widgets read
