@@ -24,7 +24,7 @@ settings:
     CLANG_ENABLE_MODULES: YES
     # Shared by the app and its bundled mcpock-mcp helper, so the two can't drift.
     MARKETING_VERSION: "1.21.0"
-    CURRENT_PROJECT_VERSION: "60"
+    CURRENT_PROJECT_VERSION: "61"
   configs:
     # Tests (@testable import) build Debug; a Release app doesn't need its
     # internals exported (r3 049d).

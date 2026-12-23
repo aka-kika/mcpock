@@ -1,42 +1,10 @@
 {
-  "groups": [
-    {
-      "name": "hatch",
-      "specular": true,
-      "shadow": {
-        "kind": "neutral",
-        "opacity": 0.5
-      },
-      "layers": [
-        {
-          "image-name": "hatch.png",
-          "name": "hatch",
-          "opacity": 1,
-          "blend-mode": "normal",
-          "glass": true,
-          "position": {
-            "scale": 1,
-            "translation-in-points": [
-              0,
-              0
-            ]
-          }
-        }
-      ]
-    }
-  ],
-  "supported-platforms": {
-    "squares": "shared",
-    "circles": [
-      "watchOS"
-    ]
-  },
   "fill-specializations": [
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.14902,0.14902,0.15686,1.00000",
-          "srgb:0.07059,0.07059,0.07843,1.00000"
+          "srgb:0.90196,0.88627,0.85490,1.00000",
+          "srgb:0.77647,0.75686,0.71373,1.00000"
         ],
         "orientation": {
           "start": {
@@ -54,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.14902,0.14902,0.15686,1.00000",
-          "srgb:0.07059,0.07059,0.07843,1.00000"
+          "srgb:0.19608,0.19608,0.20000,1.00000",
+          "srgb:0.10588,0.10588,0.10980,1.00000"
         ],
         "orientation": {
           "start": {
@@ -75,5 +43,49 @@
         "solid": "srgb:0.10196,0.10196,0.10196,1.00000"
       }
     }
-  ]
+  ],
+  "groups": [
+    {
+      "name": "bars",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "layers": [
+        {
+          "name": "bars",
+          "opacity": 1,
+          "blend-mode": "normal",
+          "glass": false,
+          "image-name-specializations": [
+            {
+              "value": "bars-light.png"
+            },
+            {
+              "appearance": "dark",
+              "value": "bars-dark.png"
+            },
+            {
+              "appearance": "tinted",
+              "value": "bars-dark.png"
+            }
+          ],
+          "position": {
+            "scale": 1,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared",
+    "circles": [
+      "watchOS"
+    ]
+  }
 }
