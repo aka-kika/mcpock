@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/mcpock-app-icon-light.png" width="128" alt="mcpock icon"></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-app-icon-dark.png"><img src="docs/images/mcpock-app-icon-light.png" width="128" alt="mcpock's app icon in its light look: two smoked glass bars in a metal frame, held by four black clips, on a warm stone tile."></picture></p>
 
 # mcpock
 

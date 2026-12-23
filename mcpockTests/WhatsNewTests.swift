@@ -32,6 +32,16 @@ final class WhatsNewTests: XCTestCase {
                        "the install line on top is left out")
     }
 
+    /// A list nobody reads helps nobody (Kika, 23 Dec 2026): one line each, so all of it
+    /// shows without scrolling; the rest is on GitHub.
+    func testTheListStaysShortAndTheRestIsOnGitHub() throws {
+        let lines = try XCTUnwrap(WhatsNew.notes(for: WhatsNew.currentVersion))
+        let bullets = lines.compactMap { line -> AttributedString? in if case .bullet(let text) = line { return text } else { return nil } }
+        XCTAssertLessThanOrEqual(bullets.count, 7)
+        for note in bullets { XCTAssertLessThanOrEqual(WhatsNew.split(note).text.characters.count, 70, String(note.characters)) }
+        XCTAssertEqual(WhatsNew.allChanges("1.21.0")?.absoluteString, "https://github.com/aka-kika/mcpock/releases/tag/v1.21.0")
+    }
+
     func testShownOnceAfterAnUpdateNeverOnFirstInstall() throws {
         let suite = "WhatsNewTests.\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

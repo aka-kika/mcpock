@@ -12,6 +12,11 @@ enum WhatsNew {
 
     static var currentVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
 
+    /// The window shows the few changes that matter; every one of them is in this version's release on GitHub.
+    static func allChanges(_ version: String = currentVersion) -> URL? {
+        URL(string: "https://github.com/aka-kika/mcpock/releases/tag/v\(version)")
+    }
+
     /// True once after an update. A first install only remembers the version: nothing is new yet.
     static func shouldShow(defaults: UserDefaults = .standard) -> Bool {
         let current = currentVersion

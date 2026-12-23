@@ -6,6 +6,7 @@ import SwiftUI
 struct WhatsNewView: View {
     static let title = "What\u{2019}s New"
     static let closeTitle = "Continue"
+    static let allTitle = "All Changes"
 
     let lines: [WhatsNew.Line]
     let onClose: () -> Void
@@ -62,6 +63,9 @@ struct WhatsNewView: View {
             }
             line
             HStack {
+                if let url = WhatsNew.allChanges() {
+                    CardButton(title: Self.allTitle, help: "Opens this version on GitHub", theme: theme) { NSWorkspace.shared.open(url) }
+                }
                 Spacer(minLength: 0)
                 CardButton(title: Self.closeTitle, theme: theme, prominent: true, action: onClose)
                     .keyboardShortcut(.defaultAction)
