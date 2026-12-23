@@ -84,6 +84,9 @@ final class CardTextTests: XCTestCase {
         let rows = CardText.usedByRows(for: g, expanded: false)
         XCTAssertEqual(rows.rows.map(\.label), ["Code", "Cursor", "Grok", "Goose"], "discovery order when nothing stands out")
         XCTAssertEqual(rows.folded, 0)
+        let five = CardText.usedByRows(for: group(sources: ["Code", "Cursor", "Grok", "Goose", "Hermes"].map { source($0) }), expanded: false)
+        XCTAssertEqual(five.rows.count, 5, "never +1 more: it takes the room of the row itself")
+        XCTAssertEqual(five.folded, 0)
     }
 
     func testShortTargetShortensHomeEverywhere() {
@@ -236,6 +239,8 @@ final class CardTextTests: XCTestCase {
         let few = group(tools: 5, sources: [source("Code")])
         XCTAssertEqual(CardText.toolRows(few.tools, expanded: false).rows.count, 5)
         XCTAssertEqual(CardText.toolRows(few.tools, expanded: false).folded, 0, "five or fewer: no Show more")
+        XCTAssertEqual(CardText.toolRows(group(tools: 6, sources: [source("Code")]).tools, expanded: false).folded, 0, "never +1 more")
+        XCTAssertEqual(CardText.toolRows(group(tools: 7, sources: [source("Code")]).tools, expanded: false).folded, 2)
         XCTAssertEqual(CardText.showMoreTitle(folded: 7), "+7 more")
     }
 }

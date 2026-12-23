@@ -502,7 +502,8 @@ enum CardText {
     /// `usedByLimit`. The second value is how many are folded into "+n more".
     static func usedByRows(for group: ServerGroup, expanded: Bool) -> (rows: [GroupSource], folded: Int) {
         let ordered = usedByOrder(for: group)
-        guard !expanded, ordered.count > usedByLimit else { return (ordered, 0) }
+        // "+1 more" would take the room of the row it folds.
+        guard !expanded, ordered.count > usedByLimit + 1 else { return (ordered, 0) }
         return (Array(ordered.prefix(usedByLimit)), ordered.count - usedByLimit)
     }
 
@@ -520,7 +521,8 @@ enum CardText {
     /// The tool rows the card lists: all of them when expanded, else the
     /// first `toolsLimit`. The second value is how many "+N more" would add.
     static func toolRows<Row>(_ rows: [Row], expanded: Bool) -> (rows: [Row], folded: Int) {
-        guard !expanded, rows.count > toolsLimit else { return (rows, 0) }
+        // "+1 more" would take the room of the row it folds.
+        guard !expanded, rows.count > toolsLimit + 1 else { return (rows, 0) }
         return (Array(rows.prefix(toolsLimit)), rows.count - toolsLimit)
     }
 

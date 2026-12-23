@@ -44,11 +44,12 @@ struct StatusWidgetView: View {
 
     private func servers(_ s: MCPockWidgetSnapshot) -> Int { s.inUse ?? s.totalServers }
 
-    /// "Could not start in Goose".
+    /// "Could not start in Goose". Codex goes by its first name: with the
+    /// ChatGPT app beside it the line was cut on the medium size.
     private func problemLine(_ p: MCPockWidgetSnapshot.Problem) -> String {
         let word = p.status.prefix(1).uppercased() + p.status.dropFirst()
         guard let agent = p.agents?.first else { return word }
-        return "\(word) in \(agent)"
+        return "\(word) in \(agent.components(separatedBy: " / ")[0])"
     }
 
     /// "1 server", "40 servers".
@@ -210,11 +211,11 @@ struct StatusWidgetView: View {
                     .padding(.top, 10)
                 if let top = s.topServers, !top.isEmpty {
                     cap("Most used").padding(.top, 14)
-                    HStack(spacing: 14) {
+                    HStack(spacing: 10) {
                         ForEach(top) { server in
                             HStack(spacing: 5) {
                                 ServerLogo(name: server.logo).foregroundStyle(grey)
-                                Text(server.name).font(.system(size: 12)).lineLimit(1)
+                                Text(server.name).font(.system(size: 12)).lineLimit(1).minimumScaleFactor(0.9)
                                 Text(Self.short(server.calls)).font(.system(size: 12)).foregroundStyle(grey)
                             }
                         }

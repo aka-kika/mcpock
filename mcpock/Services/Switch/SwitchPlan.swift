@@ -92,7 +92,8 @@ struct SwitchPlan: Equatable, Sendable {
     var reassuranceText: String {
         if let filter {
             return filter
-                ? "These agents have no setting for hiding single tools. With the filter, the agent starts mcpock's small helper, "
+                ? "\(Set(changes.flatMap(\.agents)).count == 1 ? "This agent has" : "These agents have") no setting for hiding single tools. "
+                    + "With the filter, the agent starts mcpock's small helper, "
                     + "the helper starts \(server) and leaves out the tools you turn off. Nothing else changes. "
                     + "Remove the filter before you delete mcpock, or \(server) stops starting there."
                 : "\(server) starts on its own again. Every tool shows there again."

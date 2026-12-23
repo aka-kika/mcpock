@@ -18,12 +18,8 @@ A small Mac menu bar app for the MCP servers your AI agents use: see what is bro
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-panel-servers-dark.png">
-    <img src="docs/images/mcpock-panel-servers-light.png" width="380" align="top" alt="mcpock's panel on the Servers tab, with made-up demo servers: three numbers on top (14 servers in 7 agents, 27 of 30 tools on, 337 calls in 30 days), the line '4 servers need you' ending in '1 broken · 3 need you', then under Needs you postgres (quit on start), figma (slow), notion (needs sign-in) and stripe (set up differently in Cursor and Claude Desktop), and under All servers brave-search, context7, filesystem and github, each with its icon, its calls and its tools, such as '60 calls' and '6/8 tools'.">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-card-broken-dark.png">
-    <img src="docs/images/mcpock-card-broken-light.png" width="340" align="top" alt="The card of the broken demo server postgres: a red diamond and the word Broken, '3 calls since Nov 22', a box 'Why it is broken' with the error from Codex (connect ECONNREFUSED 127.0.0.1:5432), the next step in plain words, a link that shows the config file in Finder and the buttons Ask an agent and Copy errors, then the one agent that uses it with its config file, and Check again, Pin and Hide.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-panel-with-card-dark.png">
+    <img src="docs/images/mcpock-panel-with-card-light.png" width="730" alt="mcpock's panel with the card of the broken server postgres beside it, both the same height, with made-up demo servers. The panel says 5 need you, 16 servers, 35 tools, 7 agents and about 2.1k tokens saved, shows the calls of the last 30 days as small dot columns, then one list: postgres broken, figma slow, notion needs sign-in, stripe set up differently and Google Drive needs sign-in, then the rest with their calls. The card says what happened (quit on start, connect ECONNREFUSED 127.0.0.1:5432), what to do, and which agent has it.">
   </picture>
 </p>
 
@@ -53,8 +49,7 @@ Two kinds of servers are not in a file on your Mac, and the list has them too:
 - **claude.ai connectors:** the connectors of your Claude account, as Claude Code lists them: connected, not answering, needs sign-in, or off in a project. Off until you turn on **Include claude.ai connectors** in Settings > Agents, because mcpock has to ask Claude Code, and Claude Code starts its servers to answer. It asks at most every 30 minutes.
 - **Managed online:** Grok web, ChatGPT, Grok Build web, Gemini and the Muse app keep their servers on their own sites, where mcpock can't read them. Type their server names in Settings > Agents if you want them listed; a name with its address after it (`feed https://example.com/mcp`) is checked: Answers or Not answering.
 
-<p align="center"><img src="docs/images/mcpock-desktop-widgets-dark.png" width="524" alt="mcpock's four desktop widgets in dark mode, with made-up demo servers: Status, a ring of all servers with the number 4 that need you inside; Problems, the same ring beside the three servers that need you, postgres not answering, figma slow and notion needs sign-in; and Agents in small and medium, a ring per agent with the agent's logo inside."></p>
-
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/mcpock-widget-small-and-medium-dark.png"><img src="docs/images/mcpock-widget-small-and-medium-light.png" width="524" alt="mcpock's desktop widget in small and medium, with made-up demo servers. Small: postgres and 4 more need you, and 263 calls in 30 days as dot columns. Medium: 5 need you, postgres not answering in Codex, and the calls against the month before."></picture></p>
 
 One desktop widget shows it at a glance, in three sizes: small says if anything needs you and shows your calls of the last 30 days as dot columns; medium and large show a big number (the servers that answer, or how many need you), your calls against the month before, and on large your most used servers. Right-click the desktop, **Edit Widgets…**, and search for mcpock.
 
@@ -62,11 +57,11 @@ One desktop widget shows it at a glance, in three sizes: small says if anything 
 
 When one agent launches a different command or address for the same server than the others (often an old path), the row says "Set up differently", and **Compare** on the card shows each agent's version side by side, with secret values hidden. The same runtime in another folder is not a difference. If the agents are meant to differ, choose **Mark as intended**; the note comes back by itself if an agent's setup changes later.
 
-When a server drops inside a Claude Code session that is still open, its row says "Lost in 1 open Claude Code session: run /mcp there", even while mcpock's own check reaches it.
+When a server drops inside a Claude Code session that is still open, its card says "Lost in 1 open Claude Code session: run /mcp there", even while mcpock's own check reaches it.
 
 ## You flip the switches
 
-A switch beside each agent on a server's card turns that server on or off there, and a switch beside each tool hides that tool from your agents. mcpock uses each agent's own setting where it has one (Claude Code's blocked and deny lists, `enabled` and `disabled_tools` lines in Codex, Grok, Goose, Hermes (its profiles too) and OpenCode, `disabled` in Cline), shows you the change first and saves a backup of the file. Claude Desktop, Grok Build, VS Code and Windsurf have no off setting, so a server you turn off there waits in mcpock's own folder and moves back when you turn it on, into the same place in the file it came from. Nothing is deleted, and one click turns it back.
+A switch beside each agent on a server's card turns that server on or off there, and a switch beside each tool hides that tool from your agents. mcpock uses each agent's own setting where it has one (Claude Code's blocked and deny lists, the `enabled` line in Codex, Grok, Goose and Hermes, its profiles too, the `disabled` line in Cline and OpenCode), shows you the change first and saves a backup of the file. Claude Desktop, Grok Build, VS Code and Windsurf have no off setting, so a server you turn off there waits in mcpock's own folder and moves back when you turn it on, into the same place in the file it came from. Nothing is deleted, and one click turns it back.
 
 The switches work in 11 agents: Claude Code, Claude Desktop, Grok Build, Windsurf, VS Code, Cline, Codex, Grok, Goose, Hermes and OpenCode. The other 9 that mcpock reads (Antigravity, Continue, Devin Desktop, Grok Bot, Kimi Code, MiniMax, Muse Code, aka and Tinycast) are read only: mcpock checks their servers and shows what is wrong, and changes nothing there.
 
