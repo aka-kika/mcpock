@@ -16,7 +16,7 @@ struct MenuBarPanelView: View {
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
     @AppStorage(AppPreferences.usageWindowKey, store: AppPreferences.store) private var usageWindowRaw = UsageWindow.default.rawValue
     private var usageWindow: UsageWindow { UsageWindow(rawValue: usageWindowRaw) ?? .default }
-    @Environment(\.inGlassPanel) private var inGlassPanel
+    @Environment(\.inOwnPanel) private var inOwnPanel
     @Environment(\.colorScheme) private var systemColorScheme
     @FocusState private var searchFocused: Bool
     /// "Copied 3 problems", in the footer's place for a moment.
@@ -98,9 +98,9 @@ struct MenuBarPanelView: View {
             PanelBackdrop(
                 scheme: appTheme.resolvedScheme(systemFallback: systemColorScheme),
                 isGlass: appTheme == .glass,
-                // The Glass panel's window is ours and rounded (1.8); the
+                // On macOS 27+ the window is ours and rounded (1.8); the
                 // MenuBarExtra window draws its own shape.
-                cornerRadius: inGlassPanel ? GlassPanelStyle.cornerRadius : 0
+                cornerRadius: inOwnPanel ? GlassPanelStyle.cornerRadius : 0
             )
         }
         .background {

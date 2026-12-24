@@ -11,15 +11,13 @@ struct MCPockApp: App {
     @State private var usageStore: UsageStore
     /// Agents' asks (1.16); nil in tests and the demo.
     @State private var askCenter: AskCenter?
-    /// The Glass theme's own panel on macOS 27+ (`GlassPanelController`),
-    /// kept alive for the app's lifetime. `AnyObject` so this property needs
-    /// no availability check; nil on macOS 26 and in tests.
-    @State private var glassPanel: AnyObject?
+    /// mcpock's own panel on macOS 27+ (`GlassPanelController`), kept alive
+    /// for the app's lifetime. `AnyObject` so this property needs no
+    /// availability check; nil on macOS 26 and in tests.
+    @State private var ownPanel: AnyObject?
     /// Sparkle's updater (round 10), kept alive for the app's lifetime like
-    /// `monitor` and `glassPanel`. Nil while hosting unit tests.
+    /// `monitor` and `ownPanel`. Nil while hosting unit tests.
     @State private var updateController: UpdateController?
-    /// Read so the MenuBarExtra item hides the moment the theme turns Glass.
-    @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
 
     private static let isHostingTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
@@ -167,7 +165,7 @@ struct MCPockApp: App {
         guard !isHostingTests else { return }
         #if compiler(>=6.4)
         if #available(macOS 27.0, *) {
-            _glassPanel = State(initialValue: GlassPanelController(monitor: monitor, state: panel))
+            _ownPanel = State(initialValue: GlassPanelController(monitor: monitor, state: panel))
         }
         #endif
         SettingsLauncher.monitor = monitor
@@ -268,9 +266,8 @@ struct MCPockApp: App {
                 guard !panel.isPanelShowing else { return }
                 let clicked = PanelToggle.toggle()
                 Task { @MainActor in
-                    // macOS 27.3 no longer opens a MenuBarExtra from code: its
-                    // button has no action, and the click does nothing. Look
-                    // whether the panel came.
+                    // A click on the MenuBarExtra item (macOS 26) says
+                    // nothing about whether it opened: look.
                     for _ in 0..<8 where clicked && !panel.isPanelShowing {
                         try? await Task.sleep(for: .milliseconds(100))
                     }
@@ -291,12 +288,10 @@ struct MCPockApp: App {
     }
 
     var body: some Scene {
-        // Hidden while the Glass theme's own panel owns the menu-bar item, and
-        // while hosting unit tests (1.10.1): a test run must not put a second
-        // mcpock icon in the menu bar of the Mac it runs on.
-        MenuBarExtra(isInserted: .constant(
-            !Self.isHostingTests && !GlassPanelStyle.usesGlassPanel(themeRaw: themeRaw)
-        )) {
+        // macOS 26 only: on macOS 27+ mcpock's own panel has the menu-bar
+        // item. Never while hosting unit tests (1.10.1): a test run must not
+        // put a second mcpock icon in the menu bar of the Mac it runs on.
+        MenuBarExtra(isInserted: .constant(!Self.isHostingTests && !GlassPanelStyle.usesOwnPanel)) {
             MenuBarPanelView(monitor: monitor, panel: panel)
         } label: {
             StatusIconView(aggregate: monitor.aggregate, asksYou: askCenter?.hasWaiting ?? false,

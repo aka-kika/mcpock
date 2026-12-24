@@ -108,11 +108,11 @@ final class PanelState {
     /// that row's probe has finished: the card's button spins and the row's
     /// health mark turns into a spinning arc meanwhile (1.5.3), in both tabs.
     private(set) var checkingNames: Set<String> = []
-    /// The MenuBarExtra window, found through the panel's hosting view. The
+    /// The panel's window, found through the panel's hosting view. The
     /// keyboard handler only answers events aimed at it (or at the card).
     @ObservationIgnored weak var panelWindow: NSWindow?
     /// Closes the panel on Escape once nothing else wants it (card, compare,
-    /// search). Set by the Glass theme's own panel (`GlassPanelController`);
+    /// search). Set by mcpock's own panel (macOS 27+, `GlassPanelController`);
     /// nil under MenuBarExtra, which closes itself on an unhandled Escape.
     @ObservationIgnored var requestClose: (() -> Void)?
     @ObservationIgnored private var undoTask: Task<Void, Never>?
@@ -1047,7 +1047,7 @@ final class PanelState {
     }
 
     /// Escape peels one layer at a time: compare, card, search, then (in the
-    /// Glass panel only) the panel itself. False lets it travel on, so the
+    /// own panel only) the panel itself. False lets it travel on, so the
     /// MenuBarExtra window closes itself. Not private: the tests drive it.
     func handleEscape() -> Bool {
         if pendingSwitch != nil {

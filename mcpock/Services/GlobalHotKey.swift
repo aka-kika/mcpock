@@ -14,8 +14,7 @@ import Observation
 /// Settings then says so (`isTaken`).
 ///
 /// On by default, off in Settings > General. Follows that setting through
-/// `UserDefaults.didChangeNotification`, the same way the Glass panel follows
-/// the theme.
+/// `UserDefaults.didChangeNotification`.
 @MainActor
 @Observable
 final class GlobalHotKey {
@@ -111,20 +110,20 @@ final class GlobalHotKey {
     }
 }
 
-/// Opens or closes the panel for the shortcut. The Glass theme's own panel
-/// (macOS 27+) opens itself (`GlassPanelController.toggleFromShortcut`);
-/// every other theme gets a click on its MenuBarExtra item, which opens and
-/// closes that window the same way a real click does.
+/// Opens or closes the panel for the shortcut. On macOS 27+ mcpock's own panel
+/// opens itself (`GlassPanelController.toggleFromShortcut`). On macOS 26 the
+/// MenuBarExtra item gets a click, which opens and closes that window the same
+/// way a real click does; macOS 27.3 ignores such a click.
 @MainActor
 enum PanelToggle {
     /// Set by `GlassPanelController`; true when it handled the press.
-    static var glassToggle: (() -> Bool)?
+    static var ownPanelToggle: (() -> Bool)?
 
     /// False when there is no menu bar item to open it from (hidden from
     /// the menu bar): the caller shows another way (1.16, asks).
     @discardableResult
     static func toggle() -> Bool {
-        if glassToggle?() == true { return true }
+        if ownPanelToggle?() == true { return true }
         guard let button = statusItemButton() else { return false }
         // A shortcut from another app: bring mcpock forward so the panel
         // takes the arrow keys, Return and Escape at once.

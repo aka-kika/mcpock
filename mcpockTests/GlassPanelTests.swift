@@ -2,30 +2,51 @@ import AppKit
 import XCTest
 @testable import mcpock
 
-/// 1.8: the Glass theme's own panel on macOS 27+ (`GlassPanelController`).
-/// The window itself needs a real menu bar; these cover the pure parts.
+/// mcpock's own panel on macOS 27+ (`GlassPanelController`): for Glass since
+/// 1.8, for every look since 1.21.1. The window itself needs a real menu bar;
+/// these cover the pure parts.
 final class GlassPanelTests: XCTestCase {
-    /// Only Glass uses it, and only where the expanded-interface API exists.
     /// Review 2026-10-17 #15: opened with ⌃⌥M, a click on the item closes it.
     func testItemClickClosesAPanelOpenedByTheShortcut() {
         XCTAssertTrue(GlassPanelStyle.itemClickCloses(isShown: true, hasSession: false))
         XCTAssertFalse(GlassPanelStyle.itemClickCloses(isShown: false, hasSession: false), "closed: the click opens it")
     }
 
-    func testOnlyGlassUsesTheGlassPanel() {
-        for theme in [AppTheme.system, .dark, .light] {
-            XCTAssertFalse(GlassPanelStyle.usesGlassPanel(themeRaw: theme.rawValue), "\(theme) keeps MenuBarExtra")
-        }
-        XCTAssertFalse(GlassPanelStyle.usesGlassPanel(themeRaw: nil))
+    /// 25 Dec 2026: a click on the item closed a panel the shortcut had
+    /// opened and opened it again. That click is the item's, not an outside one.
+    func testAClickOnTheItemIsNotAnOutsideClick() {
+        let item = NSRect(x: 1000, y: 1056, width: 40, height: 24)
+        XCTAssertTrue(GlassPanelStyle.isOnItem(NSPoint(x: 1020, y: 1068), item: item))
+        XCTAssertTrue(GlassPanelStyle.isOnItem(NSPoint(x: 1020, y: 1085), item: item), "pushed against the screen's top")
+        XCTAssertFalse(GlassPanelStyle.isOnItem(NSPoint(x: 1041, y: 1068), item: item), "the next icon")
+        XCTAssertFalse(GlassPanelStyle.isOnItem(NSPoint(x: 1020, y: 1050), item: item), "under the menu bar")
+    }
+
+    /// 25 Dec 2026: ⌃⌥M did nothing in Dark, Light and System on macOS 27.3,
+    /// which no longer opens a MenuBarExtra from code. Every look uses the own
+    /// panel there; before macOS 27 none does.
+    func testEveryLookUsesTheOwnPanelOnMacOS27() {
         #if compiler(>=6.4)
         if #available(macOS 27.0, *) {
-            XCTAssertTrue(GlassPanelStyle.usesGlassPanel(themeRaw: AppTheme.glass.rawValue))
+            XCTAssertTrue(GlassPanelStyle.usesOwnPanel)
         } else {
-            XCTAssertFalse(GlassPanelStyle.usesGlassPanel(themeRaw: AppTheme.glass.rawValue))
+            XCTAssertFalse(GlassPanelStyle.usesOwnPanel)
         }
         #else
-        XCTAssertFalse(GlassPanelStyle.usesGlassPanel(themeRaw: AppTheme.glass.rawValue), "no macOS 27 SDK, no glass panel")
+        XCTAssertFalse(GlassPanelStyle.usesOwnPanel, "no macOS 27 SDK, no own panel")
         #endif
+    }
+
+    /// The shortcut asks the own panel first, whatever the look, and clicks
+    /// no menu bar item when it answered.
+    @MainActor
+    func testTheShortcutOpensTheOwnPanel() {
+        let before = PanelToggle.ownPanelToggle
+        defer { PanelToggle.ownPanelToggle = before }
+        var presses = 0
+        PanelToggle.ownPanelToggle = { presses += 1; return true }
+        XCTAssertTrue(PanelToggle.toggle())
+        XCTAssertEqual(presses, 1)
     }
 
     /// Centered under the item, the top edge a small gap below it.
@@ -62,7 +83,7 @@ final class GlassPanelTests: XCTestCase {
     }
 }
 
-/// Escape in the glass panel: card, compare and search come first, then the
+/// Escape in mcpock's own panel: card, compare and search come first, then the
 /// panel itself closes through `requestClose`.
 @MainActor
 final class PanelEscapeTests: XCTestCase {

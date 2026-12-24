@@ -4,11 +4,16 @@ import SwiftUI
 
 // Built only with the macOS 27 SDK (Swift 6.4, Xcode 27): the expanded-
 // interface API doesn't exist in older SDKs, and CI builds with Xcode 26.
-// Without it, Glass keeps the MenuBarExtra window (`GlassPanelStyle`).
+// Without it, every look keeps the MenuBarExtra window (`GlassPanelStyle`).
 #if compiler(>=6.4)
-/// The Glass theme's own menu-bar panel, on macOS 27+ (1.8).
+/// mcpock's own menu-bar panel, on macOS 27+: for Glass since 1.8, for every
+/// look since 1.21.1.
 ///
-/// Why not the MenuBarExtra window every other theme uses: that window blurs
+/// Why not the MenuBarExtra window. For every look: macOS 27.3 no longer opens
+/// it from code (its button has no action, so `performClick` does nothing), and
+/// ⌃⌥M, the first launch's welcome and a clicked notification opened nothing.
+/// This panel opens itself. For Glass there was a reason before that: the
+/// window blurs
 /// the desktop with its own material *before* the panel's glass sees it, so in
 /// Light the glass could only refract a flat white haze (2026-09-26:
 /// "settings have the effect but the menu app not"; checked over colored
@@ -23,9 +28,8 @@ import SwiftUI
 /// `cancel()`. The recipe follows Syrtis's `GlassPanelPresenter`
 /// (github.com/Nanako0129/syrtis, MIT).
 ///
-/// Only the Glass theme uses it: the status item exists while the theme is
-/// Glass, and the app hides its MenuBarExtra item at the same time (see
-/// `GlassPanelStyle.usesGlassPanel`). The panel content is the same
+/// The app never inserts its MenuBarExtra item where this one exists (see
+/// `GlassPanelStyle.usesOwnPanel`). The panel content is the same
 /// `MenuBarPanelView`, installed on open and removed on close, so its
 /// `onAppear` / `onDisappear` (key monitor, card, search) run as before.
 @available(macOS 27.0, *)
@@ -40,14 +44,6 @@ final class GlassPanelController: NSObject {
     private var session: NSStatusItemExpandedInterfaceSession?
     private var eventMonitors: [Any] = []
     private var keyObserver: NSObjectProtocol?
-    private var defaultsObserver: NSObjectProtocol?
-    /// The theme the item was last synced to. Any defaults write posts the
-    /// change notification — creating the status item itself saves its
-    /// position — so only a real theme change may act, and never while a
-    /// sync is already running (that re-entry created items without end and
-    /// crashed on launch, 2026-09-26).
-    private var syncedThemeRaw: String??
-    private var isSyncing = false
     /// Bumped on every open, so a close fade that ends after a reopen
     /// doesn't order the reopened panel out.
     private var generation = 0
@@ -73,51 +69,24 @@ final class GlassPanelController: NSObject {
             layer.masksToBounds = true
         }
         panel.onPerformClose = { [weak self] in self?.close() }
-        PanelToggle.glassToggle = { [weak self] in self?.toggleFromShortcut() ?? false }
-        // Follow the theme: the item exists only while it is Glass.
-        defaultsObserver = NotificationCenter.default.addObserver(
-            forName: UserDefaults.didChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncWithTheme() }
-        }
-        syncWithTheme()
+        PanelToggle.ownPanelToggle = { [weak self] in self?.toggleFromShortcut() ?? false }
+        installItem()
         observeIcon()
     }
 
     // MARK: - Status item
 
-    private func syncWithTheme() {
-        let themeRaw = AppPreferences.store.string(forKey: AppPreferences.themeKey)
-        guard !isSyncing, syncedThemeRaw != .some(themeRaw) else { return }
-        isSyncing = true
-        defer { isSyncing = false }
-        syncedThemeRaw = .some(themeRaw)
-        let active = GlassPanelStyle.usesGlassPanel(themeRaw: themeRaw)
-        if active, statusItem == nil {
-            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-            // Its own name. AppKit otherwise saves visibility per creation
-            // slot ("Item-0", "Item-1"), and the MenuBarExtra item, hidden
-            // while Glass is on, saved "hidden" into a slot this item later
-            // took: the icon vanished (2026-09-26). Choosing Glass means
-            // wanting its icon, so it starts visible.
-            item.autosaveName = "mcpock.glassPanel"
-            item.isVisible = true
-            item.expandedInterfaceDelegate = self
-            statusItem = item
-            updateIcon()
-            // The right-click menu (Settings, Quit) watches every status-bar
-            // window, this item's included.
-            StatusItemRightClick.install()
-        } else if !active, let item = statusItem {
-            // Hide here and now: the session's end callback may come after
-            // the delegate is gone, and the panel would stay on screen.
-            session?.cancel()
-            session = nil
-            hide()
-            item.expandedInterfaceDelegate = nil
-            NSStatusBar.system.removeStatusItem(item)
-            statusItem = nil
-        }
+    private func installItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        // Its own name. AppKit otherwise saves visibility per creation slot
+        // ("Item-0", "Item-1"), and the MenuBarExtra item, never inserted
+        // here, saved "hidden" into a slot this item later took: the icon
+        // vanished (2026-09-26). It starts visible.
+        item.autosaveName = "mcpock.glassPanel"
+        item.isVisible = true
+        item.expandedInterfaceDelegate = self
+        statusItem = item
+        updateIcon()
     }
 
     /// The same image the MenuBarExtra label draws, redrawn whenever the
@@ -149,16 +118,18 @@ final class GlassPanelController: NSObject {
     /// `onMouseScreen` (the shortcut): under the item in the menu bar of the
     /// screen the pointer is on, not the one AppKit keeps the button in.
     private func present(from button: NSStatusBarButton, onMouseScreen: Bool = false) {
+        // Before the first frame: a Dark panel on a light Mac must not start light.
+        let themeRaw = AppPreferences.store.string(forKey: AppPreferences.themeKey)
+        panel.appearance = (themeRaw.flatMap(AppTheme.init(rawValue:)) ?? AppPreferences.defaultTheme).nsAppearance
         host.rootView = AnyView(
             MenuBarPanelView(monitor: monitor, panel: state)
-                .environment(\.inGlassPanel, true)
+                .environment(\.inOwnPanel, true)
         )
         layout(under: button, onMouseScreen: onMouseScreen)
         generation += 1
         isShown = true
         // Only while this panel is the one on screen: set for good, it took
-        // Escape from the MenuBarExtra window of every other theme on macOS 27
-        // and closed nothing (review 2026-10-30, 2ca9).
+        // Escape from a panel that wasn't on screen (review 2026-10-30, 2ca9).
         state.requestClose = { [weak self] in self?.close() }
         panel.alphaValue = 0
         panel.makeKeyAndOrderFront(nil)
@@ -178,8 +149,7 @@ final class GlassPanelController: NSObject {
     /// ⌃⌥M (`GlobalHotKey`, 1.10). A click on the item from code doesn't begin
     /// an expanded-interface session, so the shortcut opens the panel itself,
     /// without one: the outside-click monitors and Escape close it as usual.
-    /// False while the theme isn't Glass (no item), so the caller falls back
-    /// to the MenuBarExtra item.
+    /// False without an item to open it under.
     ///
     /// Opening activates mcpock, as the MenuBarExtra path does: a key panel in
     /// an inactive app still left the keyboard (the arrow keys, Return) with
@@ -279,16 +249,7 @@ final class GlassPanelController: NSObject {
 
     /// Top edge just under the item, centered on it, kept inside the screen.
     private func layout(under button: NSStatusBarButton, onMouseScreen: Bool = false) {
-        guard let window = button.window else { return }
-        var anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
-        var screen = window.screen
-        if onMouseScreen, let home = window.screen {
-            let mouse = NSEvent.mouseLocation
-            if let target = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }), target != home {
-                anchor = GlassPanelStyle.anchor(anchor, movedFrom: home.frame, to: target.frame, top: target.visibleFrame.maxY)
-                screen = target
-            }
-        }
+        guard let (anchor, screen) = place(of: button, onMouseScreen: onMouseScreen) else { return }
         let frame = GlassPanelStyle.frame(
             anchor: anchor,
             visible: screen?.visibleFrame,
@@ -299,7 +260,30 @@ final class GlassPanelController: NSObject {
         panel.invalidateShadow()
     }
 
+    /// Where the item is, and on which screen: AppKit's own place for the
+    /// button, or its copy in the menu bar of the screen the pointer is on.
+    private func place(of button: NSStatusBarButton, onMouseScreen: Bool) -> (anchor: NSRect, screen: NSScreen?)? {
+        guard let window = button.window else { return nil }
+        let anchor = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let mouse = NSEvent.mouseLocation
+        guard onMouseScreen, let home = window.screen,
+              let target = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }), target != home
+        else { return (anchor, window.screen) }
+        return (GlassPanelStyle.anchor(anchor, movedFrom: home.frame, to: target.frame, top: target.visibleFrame.maxY), target)
+    }
+
     // MARK: - Outside clicks
+
+    /// A click somewhere else on the screen. On the item itself, with the
+    /// panel opened by the shortcut, the menu bar begins a session next and
+    /// that closes it (`itemClickCloses`): closing here too made the session
+    /// open it again (25 Dec 2026).
+    private func clickedOutside() {
+        if session == nil, let button = statusItem?.button,
+           let (item, _) = place(of: button, onMouseScreen: true),
+           GlassPanelStyle.isOnItem(NSEvent.mouseLocation, item: item) { return }
+        close()
+    }
 
     /// The session leaves clicks in other apps and in our own windows to us;
     /// clicks on other menu extras end it on their own. Escape goes through
@@ -308,7 +292,7 @@ final class GlassPanelController: NSObject {
         guard eventMonitors.isEmpty else { return }
         if let global = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown],
-            handler: { [weak self] _ in MainActor.assumeIsolated { self?.close() } }
+            handler: { [weak self] _ in MainActor.assumeIsolated { self?.clickedOutside() } }
         ) {
             eventMonitors.append(global)
         }
@@ -373,7 +357,7 @@ extension GlassPanelController: @preconcurrency NSStatusItemExpandedInterfaceDel
 }
 #endif
 
-/// The glass panel's measures and the one rule for when it is used. Not tied
+/// The own panel's measures and the one rule for when it is used. Not tied
 /// to macOS 27 like the controller, so the panel view and the app can read it.
 enum GlassPanelStyle {
     /// A click on the item while the panel is open without a session (opened
@@ -383,6 +367,12 @@ enum GlassPanelStyle {
         isShown && !hasSession
     }
 
+    /// True for a point on the item, up to the screen's top edge: the pointer
+    /// pushed against the top still clicks it.
+    nonisolated static func isOnItem(_ point: NSPoint, item: NSRect) -> Bool {
+        point.x >= item.minX && point.x <= item.maxX && point.y >= item.minY
+    }
+
     /// The card's corner too: the two windows stand side by side.
     nonisolated static let cornerRadius: CGFloat = Tokens.radiusWindow
     /// Gap between the menu bar and the panel's top edge.
@@ -390,15 +380,13 @@ enum GlassPanelStyle {
     /// Keeps the panel off the screen edge when the item sits near a corner.
     nonisolated static let screenMargin: CGFloat = 8
 
-    /// The Glass theme on macOS 27+ uses the glass panel; every other theme,
-    /// and Glass on macOS 26, keeps the MenuBarExtra window.
-    nonisolated static func usesGlassPanel(themeRaw: String?) -> Bool {
+    /// Every look on macOS 27+ uses mcpock's own panel (only Glass did until
+    /// 1.21.1); macOS 26 keeps the MenuBarExtra window.
+    nonisolated static var usesOwnPanel: Bool {
         #if compiler(>=6.4)
-        guard #available(macOS 27.0, *) else { return false }
-        return themeRaw == AppTheme.glass.rawValue
-        #else
-        return false // built without the macOS 27 SDK: no glass panel to show
+        if #available(macOS 27.0, *) { return true }
         #endif
+        return false // macOS 26, or built without the macOS 27 SDK
     }
 
     /// The item's place in another screen's menu bar, for the shortcut (1.10):
@@ -423,7 +411,7 @@ enum GlassPanelStyle {
     }
 }
 
-/// The see-through window the glass panel lives in: borderless, clear, at the
+/// The see-through window the panel lives in: borderless, clear, at the
 /// menu level, on every Space, never moved.
 final class GlassPanelWindow: NSPanel {
     init() {
@@ -451,15 +439,15 @@ final class GlassPanelWindow: NSPanel {
     override func performClose(_ sender: Any?) { onPerformClose?() }
 }
 
-private struct InGlassPanelKey: EnvironmentKey {
+private struct InOwnPanelKey: EnvironmentKey {
     static let defaultValue = false
 }
 
 extension EnvironmentValues {
-    /// True inside the Glass theme's own panel (`GlassPanelController`): the
-    /// panel rounds its glass to the window's corner.
-    var inGlassPanel: Bool {
-        get { self[InGlassPanelKey.self] }
-        set { self[InGlassPanelKey.self] = newValue }
+    /// True inside mcpock's own panel (`GlassPanelController`): Glass rounds
+    /// itself to the window's corner.
+    var inOwnPanel: Bool {
+        get { self[InOwnPanelKey.self] }
+        set { self[InOwnPanelKey.self] = newValue }
     }
 }

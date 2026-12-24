@@ -152,7 +152,7 @@ the tool filter and Connect are the other three; all of them write through
 | `Views/WindowTop.swift` | 22 Dec 2026: the one top of both windows: dot and name, a line under it, the big number in the corner, a strip of days (`CallsStrip`, `HealthStrip`), with nothing written under it until the pointer is on a day (`DayWords`). What stands side by side is on one line: the names, the lines under them, the first row of dots, SERVERS and the last of the card's first facts (`PanelListHeader.line`), the footers. Also `SearchBox` and `onLeftEdge()`, so both windows keep one left and one right edge (`Tokens.edge`) |
 | `Views/MapCardView.swift` | The card beside the panel for a connector or a typed address (a server opens `DetailCardView`), with the same top and footer |
 | `Shared/NeedsYouColor.swift` | The one blue of what needs her but is not broken, for the panel, the card, the menu bar and the widgets |
-| `Views/GlassPanelController.swift` | Glass theme on macOS 27+ (1.8): its own `NSStatusItem` (expanded-interface session) and a clear borderless `GlassPanelWindow` hosting the same `MenuBarPanelView`; the MenuBarExtra item hides meanwhile (`GlassPanelStyle.usesGlassPanel`) |
+| `Views/GlassPanelController.swift` | mcpock's own panel on macOS 27+ (Glass since 1.8, every look since 1.21.1): its own `NSStatusItem` (expanded-interface session) and a clear borderless `GlassPanelWindow` hosting the same `MenuBarPanelView`; the MenuBarExtra item is for macOS 26 only (`GlassPanelStyle.usesOwnPanel`) |
 | `Views/ServerRowView.swift`, `HealthMark.swift`, `AgentBadgeView.swift` | A server's right-click menu (`ServerContextMenu`: check again, pause, pin, hide or Show in the list, mark as intended, copy errors, ask an agent) and the actions behind it; the health mark; agent logos |
 | `Views/DetailCardPresenter.swift`, `DetailCardView.swift` | The card as a child panel beside the panel, always as tall as the panel: its top and footer stay, and between them scroll the problem box (`CardText.problems` picks why / differs / marked), the facts (`CardText.facts`), the agents with a switch each, then the tools (`CardText.toolLists`: used ones first with their calls, the rest folded with one switch; `ToolSwitchRow`, one line each). One Copy in its footer, beside the tools search and Check again |
 | `Views/ConfigPathMenu.swift` | One right-click menu for every config path (Show in Finder, Copy Path, Open Config with a confirmation); what needs a missing file is grey |
@@ -162,7 +162,7 @@ the tool filter and Connect are the other three; all of them write through
 | `Services/WhatsNew.swift`, `Services/WhatsNewLauncher.swift`, `Views/WhatsNewView.swift` | What's new: `docs/release-notes/<version>.md` (bundled) in a small window, once after an update and from the right-click menu |
 | `Services/AppPreferences.swift` (`TestCallLeftovers`) | Removes, at every launch, what the 1.10.7 test builds' test calls left: four settings and `test-requests/` |
 | `Services/StatusItemRightClick.swift` | Right-click on the menu-bar icon, and the footer's gear: Settings, Check for Updates, What's New, Quit |
-| `Services/GlobalHotKey.swift` | The panel shortcut from any app (1.10; her own keys since 1.12, `PanelShortcut`, default Control-Option-M): a Carbon `RegisterEventHotKey` (no permission prompt), on/off and the recorder in Settings > General, let go while recording; `PanelToggle` opens the Glass panel directly (`toggleFromShortcut`, on the pointer's screen) or clicks the MenuBarExtra item |
+| `Services/GlobalHotKey.swift` | The panel shortcut from any app (1.10; her own keys since 1.12, `PanelShortcut`, default Control-Option-M): a Carbon `RegisterEventHotKey` (no permission prompt), on/off and the recorder in Settings > General, let go while recording; `PanelToggle` opens mcpock's own panel directly (macOS 27+, `toggleFromShortcut`, on the pointer's screen) or clicks the MenuBarExtra item (macOS 26) |
 | `Theme/Theme.swift` | Colour tokens (Light semantic, Dark soft dark), fonts, `AppearanceApplier` |
 
 ### Hiding single tools (1.15)
@@ -351,14 +351,17 @@ is replayed or deleted.
   own parent. Keyboard input stays in the panel and `PanelState`'s key monitor
   drives both windows. Compare (titled "Compare setups") swaps the card's
   content instead of opening a sheet for the same reason.
-- **The Glass panel (macOS 27+) is not the MenuBarExtra window.** That window
-  blurs the desktop with its own material before the panel's glass sees it,
-  so glass inside it only showed a white haze in Light. `GlassPanelController`
-  shows the panel in a clear `NSPanel` instead, opened and closed by the menu
-  bar's expanded-interface session; outside clicks, Escape (after card,
-  compare and search, `PanelState.requestClose`) and another mcpock window
-  taking key end it with `session.cancel()`. The content view is installed on
-  open and removed on close, so its `onAppear`/`onDisappear` still run.
+- **On macOS 27+ the panel is not the MenuBarExtra window, in any look.** macOS
+  27.3 no longer opens that window from code (its button has no action), so the
+  shortcut, the welcome and a clicked notification opened nothing. It also
+  blurs the desktop with its own material before the panel's glass sees it, so
+  Glass inside it only showed a white haze. `GlassPanelController` shows the
+  panel in a clear `NSPanel` instead, opened and closed by the menu bar's
+  expanded-interface session, or by the shortcut without one; outside clicks,
+  Escape (after card, compare and search, `PanelState.requestClose`) and
+  another mcpock window taking key end it with `session.cancel()`. The content
+  view is installed on open and removed on close, so its
+  `onAppear`/`onDisappear` still run.
 - **Settings is an `NSWindow` of fixed size** (`SettingsLauncher`), never sized
   from its content (that caused an AppKit constraint-loop crash in 2026-08).
 - **The status file** is written by `StatusWriter` only from the running app
@@ -462,12 +465,12 @@ is replayed or deleted.
     `MCPockApp` starts `UsageStore` only once `monitor.groups` has names.
 23. **Settings copy before anything reads defaults** (`MCPockApp.init`,
     1.6.1): `HealthMonitor.init` loads hidden, paused and marked servers once.
-24. **The glass panel's status item syncs only on a real theme change**, never
-    re-entrantly: creating an `NSStatusItem` writes defaults, which posts
-    `UserDefaults.didChangeNotification` (a re-entrant sync created items
-    without end and crashed at launch, 1.8 development). It has its own
-    `autosaveName`: AppKit saves visibility per creation slot, and the hidden
-    MenuBarExtra item's "hidden" slot made the glass icon vanish.
+24. **The own panel's status item is made once, at launch**, never from a
+    defaults notification: creating an `NSStatusItem` writes defaults, which
+    posts `UserDefaults.didChangeNotification` (following the theme that way
+    created items without end and crashed at launch, 1.8 development). It has
+    its own `autosaveName`: AppKit saves visibility per creation slot, and the
+    MenuBarExtra item's "hidden" slot made the icon vanish.
 25. **`HealthMonitor.groups` is cached per change** (`groupsCache`, cleared by
     `servers` and `differsAcknowledged`). Anything new it depends on must
     clear the cache too, or rows go stale. `testGroupsFollowTheServerList`.
