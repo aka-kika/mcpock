@@ -131,8 +131,10 @@ struct WindowTop<Strip: View>: View {
             .lineLimit(1)
             .truncationMode(.middle)
         if let openTitle {
-            Button(action: openTitle) { text }
+            // The line is 19 pt high: 2 more to press, nothing moves.
+            Button(action: openTitle) { text.padding(.vertical, 1).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
+                .padding(.vertical, -1)
                 .help(openHelp)
         } else {
             text

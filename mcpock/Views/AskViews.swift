@@ -22,6 +22,8 @@ struct AskRow: View {
     private var badge: some View {
         AgentBadgeView(badge: AgentBadge.forLabel(CardText.agentLabel(forDisplay: ask.agent)), theme: theme, size: Tokens.iconBox)
             .onLeftEdge()
+            // The words beside it name the agent.
+            .accessibilityHidden(true)
     }
 
     private var title: some View {
