@@ -3,8 +3,9 @@ import SwiftUI
 /// The menu-bar panel (22 Dec 2026, Kika's pick): one list of servers, no
 /// tabs. Top: if anything needs her, the counts, the tokens saved and the
 /// calls of the last days (`PanelTopView`). Then the search field while it is
-/// open, the list (`PanelServerList`), and one footer row: the summary on
-/// the left, then search, refresh and settings glyphs.
+/// open, what agents ask her (`PanelAsks`), the list (`PanelServerList`), and
+/// one footer row: the summary on the left, then search, refresh and settings
+/// glyphs.
 ///
 /// One set of edges (`Tokens.edge`): text and icons start 20 pt from the
 /// window's side, numbers and glyphs end 20 pt from the other, hover fills
@@ -49,9 +50,10 @@ struct MenuBarPanelView: View {
     nonisolated static let listMinHeight: CGFloat = 300
 
     /// The list gets what the other blocks leave, and scrolls inside that.
-    static func serverListHeight(searchOpen: Bool, hasCalls: Bool) -> CGFloat {
+    /// While an agent asks, its heading scrolls with it, under the asks.
+    static func serverListHeight(searchOpen: Bool, hasCalls: Bool, hasAsks: Bool = false) -> CGFloat {
         panelHeight - PanelTopView.height(hasCalls: hasCalls) - (searchOpen ? searchHeight : 0)
-            - PanelListHeader.height - footerHeight - dividersHeight
+            - (hasAsks ? 0 : PanelListHeader.height) - footerHeight - dividersHeight
     }
 
     var body: some View {
@@ -60,7 +62,10 @@ struct MenuBarPanelView: View {
         let summary = overview
         let top = PanelTopView(model: model, overview: summary, saved: monitor.savedInUse(),
                                checking: !monitor.hasCompletedFirstPass,
-                               window: usageWindow, theme: theme) { id in panel.selectOnMap(.square(id)) }
+                               window: usageWindow, asking: panel.agentsAsking, theme: theme,
+                               open: { panel.selectOnMap(.square($0)) }, openAsks: { panel.showAsks() })
+        let asks = panel.asksOnTop
+        let header = PanelListHeader(window: usageWindow, total: summary.calls, sort: $panel.listSort, theme: theme)
         return VStack(spacing: 0) {
             top
             if panel.isSearchOpen {
@@ -69,16 +74,16 @@ struct MenuBarPanelView: View {
                     .padding(.top, Self.searchHeight - SearchBox.height)
                     .frame(height: Self.searchHeight)
             }
-            PanelListHeader(window: usageWindow, total: summary.calls, sort: $panel.listSort, theme: theme)
+            if asks.isEmpty { header }
             VStack(spacing: 0) {
                 PanelServerList(model: model, groups: groupsByName,
                                 matches: PanelState.searchMatches(model, groups: groupsByName, query: panel.query),
-                                panel: panel, theme: theme)
+                                asks: asks, panel: panel, theme: theme) { header }
                     .frame(maxHeight: .infinity)
                 if panel.showsUsageNote { usageNote }
                 if panel.showsWelcome { welcomeLine }
             }
-            .frame(height: Self.serverListHeight(searchOpen: panel.isSearchOpen, hasCalls: top.hasCalls))
+            .frame(height: Self.serverListHeight(searchOpen: panel.isSearchOpen, hasCalls: top.hasCalls, hasAsks: !asks.isEmpty))
             rule
             footer
                 .frame(height: Self.footerHeight)

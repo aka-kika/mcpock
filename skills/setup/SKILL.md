@@ -30,7 +30,7 @@ Call `mcpock_problems`. For each server, worst first, say in one sentence what i
 - Take one server, wait until the user has done it or wants to skip it, then take the next. After three, ask whether to go on. The rest stay on top of mcpock's list.
 - Needs sign-in: the user signs in, in the agent that has the server.
 - When the user says it is done, mcpock has not looked again yet. Ask them to press Check again on that server's card, then call `mcpock_problems` once more.
-- A server the user does not need: offer to turn it off. After their yes, call `mcpock_ask` with `turn_off` and a short reason, and tell them the question waits on that server's card in mcpock.
+- A server the user does not need: offer to turn it off. After their yes, call `mcpock_ask` with `turn_off` and a short reason, and tell them the question waits on top of mcpock's panel.
 - A command or a path that has to change: show the exact line and its file, and let the user decide who changes it.
 
 ## Step 3: the other agents

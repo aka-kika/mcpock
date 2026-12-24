@@ -893,7 +893,10 @@ struct QuietLinkButton: View {
                 .font(Tokens.noteFont)
                 .foregroundStyle(isHovered ? theme.textPrimary : theme.textSecondary)
                 .underline(underlined || isHovered)
+                // 20 pt high to click, 14 to look at.
+                .padding(.vertical, 3)
                 .contentShape(Rectangle())
+                .padding(.vertical, -3)
         }
         .buttonStyle(.plain)
         .tokenHover($isHovered)

@@ -2,11 +2,12 @@ import Foundation
 import Observation
 
 /// The asks agents leave with `mcpock_ask` (1.16, Kika's design, 10 Nov):
-/// read from mcpock's own `asks` folder, shown on the server's card with Yes
-/// and No, a dot on the menu bar icon and one notification per new ask. Only
-/// her Yes runs the usual switch (sheet first, backup kept); an ask with no
-/// answer ends after a day and nothing changes. What became of each ask goes
-/// to the status file, so the agent can read it.
+/// read from mcpock's own `asks` folder, shown on top of the panel and on the
+/// server's card with Yes and No, a dot on the menu bar icon, one notification
+/// per new ask and one reminder in its last hour. Only her Yes runs the usual
+/// switch (sheet first, backup kept); an ask with no answer ends after a day,
+/// and one whose server is gone ends at once: nothing changes. What became of
+/// each ask goes to the status file, so the agent can read it.
 @MainActor
 @Observable
 final class AskCenter {
@@ -22,11 +23,20 @@ final class AskCenter {
     @ObservationIgnored var onChange: (() -> Void)?
     /// Asks seen for the first time: one notification each.
     @ObservationIgnored var onNew: (([AgentAsk]) -> Void)?
+    /// Asks in their last hour (`AgentAsk.remindBefore`): one reminder each.
+    @ObservationIgnored var onEnding: (([AgentAsk]) -> Void)?
+    /// Whether any agent's config has a server; nil while that isn't known
+    /// yet (`HealthMonitor.lists`). An ask about a server that is gone has no
+    /// row and no card, and nothing left to change: it kept the menu bar icon
+    /// lit for a day (Kika, 25 Dec 2026).
+    @ObservationIgnored var isListed: ((String) -> Bool?)?
     /// Asks answered or ended: their notifications go.
     @ObservationIgnored var onGone: (([String]) -> Void)?
     /// Ids already notified, kept across launches so a relaunch never
     /// notifies the same ask twice.
     @ObservationIgnored private var notified: Set<String> = []
+    /// Ids already reminded of, kept the same way.
+    @ObservationIgnored private var reminded: Set<String> = []
     @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
     @ObservationIgnored private var timer: Timer?
 
@@ -68,10 +78,16 @@ final class AskCenter {
         loadHistory()
         reload()
         watch()
-        // Asks end after a day even when nothing else happens.
+        // Asks end after a day, and her reminder comes, even when nothing
+        // else happens.
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.reload() }
         }
+    }
+
+    /// The configs were read again: an ask whose server is gone ends.
+    func configsRead() {
+        if hasWaiting { reload() }
     }
 
     /// Reads the folder: new asks are shown (and notified once), ended ones
@@ -85,8 +101,16 @@ final class AskCenter {
             record(ask, state: .expired)
             changed = true
         }
-        if read.asks != waiting {
-            waiting = read.asks
+        var asks = read.asks
+        if let isListed {
+            for ask in asks where isListed(ask.server) == false {
+                record(ask, state: .expired, serverGone: true)
+                changed = true
+            }
+            asks.removeAll { isListed($0.server) == false }
+        }
+        if asks != waiting {
+            waiting = asks
             changed = true
         }
         let fresh = waiting.filter { !notified.contains($0.id) }
@@ -94,10 +118,18 @@ final class AskCenter {
             notified.formUnion(fresh.map(\.id))
             onNew?(fresh)
         }
+        // One first seen in its last hour was said just now: no reminder.
+        let ending = waiting.filter { now() >= $0.ends.addingTimeInterval(-AgentAsk.remindBefore) && !reminded.contains($0.id) }
+        if !ending.isEmpty {
+            reminded.formUnion(ending.map(\.id))
+            let seenBefore = ending.filter { !fresh.contains($0) }
+            if !seenBefore.isEmpty { onEnding?(seenBefore) }
+        }
         // Only ids still waiting need remembering.
         let waitingIDs = Set(waiting.map(\.id))
-        if !notified.isSubset(of: waitingIDs) || !fresh.isEmpty {
+        if !notified.isSubset(of: waitingIDs) || !fresh.isEmpty || !ending.isEmpty {
             notified.formIntersection(waitingIDs)
+            reminded.formIntersection(waitingIDs)
             saveHistory()
         }
         if changed { onChange?() }
@@ -122,12 +154,12 @@ final class AskCenter {
         onChange?()
     }
 
-    private func record(_ ask: AgentAsk, state: AskRecord.State) {
+    private func record(_ ask: AgentAsk, state: AskRecord.State, serverGone: Bool? = nil) {
         unlink(folder.appendingPathComponent(ask.id + ".json").path)
         onGone?([ask.id])
         answered.removeAll { $0.id == ask.id }
         answered.insert(AskRecord(id: ask.id, server: ask.server, tool: ask.tool, action: ask.action, agent: ask.agent,
-                                  asked: ask.asked, state: state, answered: now()), at: 0)
+                                  asked: ask.asked, state: state, answered: now(), serverGone: serverGone), at: 0)
         prune()
         saveHistory()
     }
@@ -142,6 +174,8 @@ final class AskCenter {
     private struct History: Codable {
         var answered: [AskRecord]
         var notified: [String]
+        /// Absent in files from before 25 Dec 2026.
+        var reminded: [String]?
     }
 
     private func loadHistory() {
@@ -149,11 +183,12 @@ final class AskCenter {
               let history = try? MCPockStatus.decoder().decode(History.self, from: data) else { return }
         answered = history.answered
         notified = Set(history.notified)
+        reminded = Set(history.reminded ?? [])
         prune()
     }
 
     private func saveHistory() {
-        let history = History(answered: answered, notified: notified.sorted())
+        let history = History(answered: answered, notified: notified.sorted(), reminded: reminded.sorted())
         guard let data = try? MCPockStatus.encoder().encode(history) else { return }
         try? StatusWriter.writePrivate(data, to: historyFile)
     }

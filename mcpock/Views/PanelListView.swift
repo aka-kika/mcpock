@@ -4,7 +4,8 @@ import SwiftUI
 // with her own servers: one list of servers, no tabs, the card beside it.
 // On top (her pick B, ideas from RepoBar and Fanito): if anything needs her,
 // the three counts, what hiding tools saves, and the calls of the last days
-// as small dot columns.
+// as small dot columns. What agents ask her comes before every server (25 Dec
+// 2026).
 
 /// One line in the list: a server, a claude.ai connector, or a name she typed
 /// for an agent managed online. Built from `MapModel`, which knows them all.
@@ -56,8 +57,12 @@ struct PanelTopView: View {
     let saved: ToolWatch.Saved
     let checking: Bool
     let window: UsageWindow
+    /// How many agents wait for her answer.
+    var asking = 0
     let theme: ThemeColors
     let open: (String) -> Void
+    /// Brings the asks into view.
+    var openAsks: () -> Void = {}
 
     /// How tall the top is, with the calls or without them.
     static func height(hasCalls: Bool) -> CGFloat {
@@ -68,8 +73,9 @@ struct PanelTopView: View {
 
     var body: some View {
         let number = Self.number(saved: saved, overview: overview, window: window)
-        WindowTop(mark: mark, checking: checking && needs == 0, title: titleText,
-                  openTitle: needs == 1 ? { open(model.needs[0]) } : nil,
+        WindowTop(mark: mark, checking: checking && needs == 0 && asking == 0, title: titleText,
+                  openTitle: asking > 0 ? openAsks : needs == 1 ? { open(model.needs[0]) } : nil,
+                  openHelp: asking > 0 ? "Show what is asked" : "Open its card",
                   line: Self.countsText(overview, toolsInCorner: number?.label.hasPrefix("tool") == true && !hasSaved),
                   number: number, theme: theme) {
             if hasCalls { CallsStrip(days: overview.callsPerDay, theme: theme) }
@@ -84,20 +90,28 @@ struct PanelTopView: View {
     private var hasSaved: Bool { saved.bytes > 0 }
 
     private var mark: HealthState {
-        guard needs > 0 else { return checking ? .unknown : .healthy }
+        guard needs > 0 else { return asking > 0 ? .degraded : checking ? .unknown : .healthy }
         return model.needs.contains { model.squares[$0]?.state == .broken } ? .broken : .degraded
     }
 
     private var titleText: String {
-        if checking && needs == 0 { return "Checking" }
-        switch needs {
-        case 0: return "All fine"
-        case 1: return "\(model.squares[model.needs[0]]?.name ?? "1") needs you"
-        default: return "\(needs) need you"
-        }
+        Self.title(asking: asking, needs: needs, first: model.needs.first.flatMap { model.squares[$0]?.name }, checking: checking)
     }
 
     // MARK: Words
+
+    /// The top line. An ask comes first: it ends by itself, and a server that
+    /// needs her is still first in the list. Never "All fine" while one waits
+    /// (Kika, 25 Dec 2026).
+    static func title(asking: Int, needs: Int, first: String?, checking: Bool) -> String {
+        if let asks = AskText.topLine(agents: asking) { return asks }
+        if checking && needs == 0 { return "Checking" }
+        switch needs {
+        case 0: return "All fine"
+        case 1: return "\(first ?? "1") needs you"
+        default: return "\(needs) need you"
+        }
+    }
 
     /// The corner: the tokens her hidden tools save. With none hidden it is
     /// her calls, and with nothing counted her tools, so the corner is never
@@ -191,12 +205,20 @@ struct PanelListHeader: View {
 
 // MARK: - The list
 
-struct PanelServerList: View {
+struct PanelServerList<Header: View>: View {
     let model: MapModel
     let groups: [String: ServerGroup]
     let matches: Set<String>?
+    /// On top of the list, before every server; they scroll with it, so any
+    /// number of them has room.
+    let asks: [AgentAsk]
     @Bindable var panel: PanelState
     let theme: ThemeColors
+    /// SERVERS and CALLS, under the asks. With no ask it stands over the list
+    /// and stays there (`MenuBarPanelView`).
+    @ViewBuilder let header: () -> Header
+
+    private static var asksID: String { "asks" }
 
     /// A hidden server's row: it is not on the map, so its square is made here.
     static func square(for group: ServerGroup) -> MapModel.Square {
@@ -218,55 +240,69 @@ struct PanelServerList: View {
         let offOpen = panel.showsTurnedOff || matches != nil
         ScrollViewReader { proxy in
         ScrollView(.vertical) {
-            LazyVStack(alignment: .leading, spacing: Tokens.rowGap) {
-                ForEach(needs) { row($0) }
-                // Space makes the group: no line.
-                if !needs.isEmpty && !rest.isEmpty { Color.clear.frame(height: 8) }
-                ForEach(rest) { row($0) }
-                if !off.isEmpty {
-                    ListFold(title: "Turned off", count: off.count, isOpen: offOpen,
-                             help: offOpen ? "Fold the servers that are turned off" : "Show the servers that are turned off",
-                             theme: theme) { panel.showsTurnedOff.toggle() }
-                    if offOpen { ForEach(off) { row($0) } }
+            VStack(spacing: 0) {
+                if !asks.isEmpty {
+                    PanelAsks(asks: asks, theme: theme) { panel.answerAskOnTop($0, yes: $1) }
+                        .id(Self.asksID)
+                    header()
                 }
-                // Hidden servers wait here, not in Settings (22 Dec 2026).
-                if !hidden.isEmpty {
-                    ListFold(title: "Hidden", count: hidden.count, isOpen: hiddenOpen,
-                             help: hiddenOpen ? "Fold the hidden servers" : "Show the servers you hid. Right-click one to bring it back.",
-                             theme: theme) { panel.showsHidden.toggle() }
-                    if hiddenOpen {
-                        // Their own ids: the same id as the row the server gets
-                        // back in the list kept this dimmed drawing there
-                        // after "Show in the list" (VM check, 22 Dec 2026).
-                        ForEach(hidden, id: \.name) { group in
-                            PanelServerRow(entry: PanelEntry(square: Self.square(for: group), isOff: true), group: group,
-                                           connector: nil, onlineAgent: nil, panel: panel, theme: theme)
-                                .id(Self.hiddenID(group.name))
+                LazyVStack(alignment: .leading, spacing: Tokens.rowGap) {
+                    ForEach(needs) { row($0) }
+                    // Space makes the group: no line.
+                    if !needs.isEmpty && !rest.isEmpty { Color.clear.frame(height: 8) }
+                    ForEach(rest) { row($0) }
+                    if !off.isEmpty {
+                        ListFold(title: "Turned off", count: off.count, isOpen: offOpen,
+                                 help: offOpen ? "Fold the servers that are turned off" : "Show the servers that are turned off",
+                                 theme: theme) { panel.showsTurnedOff.toggle() }
+                        if offOpen { ForEach(off) { row($0) } }
+                    }
+                    // Hidden servers wait here, not in Settings (22 Dec 2026).
+                    if !hidden.isEmpty {
+                        ListFold(title: "Hidden", count: hidden.count, isOpen: hiddenOpen,
+                                 help: hiddenOpen ? "Fold the hidden servers" : "Show the servers you hid. Right-click one to bring it back.",
+                                 theme: theme) { panel.showsHidden.toggle() }
+                        if hiddenOpen {
+                            // Their own ids: the same id as the row the server gets
+                            // back in the list kept this dimmed drawing there
+                            // after "Show in the list" (VM check, 22 Dec 2026).
+                            ForEach(hidden, id: \.name) { group in
+                                PanelServerRow(entry: PanelEntry(square: Self.square(for: group), isOff: true), group: group,
+                                               connector: nil, onlineAgent: nil, panel: panel, theme: theme)
+                                    .id(Self.hiddenID(group.name))
+                            }
                         }
                     }
+                    if needs.isEmpty && rest.isEmpty && off.isEmpty && (matches == nil || hidden.isEmpty) {
+                        Text(emptyText(hasHidden: !panel.monitor.hiddenGroups.isEmpty))
+                            .font(Tokens.noteFont)
+                            .foregroundStyle(theme.textTertiary)
+                            .padding(.horizontal, Tokens.rowPadding)
+                            .padding(.top, 12)
+                    }
                 }
-                if needs.isEmpty && rest.isEmpty && off.isEmpty && (matches == nil || hidden.isEmpty) {
-                    Text(emptyText(hasHidden: !panel.monitor.hiddenGroups.isEmpty))
-                        .font(Tokens.noteFont)
-                        .foregroundStyle(theme.textTertiary)
-                        .padding(.horizontal, Tokens.rowPadding)
-                        .padding(.top, 12)
-                }
+                .padding(.horizontal, Tokens.rowInset)
+                .padding(.bottom, 8)
             }
-            .padding(.horizontal, Tokens.rowInset)
-            .padding(.bottom, 8)
         }
         .panelScrollIndicators()
+        // The panel opened with an ask waiting, or she pressed the top line.
+        .onChange(of: panel.asksFocusRequest) { _, _ in
+            proxy.scrollTo(Self.asksID, anchor: .top)
+        }
         // The arrow keys can land on a row out of sight: bring it in.
         .onChange(of: panel.mapSelection) { _, selection in
+            // Opened by an ask: the ask stays in sight, not the row.
+            if panel.takeListKeepsPlace() { return }
             guard case .square(let id)? = selection else { return }
             // A hidden server's row is drawn under an id of its own.
             if let group = hidden.first(where: { MapModel.serverID($0.name) == id }) {
                 proxy.scrollTo(Self.hiddenID(group.name))
                 return
             }
-            // The first and the last row take the list's own edge with them.
-            proxy.scrollTo(id, anchor: id == (needs + rest).first?.id ? .top : nil)
+            // The first and the last row take the list's own edge with them;
+            // under an ask the first one has none.
+            proxy.scrollTo(id, anchor: asks.isEmpty && id == (needs + rest).first?.id ? .top : nil)
         }
         // A new order is read from its start.
         .onChange(of: panel.listSort) { _, _ in

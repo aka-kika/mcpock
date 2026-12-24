@@ -278,14 +278,14 @@ struct MCPStatusServer {
         tool("mcpock_switches",
              title: "mcpock on and off",
              description: "Which MCP servers are turned off, and in which agents, which single tools are hidden, and "
-                + "what became of requests made with mcpock_ask (waiting, yes, no, or ended after a day). Read-only: "
+                + "what became of requests made with mcpock_ask (waiting, yes, no, or ended by itself, and why). Read-only: "
                 + "only the user turns a server on or off or hides a tool, in the mcpock app."),
         tool("mcpock_ask",
              title: "Ask the user in mcpock",
              description: "Ask the user to hide or show one tool of an MCP server, or to turn a server off or on. "
                 + "Changes nothing: mcpock shows the user your request with your reason, and only their Yes runs "
                 + "the switch (they see every file first). Then tell the user you asked and that they answer in "
-                + "mcpock. A request with no answer ends after one day. Read the answer with mcpock_switches.",
+                + "mcpock. A request with no answer ends after one day, or when its server is removed. Read the answer with mcpock_switches.",
              properties: [
                 "server": ["type": "string", "description": "The server's name as mcpock shows it, e.g. \"github\"."],
                 "tool": ["type": "string", "description": "The tool's name, for hide_tool and show_tool only."],

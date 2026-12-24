@@ -18,6 +18,10 @@ final class NextStepTests: XCTestCase {
             ("Spawn error: Process is not running", false, "Run its command in Terminal to see why."),
             ("Non-zero exit (1) — Error: no key", false, "Read its error above: usually a missing key or package."),
             ("Non-zero exit (1)", false, "Run its command in Terminal to see why: usually a missing key or package."),
+            // What it connects to let nobody in: no key or package is missing (25 Dec 2026).
+            ("Non-zero exit (1) — Error: connect ECONNREFUSED 127.0.0.1:5432", false, "The program it connects to is not answering. Is it running?"),
+            ("Non-zero exit (1) — ConnectionRefusedError: [Errno 61] Connect call failed", false, "The program it connects to is not answering. Is it running?"),
+            ("Exited after start (1) — dial tcp [::1]:6379: connect: connection refused", false, "The program it connects to is not answering. Is it running?"),
             ("Exited after start (3)", false, "Run its command in Terminal to see why it quits."),
             ("Timed out after 20s", false, "Check again. If it stays slow, run its command in Terminal."),
             ("Timed out after 10.0s", true, "Check again. If it stays slow, see whether the server is up."),

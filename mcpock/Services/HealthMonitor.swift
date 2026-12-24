@@ -32,6 +32,18 @@ final class HealthMonitor {
     @ObservationIgnored var uncountedAgents: ((ServerGroup) -> [String])?
     /// What agents asked with mcpock_ask (1.16), from the app's `AskCenter`.
     @ObservationIgnored var askRecords: (() -> [AskRecord])?
+    /// The configs were read (again): an ask whose server is gone ends.
+    @ObservationIgnored var onConfigsRead: (() -> Void)?
+    @ObservationIgnored private var hasReadConfigs = false
+
+    /// Whether any agent's config has a server of this name, a hidden, paused
+    /// or turned off one too; nil until the configs were read once.
+    func lists(_ name: String) -> Bool? {
+        guard hasReadConfigs else { return nil }
+        let key = Self.normalizedName(name)
+        return servers.contains { Self.normalizedName($0.config.name) == key }
+    }
+
     /// Work that keeps `isRefreshing` on: each probe cycle, and a user's Refresh
     /// from the tap until its discovery and forced pass are done. A count, not a
     /// flag, because the two overlap (the Refresh hold spans the cycle inside it).
@@ -884,6 +896,8 @@ final class HealthMonitor {
         // Same servers: no redraw and no status write. `~/.claude.json` is
         // rewritten every few seconds in a busy session, and the watcher reads it.
         if merged != servers { servers = merged }
+        hasReadConfigs = true
+        onConfigsRead?()
         updateWatchedFiles()
     }
 

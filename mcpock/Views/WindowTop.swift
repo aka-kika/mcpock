@@ -54,6 +54,7 @@ struct WindowTop<Strip: View>: View {
     let title: String
     /// Set when the title opens something (the server that needs her).
     var openTitle: (() -> Void)? = nil
+    var openHelp = "Open its card"
     let line: String
     var lineHelp = ""
     /// The line names a problem, so it is read before the rest.
@@ -132,7 +133,7 @@ struct WindowTop<Strip: View>: View {
         if let openTitle {
             Button(action: openTitle) { text }
                 .buttonStyle(.plain)
-                .help("Open its card")
+                .help(openHelp)
         } else {
             text
         }

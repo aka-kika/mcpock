@@ -290,7 +290,10 @@ enum StatusReport {
             case .waiting: state = "waiting for the user's answer"
             case .done: state = "the user said yes; it is done"
             case .no: state = "the user said no"
-            case .expired: state = "ended with no answer after a day; nothing changed"
+            case .expired:
+                state = ask.serverGone == true
+                    ? "ended by itself, because \(ask.server) is no longer in any agent's config; the user did not answer and mcpock changed nothing"
+                    : "ended with no answer after a day; nothing changed"
             }
             let when = ask.answered.map { ", " + RelativeAge.text(since: $0, now: now) } ?? ""
             lines.append("- \(ask.agent) asked to \(what) (\(RelativeAge.text(since: ask.asked, now: now))): \(state)\(when). id \(ask.id)")
@@ -552,7 +555,8 @@ enum StatusReport {
         var lines = [
             "Asked. mcpock shows the user your request to \(what); nothing changes unless they say yes in mcpock.",
             "Tell the user now, in your own words: \"I asked mcpock to \(what) (\(ask.reason)). Open mcpock to say Yes or No.\"",
-            "The request ends by itself after one day with no answer. Read the answer later with mcpock_switches (request id \(ask.id)).",
+            "The request ends by itself after one day with no answer, or when \(ask.server) is removed from the agents' configs. "
+                + "Read the answer later with mcpock_switches (request id \(ask.id)).",
         ]
         if !running { lines.append("mcpock isn't running right now: the user sees the request once it opens.") }
         return lines.joined(separator: "\n")

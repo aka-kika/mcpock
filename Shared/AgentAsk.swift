@@ -41,8 +41,13 @@ struct AgentAsk: Codable, Equatable, Sendable {
     static let maxWaiting = 10
     /// An ask nobody answered goes away after a day.
     static let lifetime: TimeInterval = 24 * 3600
+    /// Her one reminder comes this long before that.
+    static let remindBefore: TimeInterval = 3600
     /// A file larger than this is not an ask.
     static let maxFileBytes = 4096
+
+    /// When it goes away with no answer.
+    var ends: Date { asked.addingTimeInterval(Self.lifetime) }
 
     /// One line of plain text: line breaks and control characters become
     /// spaces, runs of spaces collapse, cut at `limit`.
@@ -81,7 +86,10 @@ struct AskRecord: Codable, Equatable, Sendable {
         case done
         /// The user said no (or closed the sheet without writing).
         case no
-        /// Nobody answered within a day.
+        /// It ended by itself: nobody answered within a day, or its server is
+        /// gone (`serverGone`). No case of its own for that: a helper from
+        /// before the update still reads this file in open sessions, and an
+        /// unknown word would cost it the whole file.
         case expired
     }
 
@@ -93,6 +101,8 @@ struct AskRecord: Codable, Equatable, Sendable {
     var asked: Date
     var state: State
     var answered: Date?
+    /// It ended because no agent's config has the server any more.
+    var serverGone: Bool?
 }
 
 /// The folder asks wait in: `~/Library/Application Support/mcpock/asks/`,

@@ -203,11 +203,12 @@ For agents with no setting for hiding single tools (Grok Build, Claude Desktop, 
 
 | File | Role |
 |------|------|
-| `Shared/AgentAsk.swift` | `AgentAsk` (one request), `AskRecord` (what became of it: waiting, done, no, expired), `AskBox` (the `asks/` folder: write a new 0600 file with O_EXCL, at most 10; read only plain files of this user, mode 0600, `<uuid>.json`, ask keys only; a day's lifetime) |
+| `Shared/AgentAsk.swift` | `AgentAsk` (one request), `AskRecord` (what became of it: waiting, done, no, expired; `serverGone` says it ended because no config has its server any more, a field and not a state of its own so an older helper still reads the file), `AskBox` (the `asks/` folder: write a new 0600 file with O_EXCL, at most 10; read only plain files of this user, mode 0600, `<uuid>.json`, ask keys only; a day's lifetime) |
 | `MCPStatusServer` `mcpock_ask` | Checks the ask against the status file (`StatusReport.checkAsk`), refuses duplicates, writes it, and tells the agent what to say to the user. The client's name comes from `initialize` |
-| `Services/Asks/AskCenter.swift` | The app's side: reads and watches the folder, removes what is not an ask, ends asks after a day, keeps the week's answers in `asks-answered.json` (with the ids already notified), feeds `status.json` |
-| `Services/Asks/AskNotifier.swift` | One notification per new ask, no sound; a click opens the server's card (`PanelState.showAsk`), or `AskWindowController` when the menu bar item can't open the panel |
-| `Views/AskViews.swift`, `PanelState.answerAsk` | The card's row with Yes / No; Yes opens the usual sheet with the agent's reason on top, and only its confirm ends the ask as done. The icon (`StatusIconView` `asksYou`) and the server's row show a dot |
+| `Services/Asks/AskCenter.swift` | The app's side: reads and watches the folder, removes what is not an ask, ends asks after a day, and at once when their server is gone (`isListed`, asked again after every read of the configs through `HealthMonitor.onConfigsRead`; unknown until the first read, so nothing ends at launch), keeps the week's answers in `asks-answered.json` (with the ids already notified and reminded), feeds `status.json` |
+| `Services/Asks/AskNotifier.swift` | One notification per new ask and one reminder in its last hour, under the same id so there is never more than one, no sound; a click opens the server's card (`PanelState.showAsk`), or `AskWindowController` when the panel doesn't come up: the icon is hidden, or macOS 27.3, where a `MenuBarExtra` button has no action and a click from code does nothing (Glass opens its own panel, `GlassPanelController`) |
+| `Services/Asks/NotificationAccess.swift` | Whether macOS shows mcpock's notifications, for the line in Settings > General and its button to System Settings |
+| `Views/AskViews.swift`, `PanelState.answerAsk` / `answerAskOnTop` | `PanelAsks` on top of the panel's list (it scrolls with it, and SERVERS under it), and the same ask on its server's card, each with Yes / No; Yes opens the usual sheet on the card with the agent's reason on top, and only its confirm ends the ask as done. The panel's top line says "1 agent asks you" (`PanelTopView.title`), never "All fine". The icon (`StatusIconView` `asksYou`) and the server's row show a dot |
 
 ### Usage counts (1.7)
 

@@ -123,6 +123,8 @@ final class PanelState {
     @ObservationIgnored private let defaults: UserDefaults
     /// True between `panelOpened` and `panelClosed`.
     @ObservationIgnored private(set) var isPanelOpen = false
+    /// Open, and really on the screen.
+    var isPanelShowing: Bool { isPanelOpen && panelWindow?.isVisible == true }
     /// The first launch on this Mac opens the panel once with a line saying
     /// where mcpock lives (r3 ad7a): before, nothing showed and nothing said so.
     var showsWelcome = false
@@ -223,6 +225,8 @@ final class PanelState {
         if let selectedName, !listIDs.contains(MapModel.serverID(selectedName)) {
             self.selectedName = nil
         }
+        // An ask is on top of the list: the list starts there.
+        if !asksOnTop.isEmpty { asksFocusRequest += 1 }
         // A notification asked for a server's card (1.16): once the panel's
         // window is there to hang it on.
         if serverToOpen != nil {
@@ -803,6 +807,59 @@ final class PanelState {
 
     // MARK: - Asks from agents (1.16)
 
+    /// The asks on top of the list, before every server (25 Dec 2026). Not
+    /// while she searches, when she looks for a server; and not in demo mode,
+    /// where no switch works.
+    var asksOnTop: [AgentAsk] {
+        guard monitor.switchesEnabled, query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
+        return asks?.waiting ?? []
+    }
+
+    /// How many agents wait for her answer: the panel's top line says it.
+    var agentsAsking: Int {
+        guard monitor.switchesEnabled else { return 0 }
+        return Set((asks?.waiting ?? []).map(\.agent)).count
+    }
+
+    /// Bumped to bring the asks into view.
+    private(set) var asksFocusRequest = 0
+
+    /// She pressed "1 agent asks you": a search gives way to what is asked.
+    func showAsks() {
+        closeSearch()
+        asksFocusRequest += 1
+    }
+
+    /// Set when an ask opened a card, so the list doesn't move to that
+    /// server's row and take the ask out of sight.
+    @ObservationIgnored private var listKeepsPlace = false
+
+    /// The list asks once per new selection.
+    func takeListKeepsPlace() -> Bool {
+        defer { listKeepsPlace = false }
+        return listKeepsPlace
+    }
+
+    /// Opens an asked server's card beside the ask; a hidden server's too.
+    private func openCardForAsk(_ name: String) {
+        let id = MapModel.serverID(name)
+        listKeepsPlace = mapSelection != .square(id)
+        show(square: id)
+    }
+
+    private func group(asked server: String) -> ServerGroup? {
+        let key = HealthMonitor.normalizedName(server)
+        return monitor.groups.first { HealthMonitor.normalizedName($0.name) == key }
+    }
+
+    /// Yes or No on top of the panel. The usual sheet shows on the server's
+    /// card, so Yes opens that first.
+    func answerAskOnTop(_ ask: AgentAsk, yes: Bool) {
+        guard !isApplyingSwitch else { return }
+        if yes, let group = group(asked: ask.server) { openCardForAsk(group.name) }
+        answerAsk(ask, yes: yes)
+    }
+
     /// The ask that opened the sheet, for its "Claude Code asked" line.
     var pendingAsk: AgentAsk? {
         pendingAskID.flatMap { asks?.ask(id: $0) }
@@ -811,7 +868,12 @@ final class PanelState {
     /// Yes opens the usual sheet for what the agent asked (nothing is written
     /// until she confirms there); No ends the ask, nothing changes.
     func answerAsk(_ ask: AgentAsk, yes: Bool) {
+        // Another ask's sheet is being written: this one's turn comes after,
+        // or that write would count as this one's Yes.
+        guard !isApplyingSwitch else { return }
         guard yes else {
+            // Its sheet can be open beside the panel: No closes it too.
+            if pendingAskID == ask.id { cancelSwitch() }
             asks?.answerNo(ask.id)
             return
         }
@@ -833,12 +895,12 @@ final class PanelState {
 
     /// A notification was clicked: the panel opens on that server's card.
     func showAsk(server: String) {
-        guard let group = monitor.groups.first(where: { HealthMonitor.normalizedName($0.name) == HealthMonitor.normalizedName(server) })
-        else { return }
-        selectedName = group.name
-        if isPanelOpen, panelWindow?.isVisible == true {
-            openCard()
+        guard let group = group(asked: server) else { return }
+        if isPanelShowing {
+            closeSearch()
+            openCardForAsk(group.name)
         } else {
+            selectedName = group.name
             serverToOpen = group.name
         }
     }
@@ -847,8 +909,7 @@ final class PanelState {
     func openAskedCard() {
         guard let name = serverToOpen else { return }
         serverToOpen = nil
-        selectedName = name
-        openCard()
+        openCardForAsk(name)
     }
 
     /// She pressed Turn Off / Turn On on the sheet.

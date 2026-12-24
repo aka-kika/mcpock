@@ -247,8 +247,9 @@ struct MCPockApp: App {
                 usageStore.start(knownServers: names)
             }
         }
-        // Agents ask, Kika answers (1.16): asks from mcpock_ask on the card,
-        // a dot on the icon and one notification each. Never in the demo.
+        // Agents ask, Kika answers (1.16): asks from mcpock_ask on top of the
+        // panel and on the card, a dot on the icon, one notification and one
+        // reminder each. Never in the demo.
         if !isDemo {
             let asks = AskCenter()
             _askCenter = State(initialValue: asks)
@@ -256,14 +257,26 @@ struct MCPockApp: App {
             SettingsLauncher.asks = asks
             monitor.askRecords = { [weak asks] in asks?.records ?? [] }
             asks.onChange = { [weak monitor] in monitor?.asksChanged() }
+            asks.isListed = { [weak monitor] in monitor?.lists($0) }
+            monitor.onConfigsRead = { [weak asks] in asks?.configsRead() }
             asks.onNew = { AskNotifier.shared.post($0) }
+            asks.onEnding = { AskNotifier.shared.remind($0) }
             asks.onGone = { AskNotifier.shared.withdraw($0) }
             AskNotifier.shared.open = { [weak panel, weak asks] server in
                 guard let panel, let asks else { return }
                 panel.showAsk(server: server)
-                guard !panel.isPanelOpen else { return }
-                if !PanelToggle.toggle() {
-                    // Hidden from the menu bar: a small window instead.
+                guard !panel.isPanelShowing else { return }
+                let clicked = PanelToggle.toggle()
+                Task { @MainActor in
+                    // macOS 27.3 no longer opens a MenuBarExtra from code: its
+                    // button has no action, and the click does nothing. Look
+                    // whether the panel came.
+                    for _ in 0..<8 where clicked && !panel.isPanelShowing {
+                        try? await Task.sleep(for: .milliseconds(100))
+                    }
+                    guard !panel.isPanelShowing else { return }
+                    // Hidden from the menu bar, or it didn't open: a small
+                    // window instead.
                     panel.serverToOpen = nil
                     AskWindowController.shared.show(state: panel, asks: asks)
                 }

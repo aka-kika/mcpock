@@ -21,6 +21,15 @@ enum NextStep {
         }
     }
 
+    /// The server started, and what it connects to (a database, an app) let
+    /// nobody in: said by Node (ECONNREFUSED), Python (ConnectionRefusedError)
+    /// and most others ("connection refused"). No key or package is missing
+    /// then (Kika, 25 Dec 2026).
+    static func wasRefused(_ reason: String) -> Bool {
+        let text = reason.lowercased()
+        return ["econnrefused", "connection refused", "connectionrefused"].contains { text.contains($0) }
+    }
+
     /// The line for one failure text (`ProbeError`'s wordings, as `ShortReason`
     /// reads them).
     static func line(forReason reason: String, remote: Bool) -> String {
@@ -49,6 +58,9 @@ enum NextStep {
         }
         if head.hasPrefix("Spawn error") {
             return "Run its command in Terminal to see why."
+        }
+        if head.hasPrefix("Non-zero exit") || head.hasPrefix("Exited after start"), wasRefused(reason) {
+            return "The program it connects to is not answering. Is it running?"
         }
         if head.hasPrefix("Non-zero exit") {
             return printedError

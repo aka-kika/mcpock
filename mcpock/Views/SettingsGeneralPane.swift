@@ -12,6 +12,9 @@ struct SettingsGeneralPane: View {
     let theme: ThemeColors
     /// The look `theme` was made for: the menu bar preview draws in it.
     let scheme: ColorScheme
+    /// Whether macOS keeps mcpock's notifications off; swapped in tests.
+    var readNotificationsOff: () async -> Bool = { await NotificationAccess.isOff() }
+    @State private var notificationsOff = false
 
     @AppStorage(AppPreferences.themeKey, store: AppPreferences.store) private var themeRaw = AppPreferences.defaultTheme.rawValue
     @AppStorage(AppPreferences.showScrollBarsKey, store: AppPreferences.store) private var showScrollBars = false
@@ -171,6 +174,11 @@ struct SettingsGeneralPane: View {
             launchAtLogin = LaunchAtLogin.isEnabled
             launchNeedsApproval = LaunchAtLogin.needsApproval
         }
+        .task { notificationsOff = await readNotificationsOff() }
+        // Back from System Settings.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { notificationsOff = await readNotificationsOff() }
+        }
         .onChange(of: probeIntervalRaw) { _, _ in
             monitor?.probeIntervalChanged()
         }
@@ -187,9 +195,11 @@ struct SettingsGeneralPane: View {
 
     // MARK: - Pieces
 
-    /// What went wrong, the most pressing one; else when servers are checked.
+    /// What went wrong, the most pressing one, and that notifications are
+    /// off; with nothing wrong, when servers are checked.
     @ViewBuilder
     private var bottomLine: some View {
+        if notificationsOff { notificationsLine }
         if let launchError {
             SettingsNote(text: launchError, color: theme.badText)
         } else if launchNeedsApproval {
@@ -200,12 +210,23 @@ struct SettingsGeneralPane: View {
             // (r3 7183) An unsigned or ad-hoc build has no App Group: the
             // widgets would show nothing, and nothing said why.
             SettingsNote(text: Self.widgetsUnavailableText, color: theme.warnText)
-        } else {
+        } else if !notificationsOff {
             SettingsNote(text: shownInterval == .manual
                 ? "Checks only when you press the round arrow in the panel."
                 : "The panel's round arrow checks right away. A changed config checks itself.",
                 color: theme.textSecondary)
         }
+    }
+
+    private var notificationsLine: some View {
+        HStack(spacing: 8) {
+            SettingsNote(text: NotificationAccess.offText, color: theme.warnText)
+            QuietLinkButton(title: NotificationAccess.buttonTitle, theme: theme, underlined: true) {
+                NotificationAccess.openSettings()
+            }
+            Spacer(minLength: 0)
+        }
+        .help(NotificationAccess.offHelp)
     }
 
     private func setLaunchAtLogin(_ on: Bool) {

@@ -1,9 +1,10 @@
 import Foundation
 import UserNotifications
 
-/// One Mac notification per new ask (1.16, Kika's design): it shows even when
-/// the menu bar icon is hidden, never plays a sound, and a click opens the
-/// ask. Asked for permission the first time an ask comes, never before.
+/// One Mac notification per new ask (1.16, Kika's design), and one reminder in
+/// its last hour (25 Dec 2026): it shows even when the menu bar icon is hidden,
+/// never plays a sound, and a click opens the ask. Asked for permission the
+/// first time an ask comes, never before.
 @MainActor
 final class AskNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = AskNotifier()
@@ -16,7 +17,17 @@ final class AskNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     func post(_ asks: [AgentAsk]) {
-        let items = asks.map { (id: $0.id, server: $0.server, body: AskText.notification($0)) }
+        send(asks, words: AskText.notification)
+    }
+
+    /// The ask ends soon. Under the ask's own id: it takes the first
+    /// notification's place, so there is never more than one per ask.
+    func remind(_ asks: [AgentAsk], now: Date = Date()) {
+        send(asks) { AskText.reminder($0, now: now) }
+    }
+
+    private func send(_ asks: [AgentAsk], words: (AgentAsk) -> String) {
+        let items = asks.map { (id: $0.id, server: $0.server, body: words($0)) }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert]) { granted, _ in
             guard granted else { return }
             let center = UNUserNotificationCenter.current()

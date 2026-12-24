@@ -59,8 +59,19 @@ final class SettingsWindowSizingTests: XCTestCase {
     /// This lays the page out at its real size and compares its scroll view's
     /// document with the visible area.
     func testGeneralPaneFitsWithoutScrolling() throws {
+        try checkGeneralFits(notificationsOff: false)
+    }
+
+    /// The line that says notifications are off, with its button, takes the
+    /// quiet line's place: the page still fits (25 Dec 2026).
+    func testGeneralPaneFitsWithNotificationsOff() throws {
+        try checkGeneralFits(notificationsOff: true)
+    }
+
+    private func checkGeneralFits(notificationsOff: Bool) throws {
         let available = SettingsMetrics.paneHeight
-        let pane = SettingsGeneralPane(monitor: nil, theme: ThemeColors.resolve(.dark), scheme: .dark)
+        let pane = SettingsGeneralPane(monitor: nil, theme: ThemeColors.resolve(.dark), scheme: .dark,
+                                       readNotificationsOff: { notificationsOff })
             .frame(width: SettingsMetrics.width, height: available)
         let hosting = NSHostingView(rootView: pane)
         hosting.frame = NSRect(x: 0, y: 0, width: SettingsMetrics.width, height: available)

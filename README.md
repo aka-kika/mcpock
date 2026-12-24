@@ -65,7 +65,7 @@ A switch beside each agent on a server's card turns that server on or off there,
 
 The switches work in 11 agents: Claude Code, Claude Desktop, Grok Build, Windsurf, VS Code, Cline, Codex, Grok, Goose, Hermes and OpenCode. The other 9 that mcpock reads (Antigravity, Continue, Devin Desktop, Grok Bot, Kimi Code, MiniMax, Muse Code, aka and Tinycast) are read only: mcpock checks their servers and shows what is wrong, and changes nothing there.
 
-Agents can't flip a switch. They can only ask: an ask shows on the server's card with its reason and Yes and No, and only your Yes changes anything, through the same sheet. Everything else mcpock does only reads.
+Agents can't flip a switch. They can only ask: an ask shows on top of the panel, before every server, and on the server's card, with its reason and Yes and No, and only your Yes changes anything, through the same sheet. You get one notification for each ask and one reminder in its last hour; Settings > General says when notifications are off for mcpock. An ask ends by itself after a day, or when its server is gone from your configs, and the agent can read why. Everything else mcpock does only reads.
 
 ## Hide single tools where the agent can't
 
